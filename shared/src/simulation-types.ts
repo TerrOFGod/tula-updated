@@ -1,0 +1,183 @@
+export type NodeId = string;
+export type EdgeId = string;
+
+export const NodePriority: Record<string, number> = {
+  Source: 0,
+  Consumer: 1,
+  Pool: 2,
+  Converter: 2,
+  Gate: 2,
+  Random: 2,
+  Delay: 2,
+  Trigger: 2,
+  End: 2,
+  Entity: 2,
+  State: 2,
+  Event: 2,
+  Rule: 2,
+  Operator: 2,
+};
+
+export interface SimNode {
+  id: NodeId;
+  type: string;
+  data: Record<string, unknown>;
+}
+
+export interface SimEdge {
+  id: EdgeId;
+  source: NodeId;
+  target: NodeId;
+  data: Record<string, unknown>;
+}
+
+// Inner node state
+export type PoolSimState = { type: "pool"; value: number };
+export type DelaySimState = { type: "delay"; buffer: Array<{ id: string; amount: number; remainingSteps: number }> };
+export type NodeState = PoolSimState | DelaySimState | { type: "default" };
+
+export interface SimState {
+  time: number;
+  nodeStates: Map<NodeId, NodeState>;
+}
+
+// Transfer task before animation
+export interface TransferTask {
+  priority: number;
+  sourceId: NodeId;
+  targetId: NodeId;
+  amount: number;
+  skipWithdraw?: boolean;
+  isTrigger: boolean;
+  depth?: number;
+}
+
+// Animation token for UI
+export interface Token {
+  id: string;
+  edgeId: EdgeId;
+  sourceId: NodeId;
+  targetId: NodeId;
+  unitIndex: number;
+  progress: number;
+  startedAt: number;
+  duration: number;
+  isLast: boolean;
+}
+
+export type TransferEvent = {
+  type: "TRANSFER";
+  sourceId: string;
+  targetId: string;
+  amount: number;
+  depth?: number;
+};
+
+export type NodeCommitEvent = {
+  type: "NODE_COMMIT";
+  nodeId: string;
+  data: Record<string, unknown>;
+};
+
+export type SimEvent =
+  | { type: "TOKEN_START"; token: Token }
+  | { type: "TOKEN_FINISH"; token: Token }
+  | { type: "NODE_UPDATED"; nodeId: string; data: Record<string, unknown> }
+  | TransferEvent
+  | NodeCommitEvent;
+
+export type UnitEvent = {
+  id: string;
+  sourceId: string;
+  targetId: string;
+  unitIndex: number;
+  total: number;
+};
+
+// Tree Types
+export type TreeNodePriority = 0 | 1 | 2 | 3;
+
+export type GameEndResult = "win" | "lose" | "draw";
+
+export interface TransferTreeNode {
+  id: string;
+  sourceId: string;
+  targetId: string;
+  edgeId: string;
+  amount: number;
+  priority: TreeNodePriority;
+  skipWithdraw: boolean;
+  isTrigger: boolean;
+  children: TransferTreeNode[];
+  sourceType?: string;
+  targetType?: string;
+  edgeBlock?: string;
+  edgeSubtype?: string;
+  path?: string;
+  bufferEntryId?: string;
+}
+
+export interface TreeBuildContext {
+  graph: any; // SimGraph but dynamic typed to prevent circular imports
+  nodeStates: Map<string, NodeState>;
+  time: number;
+  random?: () => number;
+  commitStore?: (nodeId: string, data: Record<string, unknown>) => void;
+}
+
+export type TreeStoreCommitCallback = (nodeId: string, data: Record<string, unknown>) => void | Promise<void>;
+
+export type TreeCommitEvent =
+  | {
+      type: "NODE_UPDATED";
+      nodeId: string;
+      data: Record<string, unknown>;
+    }
+  | {
+      type: "DELAY_BUFFERED";
+      nodeId: string;
+      amount: number;
+      remainingSteps: number;
+    }
+  | {
+      type: "GAME_END";
+      nodeId: string;
+      result: GameEndResult;
+    }
+  | {
+      type: "TREE_COMMITTED";
+      treeId: string;
+      rootSourceId: string;
+      rootTargetId: string;
+      amount: number;
+    };
+
+export interface AnimationCallbacks {
+  animateEdge: (edgeId: string, unitId: string) => Promise<void>;
+  withdrawUnit: (tree: TransferTreeNode, unitIndex: number) => void | Promise<void>;
+  depositUnit: (tree: TransferTreeNode, unitIndex: number) => void | Promise<void>;
+  finalizeTree?: (tree: TransferTreeNode) => Promise<void> | void;
+}
+
+export interface StepResult {
+  trees: TransferTreeNode[];
+  groups: TransferTreeNode[][];
+  processedTrees: number;
+  events: TreeCommitEvent[];
+  time: number;
+}
+
+export interface TreeEngineOptions {
+  commitStore?: TreeStoreCommitCallback;
+  random?: () => number;
+}
+
+export interface Graph {
+  id: number;
+  countComponents: number;
+  owner: string;
+  created: string;
+  modified: string;
+  title: string;
+  description: string;
+}

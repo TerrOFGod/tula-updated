@@ -1,0 +1,221 @@
+"use client";
+import {
+  ReactFlow,
+  MiniMap,
+  Controls,
+  Background,
+  BackgroundVariant,
+  Node,
+  useReactFlow,
+  ReactFlowProvider,
+  XYPosition,
+} from "@xyflow/react";
+import "@xyflow/react/dist/style.css";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Eraser } from "./components/eraser";
+import { Toolbar } from "./components/toolbar";
+import { useStore } from "@store/store";
+import { edgeTypes } from "@/app/features/edges";
+import { nodeTypes, useNodeDetails } from "@/app/features/nodes";
+
+import { markerEnd } from "@/lib/utils";
+import { NodeLibraryPanel } from "./components/node-library-panel";
+import { nodeConfig } from "@shared-config/node-config";
+import { UnifiedCanvasHud } from "./components/unified-canvas-hud";
+import { RightSidebarTrigger } from "./components/right-sidebar-trigger";
+
+import { NodeDetailsModal } from "../node-details/node-details-modal";
+import {
+  SidebarInset,
+  SidebarProvider,
+  SidebarTrigger,
+} from "@/components/ui/sidebar";
+import { RightSidebarProvider } from "@/components/ui/right-sidebar-provider";
+import { StructType } from "shared";
+import { ActiveCanvasProvider } from "@/lib/active-canvas-context";
+import { AbstractionConcreteConfig } from "../abstractions/components/abstraction-concrete-config";
+import { AbstractionLibrarySidebar } from "../abstractions/components/abstraction-library-sidebar";
+import { setConcreteConfigOpen } from "@/lib/concrete-config-guard";
+import { cn } from "@/lib/utils";
+
+const defaultEdgeOptions = {
+  type: "positionable-edge",
+  style: { stroke: "#000", strokeWidth: 2 },
+  markerEnd: { ...markerEnd },
+  data: {
+    type: "bezier", // default path style
+    positionHandlers: [], // empty list for handlers
+    toBeDeleted: false, // optional, but consistent with erasable logic
+    value: 1,
+  },
+};
+
+const nodeColor = (node: Node) => {
+  const type = node.type?.replace(/Node$/, "").toLowerCase();
+  if (type && nodeConfig[type]) {
+    return nodeConfig[type].color;
+  }
+  return "#ff0072";
+};
+
+function Flow() {
+  const {
+    nodes,
+    edges,
+    addNode,
+    onNodesChange,
+    onConnect,
+    onEdgesChange,
+    setSimulationScreenToFlowPosition,
+    setSimulationAddNode,
+  } = useStore();
+
+  const [isEraserActive, setIsEraserActive] = useState(false);
+
+  const { screenToFlowPosition } = useReactFlow();
+
+  // Register simulation functions on mount
+  useEffect(() => {
+    setSimulationScreenToFlowPosition(screenToFlowPosition);
+    setSimulationAddNode(addNode);
+  }, [screenToFlowPosition, addNode, setSimulationScreenToFlowPosition, setSimulationAddNode]);
+
+  useEffect(() => {
+    const renderer = document.querySelector('.react-flow__renderer');
+    const canvas = renderer?.querySelector('canvas');
+    console.log('Renderer:', renderer, 'Canvas:', canvas);
+  }, []);
+
+  const visibleNodes = useMemo(
+    () => nodes.filter((node) => !node.data?.hidden),
+    [nodes],
+  );
+
+  const activeCanvasValue = useMemo(() => ({
+    screenToFlowPosition: (pos: XYPosition) => screenToFlowPosition(pos),
+    addNode: (struct: StructType, position: XYPosition) => addNode(struct, position),
+  }), [screenToFlowPosition, addNode]);
+
+  const [concreteConfigNode, setConcreteConfigNode] = useState<Node | null>(null);
+
+  const { closeDetails, openDetails } = useNodeDetails();
+
+  // В обработчике двойного клика или открытия деталей:
+  const handleNodeDoubleClick = useCallback((event: React.MouseEvent, node: Node) => {
+    if (node.type === 'entityNode' && node.data?.templateId) {
+      closeDetails(); 
+      setConcreteConfigNode(node);
+      setConcreteConfigOpen(true);
+    } else {
+      // стандартное открытие details panel
+      openDetails(node.id, node.type?.replace(/Node$/, '') || '');
+    }
+  }, [openDetails]);
+
+  const handleCloseConcreteConfig = useCallback(() => {
+    setConcreteConfigNode(null);
+    setConcreteConfigOpen(false);
+  }, []);
+
+  return (
+    <ActiveCanvasProvider value={activeCanvasValue}>
+    <SidebarProvider
+      defaultOpen={true}
+      style={
+        {
+          "--sidebar-width": "5rem",
+          "--sidebar-width-mobile": "18rem",
+          "--sidebar-width-icon": "0rem",
+        } as React.CSSProperties
+      }
+    >
+      <div className="flex h-screen w-full">
+        <Toolbar />
+        <div className="flex flex-1 min-w-0">
+          <RightSidebarProvider>
+            <SidebarInset className="flex-1 overflow-hidden">
+              <div className="flex h-full flex-col">
+                <header className="flex h-14 shrink-0 items-center justify-between border-b px-6 bg-white/70 backdrop-blur-md sticky top-0 z-40">
+                  <div className="flex items-center gap-2">
+                    <SidebarTrigger className="hover:bg-neutral-100 rounded-md" />
+                    <div className="h-4 w-px bg-neutral-200 mx-1" />
+                    <div className="font-semibold text-sm tracking-tight text-neutral-800">Tula Platform</div>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <div className={cn(
+                      "hidden sm:inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold border transition-colors duration-300",
+                      isEraserActive 
+                        ? "bg-red-50 text-red-700 border-red-200/60" 
+                        : "bg-indigo-50 text-indigo-700 border-indigo-200/60"
+                    )}>
+                      {isEraserActive ? "Eraser Mode" : "Selection Mode"}
+                    </div>
+                    <RightSidebarTrigger />
+                  </div>
+                </header>
+                <div className="flex-1 min-h-0">
+                  <div className="relative h-[calc(100vh-3.5rem)] w-full">
+                    <ReactFlow
+                      nodes={visibleNodes}
+                      nodeTypes={nodeTypes}
+                      edges={edges}
+                      edgeTypes={edgeTypes}
+                      onNodesChange={onNodesChange}
+                      onEdgesChange={onEdgesChange}
+                      onConnect={onConnect}
+                      defaultEdgeOptions={defaultEdgeOptions}
+                      onNodeDoubleClick={handleNodeDoubleClick}
+                      onDragOver={(event) => event.preventDefault()}
+                    >
+                      <Background
+                        color="skyblue"
+                        variant={BackgroundVariant.Dots}
+                        gap={12}
+                        size={2}
+                      />
+                      <MiniMap
+                        bgColor="#d3e3fd"
+                        nodeColor={nodeColor}
+                        nodeStrokeWidth={3}
+                        zoomable
+                        pannable
+                      />
+                      <Controls />
+                      <NodeDetailsModal />
+                      {concreteConfigNode && (
+                        <AbstractionConcreteConfig
+                          entityNode={concreteConfigNode}
+                          onClose={handleCloseConcreteConfig}
+                        />
+                      )}
+
+                      <NodeLibraryPanel />
+
+                      {isEraserActive && <Eraser />}
+                      <UnifiedCanvasHud
+                        isEraserActive={isEraserActive}
+                        setIsEraserActive={setIsEraserActive}
+                      />
+                    </ReactFlow>
+                  </div>
+                </div>
+              </div>
+            </SidebarInset>
+            <AbstractionLibrarySidebar />
+          </RightSidebarProvider>
+        </div>
+      </div>
+    </SidebarProvider>
+    </ActiveCanvasProvider>
+  );
+}
+
+// Wrap the component before exporting
+export default function FlowWrapper() {
+  return (
+    <ReactFlowProvider>
+      <Flow />
+    </ReactFlowProvider>
+  );
+}

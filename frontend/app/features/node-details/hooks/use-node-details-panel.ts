@@ -1,0 +1,98 @@
+import { useMemo, useCallback } from "react";
+import { useStore } from "@store/store";
+import { useNodeDetails } from "@shared-hooks/node-details/use-node-details";
+import { useNodeEditor } from "@/app/features/nodes/context/node-editor-context";
+import { buildSchema, buildContext } from "../model/node-details.model";
+
+// Stable no-op functions to prevent recreation on each render
+const NOOP = () => {};
+
+export function useNodeDetailsPanel() {
+  // Always call all hooks unconditionally
+  const { isOpen, nodeId, nodeType, closeDetails } = useNodeDetails();
+  const editorContext = useNodeEditor();
+  const isTemplate = !!editorContext;
+
+  // Global store hooks
+  const globalNode = useStore((state) => state.nodes.find((n) => n.id === nodeId));
+  const globalUpdateNodeData = useStore((state) => state.updateNodeData);
+  const globalDeleteNode = useStore((state) => state.deleteNode);
+  const globalGetNodes = useStore((state) => state.getNodes);
+  const globalCreateChildPool = useStore((state) => state.createChildPool);
+  const globalAddEventSubgraph = useStore((state) => state.addEventSubgraph);
+
+  // Memoize node for template mode (avoid recomputing on every render if nodes array unchanged)
+  const templateNode = useMemo(() => {
+    if (!isTemplate || !editorContext || !nodeId) return null;
+    const nodes = editorContext.getNodes();
+    return nodes.find((n) => n.id === nodeId) || null;
+  }, [isTemplate, editorContext, nodeId]);
+
+  // Decide which values to use based on context
+  const node = isTemplate ? templateNode : globalNode;
+  const updateNodeData = isTemplate ? editorContext!.updateNodeData : globalUpdateNodeData;
+  const deleteNode = isTemplate ? editorContext!.deleteNode : globalDeleteNode;
+  const getNodes = isTemplate ? editorContext!.getNodes : globalGetNodes;
+
+  // Stable callbacks for template mode (no-ops)
+  const createChildPool = useCallback(
+    isTemplate ? NOOP : globalCreateChildPool,
+    [isTemplate, globalCreateChildPool]
+  );
+  const addEventSubgraph = useCallback(
+    isTemplate ? NOOP : globalAddEventSubgraph,
+    [isTemplate, globalAddEventSubgraph]
+  );
+
+  // Build entity names list (depends on getNodes)
+  const entityNames = useMemo(() => {
+    const allNodes = getNodes();
+    if (!Array.isArray(allNodes)) return [];
+    return allNodes
+      .filter((n) => n.type === "entityNode")
+      .map((n) => ({ value: n.data?.name as string, label: n.data?.name as string }))
+      .filter((o) => o.value);
+  }, [getNodes]);
+
+  // Build the form schema (memoized)
+  const schema = useMemo(
+    () => buildSchema(nodeType, entityNames, node?.data?.name as string, isTemplate),
+    [nodeType, entityNames, node?.data?.name, isTemplate]
+  );
+
+  // Build context for dynamic form (memoized)
+  const context = useMemo(
+    () =>
+      buildContext(
+        nodeId,
+        node?.data,
+        createChildPool,
+        deleteNode,
+        getNodes,
+        addEventSubgraph,
+        node?.data?.name as string,
+        node?.data?.expanded as boolean ?? false
+      ),
+    [nodeId, node?.data, createChildPool, deleteNode, getNodes, addEventSubgraph]
+  );
+
+  const handleChange = useCallback(
+    (key: string, value: unknown) => {
+      if (nodeId) {
+        updateNodeData(nodeId, { [key]: value });
+      }
+    },
+    [nodeId, updateNodeData]
+  );
+
+  return {
+    isOpen,
+    node,
+    nodeId,
+    nodeType,
+    schema,
+    context,
+    handleChange,
+    closeDetails,
+  };
+}
