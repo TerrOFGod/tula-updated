@@ -1,9 +1,11 @@
-import { Body, Controller, HttpCode, HttpStatus, Post, Get, Param, Inject } from '@nestjs/common';
+import { Body, Controller, HttpCode, HttpStatus, Post, Get, Param, Inject, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiParam } from '@nestjs/swagger';
 import { BalanceService } from './balance.service';
 import { BalanceDto } from '../dto/balance.dto';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 
 @ApiTags('Balance')
+@UseGuards(JwtAuthGuard)
 @Controller('balance')
 export class BalanceController {
   constructor(

@@ -1,17 +1,17 @@
 import { SimEdge } from "../../core/types";
 
 /**
- * Проверяет, выполняется ли условие на ребре для переданного значения.
- * @param edge ребро с данными conditionOperator, conditionValue.
- * @param value текущее значение (число или строка для enum).
- * @param poolType тип пула-источника ('int', 'enum', 'list').
+ * Checks whether the condition on the edge is satisfied for the given value.
+ * @param edge edge containing conditionOperator and conditionValue.
+ * @param value current value (number or string for enum).
+ * @param poolType type of source pool ('int', 'enum', 'list').
  */
 export function evaluateEdgeCondition(
   edge: SimEdge,
   value: number | string,
   poolType: string
 ): boolean {
-  if ((edge.data?.edgeSubtype as string | undefined) !== 'conditional') return true; // не условное – пропускаем
+  if ((edge.data?.edgeSubtype as string | undefined) !== 'conditional') return true; // not conditional - pass through
 
   const operator = (edge.data?.conditionOperator as string | undefined) ?? '==';
   const conditionVal = (edge.data?.conditionValue as string | undefined) ?? '';
@@ -30,9 +30,9 @@ export function evaluateEdgeCondition(
       default: return false;
     }
   } else if (poolType === 'enum') {
-    // Для enum условие – точное совпадение со значением из conditionValue
+    // For enum condition - exact match with the value from conditionValue
     return String(value) === conditionVal;
   }
-  // list не поддерживается
+  // list is not supported
   return false;
 }

@@ -28,14 +28,17 @@ export interface SimulationObserver {
 function createDefaultState(node: SimNode): NodeState {
   const type = getNodeType(node);
   if (type === "pool") {
-    const initialValue =
-      typeof node.data?.initialValue === "number"
-        ? node.data.initialValue
-        : 0;
-    return { type: "pool", value: clampInt(initialValue) } as PoolSimState;
+    const value =
+      typeof node.data?.value === "number"
+        ? node.data.value
+        : typeof node.data?.initialValue === "number"
+          ? node.data.initialValue
+          : 0;
+    return { type: "pool", value: clampInt(value) } as PoolSimState;
   }
   if (type === "delay") {
-    return { type: "delay", buffer: [] } as DelaySimState;
+    const buffer = Array.isArray(node.data?.buffer) ? node.data.buffer : [];
+    return { type: "delay", buffer } as DelaySimState;
   }
   return { type: "default" };
 }
@@ -70,15 +73,15 @@ function getReadyDelayCount(state: NodeState | undefined): number {
 }
 
 /**
- * Проверяет, изменились ли данные узла таким образом, что нужно обновить состояние.
+ * Checks whether the node data has changed in a way that requires updating its state.
  */
 function hasNodeDataChanged(oldNode: SimNode | undefined, newNode: SimNode): boolean {
-  if (!oldNode) return true; // новый узел
+  if (!oldNode) return true; // new node
 
   const oldData = oldNode.data;
   const newData = newNode.data;
 
-  // Для пулов сравниваем initialValue, value, sendAmount, consumptionAmount
+  // For pools, compare initialValue and value
   const nodeType = getNodeType(newNode);
   if (nodeType === "pool") {
     if (oldData.initialValue !== newData.initialValue) return true;
@@ -88,9 +91,9 @@ function hasNodeDataChanged(oldNode: SimNode | undefined, newNode: SimNode): boo
 }
 
 /**
- * Обновляет состояние узла на основе новых данных.
- * Для пулов: если изменился initialValue -> устанавливаем value = initialValue.
- * Если изменился value (через UI) -> устанавливаем value = новое значение.
+ * Updates the node state based on new data.
+ * For pools: if initialValue changed -> set value = initialValue.
+ * If value changed (from UI) -> set value = new value.
  */
 function updateNodeState(
   oldState: NodeState | undefined,
@@ -103,11 +106,11 @@ function updateNodeState(
       ? newNode.data.initialValue
       : 0;
     let newValue = initialValue;
-    // Если хотим сохранить старое значение (например, при обычном обновлении графа без изменений)
+    // If we want to keep the old value (e.g., during a normal graph update without changes)
     if (keepOldValue && oldState && oldState.type === "pool") {
       newValue = oldState.value;
     }
-    // Если в данных узла есть явное value (из UI) – используем его
+    // If node data has explicit value (from UI) - use it
     if (typeof newNode.data?.value === "number" && newNode.data.value !== newValue) {
       newValue = newNode.data.value;
     }
@@ -127,7 +130,7 @@ export class TreeBasedEngine {
   private pendingEvents: TreeCommitEvent[] = [];
   private commitStore?: TreeStoreCommitCallback;
   private random: () => number;
-  private prevNodesMap: Map<string, SimNode> = new Map(); // сохраняем предыдущие узлы
+  private prevNodesMap: Map<string, SimNode> = new Map(); // keep previous nodes
   private observers: SimulationObserver[] = [];
   private builder = new TreeBuilderService();
   private executor = new TreeExecutorService();
@@ -143,15 +146,15 @@ export class TreeBasedEngine {
   }
 
   /**
- * Синхронизирует значение пулов с их initialValue.
- * Вызывается перед построением дерева передачи на каждом шаге.
- */
-private syncInitialValues(): void {
-  for (const node of this.graph.nodes.values()) {
-    if (getNodeType(node) !== "pool") continue;
+   * Synchronizes pool values with their initialValue.
+   * Called before building transfer trees at each step.
+   */
+  private syncInitialValues(): void {
+    for (const node of this.graph.nodes.values()) {
+      if (getNodeType(node) !== "pool") continue;
 
-    const initialValue = node.data?.initialValue;
-    if (typeof initialValue !== "number" || isNaN(initialValue)) continue;
+      const initialValue = node.data?.initialValue;
+      if (typeof initialValue !== "number" || isNaN(initialValue)) continue;
 
     const state = this.nodeStates.get(node.id);
     if (!state || state.type !== "pool") continue;
@@ -171,11 +174,11 @@ private syncInitialValues(): void {
 }
 
 updateGraph(nodes: SimNode[], edges: SimEdge[]): void {
-    // Сохраняем копию старых узлов перед обновлением графа
+    // Keep a copy of old nodes before updating the graph
     const oldNodesMap = new Map(this.prevNodesMap);
-    // Строим новый граф
+    // Build new graph
     const newGraph = buildStateSnapshot(nodes, edges);
-    // Обновляем состояния
+    // Update states
     const newStates = new Map<string, NodeState>();
 
     for (const newNode of nodes) {
@@ -184,18 +187,18 @@ updateGraph(nodes: SimNode[], edges: SimEdge[]): void {
       const oldState = this.nodeStates.get(newNode.id);
 
       if (!oldState || changed) {
-        // Новый узел или изменились данные – создаём состояние на основе новых данных
+        // New node or data changed - create state based on new data
         newStates.set(newNode.id, updateNodeState(oldState, newNode, false));
       } else {
-        // Данные не изменились – сохраняем текущее состояние
+        // Data did not change - keep current state
         newStates.set(newNode.id, oldState);
       }
     }
 
-    // Обновляем поля
+    // Update fields
     this.graph = newGraph;
     this.nodeStates = newStates;
-    // Сохраняем текущие узлы для следующего сравнения
+    // Save current nodes for future comparison
     this.prevNodesMap.clear();
     nodes.forEach(node => this.prevNodesMap.set(node.id, { ...node }));
   }
@@ -324,7 +327,8 @@ updateGraph(nodes: SimNode[], edges: SimEdge[]): void {
       this.nodeStates.set(node.id, state);
       const readyCount = getReadyDelayCount(state);
       if (readyCount > 0) {
-        this.commitStore?.(node.id, {
+        this.commitNodePatch(node.id, {
+          buffer: state.buffer,
           bufferSize: state.buffer.length,
           readyCount,
         });

@@ -1,5 +1,8 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useStore } from "@store/store";
+import { authenticatedFetch } from "@/lib/api-client";
+import { io, Socket } from "socket.io-client";
 import { edgeAnimationBus } from "@/app/features/edges/edge-animation-bus";
 import { TreeAnimator } from "../tree-runtime";
 import { StepResult, TransferTreeNode } from "shared";
@@ -43,6 +46,27 @@ export function useSimulation() {
   const [isRunning, setIsRunning] = useState(false);
   const [isAnimating, setIsAnimating] = useState(false);
 
+  const socketRef = useRef<Socket | null>(null);
+
+  const getSocket = useCallback((): Socket => {
+    if (!socketRef.current) {
+      socketRef.current = io("http://localhost:5000/simulation", {
+        autoConnect: false,
+        transports: ["websocket"],
+      });
+    }
+    return socketRef.current;
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (socketRef.current) {
+        socketRef.current.disconnect();
+        socketRef.current = null;
+      }
+    };
+  }, []);
+
   const runStep = useCallback(async (): Promise<StepResult | null> => {
     const nodes = useStore.getState().nodes;
     const edges = useStore.getState().edges;
@@ -51,21 +75,43 @@ export function useSimulation() {
     setIsAnimating(true);
 
     try {
-      // 1. Fetch simulation step from backend API gateway
-      const res = await fetch("/api/simulation/step", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          nodes: toSimNodes(nodes as any),
-          edges: toSimEdges(edges as any),
-        }),
-      });
-
-      if (!res.ok) {
-        throw new Error("Simulation step request failed");
+      // 1. Fetch simulation step via WebSockets (Socket.IO)
+      const socket = getSocket();
+      if (!socket.connected) {
+        socket.connect();
       }
 
-      const plan = await res.json();
+      const plan = await new Promise<StepResult>((resolve, reject) => {
+        const timeoutId = setTimeout(() => {
+          cleanup();
+          reject(new Error("WebSocket simulation step timeout"));
+        }, 5000);
+
+        const onResult = (res: any) => {
+          clearTimeout(timeoutId);
+          cleanup();
+          resolve(res);
+        };
+        const onError = (err: any) => {
+          clearTimeout(timeoutId);
+          cleanup();
+          reject(new Error(err.message || "WebSocket simulation step failed"));
+        };
+        const cleanup = () => {
+          socket.off("stepResult", onResult);
+          socket.off("simulationError", onError);
+        };
+        socket.on("stepResult", onResult);
+        socket.on("simulationError", onError);
+        socket.emit("step", {
+          nodes: toSimNodes(nodes as any),
+          edges: toSimEdges(edges as any),
+        });
+      });
+
+      if (plan.resolvedEdgeValues) {
+        useStore.getState().setResolvedEdgeValues(plan.resolvedEdgeValues);
+      }
 
       if (plan.processedTrees === 0) {
         // Apply state patches immediately (like time changes)
@@ -74,6 +120,43 @@ export function useSimulation() {
         });
         return plan;
       }
+
+      // Frame-based batcher for visual node updates
+      const batcher = (() => {
+        let pending: Array<{ nodeId: string; newData: Record<string, unknown> }> = [];
+        let callbacks: Array<() => void> = [];
+        let raf: number | null = null;
+
+        return {
+          update: (nodeId: string, newData: Record<string, unknown>): Promise<void> => {
+            const existing = pending.find(p => p.nodeId === nodeId);
+            if (existing) {
+              existing.newData = { ...existing.newData, ...newData };
+            } else {
+              pending.push({ nodeId, newData });
+            }
+
+            return new Promise((resolve) => {
+              callbacks.push(resolve);
+              if (raf === null) {
+                raf = requestAnimationFrame(() => {
+                  raf = null;
+                  const currentBatch = pending;
+                  const currentCallbacks = callbacks;
+                  pending = [];
+                  callbacks = [];
+
+                  flushSync(() => {
+                    useStore.getState().updateNodesData(currentBatch);
+                  });
+
+                  currentCallbacks.forEach(cb => cb());
+                });
+              }
+            });
+          }
+        };
+      })();
 
       // Initialize visualValue for all Pool nodes to their current value
       nodes.forEach((node) => {
@@ -97,7 +180,7 @@ export function useSimulation() {
             const node = useStore.getState().nodes.find((n) => n.id === tree.sourceId);
             if (node && (node.type === "poolNode" || node.data?.struct === "pool")) {
               const currentVal = Number(node.data?.visualValue ?? node.data?.value) || 0;
-              useStore.getState().updateNodeData(tree.sourceId, {
+              await batcher.update(tree.sourceId, {
                 visualValue: Math.max(0, currentVal - 1),
               });
             }
@@ -108,7 +191,7 @@ export function useSimulation() {
             const node = useStore.getState().nodes.find((n) => n.id === tree.targetId);
             if (node && (node.type === "poolNode" || node.data?.struct === "pool")) {
               const currentVal = Number(node.data?.visualValue ?? node.data?.value) || 0;
-              useStore.getState().updateNodeData(tree.targetId, {
+              await batcher.update(tree.targetId, {
                 visualValue: currentVal + 1,
               });
             }
@@ -195,10 +278,46 @@ export function useSimulation() {
     setIsRunning(false);
   }, []);
 
+  const reset = useCallback(() => {
+    stop();
+    const { nodes, updateNodesData } = useStore.getState();
+    const updates = nodes
+      .map((node) => {
+        const isPool = node.type === "poolNode" || node.data?.struct === "pool";
+        const isDelay = node.type === "delayNode" || node.data?.struct === "delay";
+        if (isPool) {
+          const initial = Number(node.data?.initialValue) || 0;
+          return {
+            nodeId: node.id,
+            newData: {
+              value: initial,
+              label: String(initial),
+              visualValue: undefined,
+            },
+          };
+        }
+        if (isDelay) {
+          return {
+            nodeId: node.id,
+            newData: {
+              buffer: [],
+              bufferSize: 0,
+              readyCount: 0,
+            },
+          };
+        }
+        return null;
+      })
+      .filter((u): u is Exclude<typeof u, null> => u !== null);
+
+    updateNodesData(updates);
+  }, [stop]);
+
   return {
     step,
     start,
     stop,
+    reset,
     isRunning,
     isAnimating,
   };

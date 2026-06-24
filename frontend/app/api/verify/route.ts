@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getProxyHeaders } from "../proxy-helper";
 
 export async function POST(req: NextRequest) {
   try {
@@ -16,7 +17,7 @@ export async function POST(req: NextRequest) {
       const backendUrl = process.env.BACKEND_URL || "http://localhost:5000";
       const backendRes = await fetch(`${backendUrl}/verify`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: getProxyHeaders(req),
         body: JSON.stringify({ nodes, edges, formula }),
         signal: AbortSignal.timeout(3000),
       });

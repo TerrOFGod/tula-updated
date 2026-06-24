@@ -30,6 +30,7 @@ export class DelayBehaviorStrategy implements NodeBehaviorStrategy {
 
     context.setNodeState(nodeId, state);
     context.commitNodePatch(nodeId, {
+      buffer: state.buffer,
       bufferSize: state.buffer.length,
       readyCount: state.buffer.filter(
         (e) => e.remainingSteps <= 0 && e.amount > 0
@@ -69,6 +70,7 @@ export class DelayBehaviorStrategy implements NodeBehaviorStrategy {
 
     context.setNodeState(nodeId, state);
     context.commitNodePatch(nodeId, {
+      buffer: state.buffer,
       bufferSize: state.buffer.length,
       readyCount: state.buffer.filter(
         (e) => e.remainingSteps <= 0 && e.amount > 0

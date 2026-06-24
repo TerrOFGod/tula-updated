@@ -1,5 +1,6 @@
 // app/features/abstractions/components/abstraction-concrete-config.tsx
 import React, { useCallback, useMemo, useState } from "react";
+import { z } from "zod";
 import { useStore } from "@/app/store/store";
 import { Node } from "@xyflow/react";
 import { BaseNodeData } from "../../nodes/model/node.types";
@@ -53,6 +54,46 @@ export const AbstractionConcreteConfig: React.FC<AbstractionConcreteConfigProps>
 
   // Храним для каждого pending только выбранный entityId
   const [selectedEntity, setSelectedEntity] = useState<string | null>(null);
+  const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
+
+  const handleInitialValueChange = (poolId: string, valStr: string) => {
+    const val = Number(valStr);
+    const result = z.number().int({ message: "Must be an integer" }).nonnegative({ message: "Must be non-negative" }).safeParse(val);
+    if (!result.success) {
+      setValidationErrors(prev => ({ ...prev, [`${poolId}-initial`]: result.error.errors[0].message }));
+    } else {
+      setValidationErrors(prev => {
+        const next = { ...prev };
+        delete next[`${poolId}-initial`];
+        return next;
+      });
+    }
+    updateNodeData(poolId, { initialValue: isNaN(val) ? 0 : val });
+  };
+
+  const handleSendAmountChange = (poolId: string, valStr: string) => {
+    if (!valStr.trim()) {
+      setValidationErrors(prev => {
+        const next = { ...prev };
+        delete next[`${poolId}-send`];
+        return next;
+      });
+      updateNodeData(poolId, { sendAmount: undefined });
+      return;
+    }
+    const val = Number(valStr);
+    const result = z.number().int({ message: "Must be an integer" }).nonnegative({ message: "Must be non-negative" }).safeParse(val);
+    if (!result.success) {
+      setValidationErrors(prev => ({ ...prev, [`${poolId}-send`]: result.error.errors[0].message }));
+    } else {
+      setValidationErrors(prev => {
+        const next = { ...prev };
+        delete next[`${poolId}-send`];
+        return next;
+      });
+    }
+    updateNodeData(poolId, { sendAmount: isNaN(val) ? undefined : val });
+  };
 
   const bindPendingEvent = useCallback(async (
     pending: PendingEventReference,
@@ -110,19 +151,19 @@ export const AbstractionConcreteConfig: React.FC<AbstractionConcreteConfigProps>
     <Sheet open={true} onOpenChange={(open) => !open && onClose()}>
       <SheetContent side="right" style={{ maxWidth: "40rem", width: "40rem" }} className="flex flex-col p-0">
         <SheetHeader className="border-b px-6 py-4">
-          <SheetTitle>Конкретная настройка: {entityNode.data?.name as string}</SheetTitle>
+          <SheetTitle>Concrete configuration: {entityNode.data?.name as string}</SheetTitle>
           <SheetDescription>
-            Укажите начальные значения и привязки для экземпляра абстракции.
+            Specify initial values and bindings for the abstraction instance.
           </SheetDescription>
         </SheetHeader>
 
         <Tabs defaultValue="states" className="flex-1 flex flex-col overflow-hidden">
           <TabsList className="mx-6 w-fit">
-            <TabsTrigger value="states">Состояния</TabsTrigger>
-            <TabsTrigger value="events">События</TabsTrigger>
+            <TabsTrigger value="states">States</TabsTrigger>
+            <TabsTrigger value="events">Events</TabsTrigger>
           </TabsList>
           <ScrollArea className="flex-1 px-6">
-            {/* Вкладка состояний – без изменений */}
+            {/* States tab */}
             <TabsContent value="states" className="mt-4 space-y-4">
               {children.filter((n) => n.type === "poolNode").map((pool) => {
                 const abstractState = abstraction.states.find(s => s.id === (pool.data as BaseNodeData)?.abstractStateId);
@@ -132,30 +173,38 @@ export const AbstractionConcreteConfig: React.FC<AbstractionConcreteConfigProps>
                     <div className="font-medium">{abstractState.name}</div>
                     <div className="grid grid-cols-2 gap-3">
                       <div>
-                        <Label>Начальное значение</Label>
+                        <Label>Initial Value</Label>
                         <Input
                           type="number"
                           value={(pool.data as BaseNodeData)?.initialValue as number ?? 0}
-                          onChange={(e) => updateNodeData(pool.id, { initialValue: Number(e.target.value) })}
+                          onChange={(e) => handleInitialValueChange(pool.id, e.target.value)}
+                          className={validationErrors[`${pool.id}-initial`] ? "border-red-500" : ""}
                         />
+                        {validationErrors[`${pool.id}-initial`] && (
+                          <div className="text-xs text-red-500 mt-1 font-semibold">{validationErrors[`${pool.id}-initial`]}</div>
+                        )}
                       </div>
                       <div>
-                        <Label>Отправлять (sendAmount)</Label>
+                        <Label>Send Amount</Label>
                         <Input
                           type="number"
                           value={(pool.data as BaseNodeData)?.sendAmount as number ?? 0}
-                          onChange={(e) => updateNodeData(pool.id, { sendAmount: e.target.value ? Number(e.target.value) : undefined })}
+                          onChange={(e) => handleSendAmountChange(pool.id, e.target.value)}
+                          className={validationErrors[`${pool.id}-send`] ? "border-red-500" : ""}
                         />
+                        {validationErrors[`${pool.id}-send`] && (
+                          <div className="text-xs text-red-500 mt-1 font-semibold">{validationErrors[`${pool.id}-send`]}</div>
+                        )}
                       </div>
                       {abstractState.type === "list" && (
                         <div className="col-span-2">
-                          <Label>Привязать к конкретной сущности (цель для списка)</Label>
+                          <Label>Bind to concrete entity (target for list)</Label>
                           <Select
                             value={(pool.data as BaseNodeData)?.concreteTargetPoolId as string ?? ""}
                             onValueChange={(val) => updateNodeData(pool.id, { concreteTargetPoolId: val })}
                           >
                             <SelectTrigger>
-                              <SelectValue placeholder="Выберите экземпляр" />
+                              <SelectValue placeholder="Select instance" />
                             </SelectTrigger>
                             <SelectContent>
                               {siblingEntities.map((ent) => (
@@ -242,13 +291,13 @@ export const AbstractionConcreteConfig: React.FC<AbstractionConcreteConfigProps>
                         <div key={p.referenceNodeId} className="font-medium">(требует привязки к {p.expectedAbstractionName}.{p.expectedStateName})</div>
                       )})}
                       <div>
-                        <Label>Целевая сущность ({expectedAbstractionName})</Label>
+                        <Label>Target Entity ({expectedAbstractionName})</Label>
                         <Select
                           value={selectedEntity ?? ""}
                           onValueChange={handleEntitySelect}
                         >
                           <SelectTrigger>
-                            <SelectValue placeholder="Выберите сущность" />
+                            <SelectValue placeholder="Select entity" />
                           </SelectTrigger>
                           <SelectContent>
                             {targetEntityOptions.map((ent) => (
@@ -261,7 +310,7 @@ export const AbstractionConcreteConfig: React.FC<AbstractionConcreteConfigProps>
                       </div>
                       {selectedEntity && (
                         <Button onClick={handleBind} variant="default">
-                          Привязать и создать ребро
+                          Bind and create edge
                         </Button>
                       )}
                     </div>

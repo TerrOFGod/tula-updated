@@ -1,4 +1,4 @@
-import { FC, useRef, useCallback, useMemo } from "react";
+import { FC, useRef, useCallback, useMemo, memo } from "react";
 import { EdgeProps } from "@xyflow/react";
 import { usePositionableEdge } from "./hooks/use-positionable-edge";
 import { EdgeView } from "./components/edge-view";
@@ -6,7 +6,7 @@ import { EdgeControls } from "./components/edge-controls";
 import { EdgeUI } from "./components/edge-ui";
 import { getPointAlongPoints } from "./model/edge.model"; // резервный вариант
 
-export const PositionableEdge: FC<EdgeProps> = (props) => {
+export const PositionableEdge = memo<EdgeProps>((props) => {
   const {
     model,
     handlers,
@@ -68,12 +68,31 @@ export const PositionableEdge: FC<EdgeProps> = (props) => {
     [model.edgeStyle, animation.isActive]
   );
 
+  const markerId = useMemo(() => `arrow-${props.id.replace(/[^a-zA-Z0-9_-]/g, '_')}`, [props.id]);
+
   return (
     <>
+      <defs>
+        <marker
+          id={markerId}
+          viewBox="0 0 20 20"
+          refX="20"
+          refY="10"
+          markerWidth="12"
+          markerHeight="12"
+          markerUnits="userSpaceOnUse"
+          orient="auto-start-reverse"
+        >
+          <path
+            d="M0,0 L20,10 L0,20 z"
+            fill={edgeStyle.stroke as string}
+          />
+        </marker>
+      </defs>
       <EdgeView
         segments={model.segments}
         edgeStyle={edgeStyle}
-        markerEnd={model.markerEnd}
+        markerEnd={`url(#${markerId})`}
         onSegmentClick={handlers.addHandler}
         onContextMenu={menu.open}
         setPathRef={setPathRef}
@@ -107,7 +126,30 @@ export const PositionableEdge: FC<EdgeProps> = (props) => {
       />
     </>
   );
-};
+}, (prevProps, nextProps) => {
+  if (prevProps.id !== nextProps.id) return false;
+  if (prevProps.source !== nextProps.source) return false;
+  if (prevProps.target !== nextProps.target) return false;
+  if (prevProps.selected !== nextProps.selected) return false;
+  if (prevProps.animated !== nextProps.animated) return false;
+  if (prevProps.sourceHandleId !== nextProps.sourceHandleId) return false;
+  if (prevProps.targetHandleId !== nextProps.targetHandleId) return false;
+  if (prevProps.sourceX !== nextProps.sourceX) return false;
+  if (prevProps.sourceY !== nextProps.sourceY) return false;
+  if (prevProps.targetX !== nextProps.targetX) return false;
+  if (prevProps.targetY !== nextProps.targetY) return false;
+
+  const prevData = prevProps.data;
+  const nextData = nextProps.data;
+  if (prevData === nextData) return true;
+  if (!prevData || !nextData) return false;
+
+  const keys = new Set([...Object.keys(prevData), ...Object.keys(nextData)]);
+  for (const key of keys) {
+    if (prevData[key] !== nextData[key]) return false;
+  }
+  return true;
+});
 
 export default PositionableEdge;
 

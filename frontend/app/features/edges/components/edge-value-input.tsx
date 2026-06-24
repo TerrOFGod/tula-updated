@@ -36,10 +36,11 @@ export const EdgeValueInput: React.FC<EdgeValueInputProps> = ({
     ["source", "pool", "converter", "state", "value"].includes(String(struct ?? "").toLowerCase())
   );
 
-  // Не показываем значение для Modifier ребер
+  // Do not show the value for Modifier edges
   if (subtype === EdgeSubtype.Modifier) return null;
 
-  const resolvedValue = resolveEdgeValue({ id: edgeId, source: sourceNodeId, target: "", data }, edges, nodes);
+  const resolvedEdgeValues = useStore((state) => state.resolvedEdgeValues || {});
+  const resolvedValue = resolvedEdgeValues[edgeId] ?? resolveEdgeValue({ id: edgeId, source: sourceNodeId, target: "", data }, edges, nodes);
 
   const renderValueField = () => {
     if (isEditable) {
@@ -54,7 +55,7 @@ export const EdgeValueInput: React.FC<EdgeValueInputProps> = ({
         />
       );
     } else {
-      // Отображаем вычисленное/унаследованное значение как красивый бейдж
+      // Display calculated/inherited value as a badge
       return (
         <span
           title="Inherited rate"

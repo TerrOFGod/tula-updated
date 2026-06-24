@@ -22,8 +22,14 @@ export function resolveEdgeValue(
   edge: { id: string; source: string; target: string; data?: { value?: number; edgeBlock?: string; edgeSubtype?: string } },
   edges: Array<{ id: string; source: string; target: string; data?: { value?: number; edgeBlock?: string; edgeSubtype?: string } }>,
   nodes: Array<{ id: string; type?: string; data?: { struct?: string } }>,
-  visited: Set<string> = new Set()
+  visited: Set<string> = new Set(),
+  cache: Map<string, number> = new Map()
 ): number {
+  const cacheKey = `${edge.id}:${Array.from(visited).sort().join(",")}`;
+  if (cache.has(cacheKey)) {
+    return cache.get(cacheKey)!;
+  }
+
   if (visited.has(edge.id)) return 1;
   visited.add(edge.id);
 
@@ -34,7 +40,9 @@ export function resolveEdgeValue(
   );
 
   if (isSourceNodeEditable && typeof edge.data?.value === "number") {
-    return edge.data.value;
+    const val = edge.data.value;
+    cache.set(cacheKey, val);
+    return val;
   }
 
   const sourceNodeId = edge.source;
@@ -46,11 +54,13 @@ export function resolveEdgeValue(
   );
 
   for (const incEdge of incomingEdges) {
-    const val = resolveEdgeValue(incEdge, edges, nodes, visited);
+    const val = resolveEdgeValue(incEdge, edges, nodes, visited, cache);
     if (val > 0) {
+      cache.set(cacheKey, val);
       return val;
     }
   }
 
+  cache.set(cacheKey, 1);
   return 1;
 }

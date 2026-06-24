@@ -12,6 +12,7 @@ yarn-error.log
 npm-debug.log
 *.json
 .gitignore
+.gitattributes
 .export-ignore
 export.md
 *.tsbuildinfo
@@ -20,3 +21,4 @@ export.md
 next-env.d.ts
 next.config.ts
 tailwind.config.ts
+*.md

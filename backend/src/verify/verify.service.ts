@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, HttpException, HttpStatus } from '@nestjs/common';
 import { dispatchVerification, VerificationResult } from '../core/verification/dispatcher';
 import { Node, Edge } from '@xyflow/react';
 import { exec } from 'child_process';
@@ -8,6 +8,14 @@ import * as os from 'os';
 
 @Injectable()
 export class VerifyService {
+  /**
+   * Verifies a temporal logic formula on the graph using SPIN or NuSMV.
+   * Throws an HttpException if the CLI checker fails.
+   *
+   * @param nodes Graph nodes
+   * @param edges Graph edges
+   * @param formula Temporal logic formula string
+   */
   async verify(nodes: Node[], edges: Edge[], formula: string): Promise<VerificationResult & { cliExecuted: boolean }> {
     const result = dispatchVerification(nodes, edges, formula);
 
@@ -33,12 +41,12 @@ export class VerifyService {
         
         if (output.includes('is true')) {
           satisfied = true;
-          message = 'Свойство верифицировано успешно с помощью NuSMV (CTL).';
+          message = 'Property verified successfully with NuSMV (CTL).';
           counterexampleNodes = [];
           counterexampleEdges = [];
         } else if (output.includes('is false')) {
           satisfied = false;
-          message = 'Свойство нарушено (Violation) согласно NuSMV.';
+          message = 'Property violated (Violation) according to NuSMV.';
           const lines = output.split('\n');
           const traceNodes = new Set<string>();
           for (const line of lines) {
@@ -58,8 +66,17 @@ export class VerifyService {
             counterexampleNodes = Array.from(traceNodes);
           }
         }
-      } catch (err) {
-        console.log(`[Verifier] NuSMV CLI execution failed or NuSMV is not installed. Using local simulation fallback.`);
+      } catch (err: any) {
+        throw new HttpException(
+          {
+            statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
+            error: 'NuSMV CLI Execution Failed',
+            message: err.message,
+            stdout: err.stdout || '',
+            stderr: err.stderr || '',
+          },
+          HttpStatus.INTERNAL_SERVER_ERROR
+        );
       } finally {
         this.safeDelete(smvFilePath);
       }
@@ -79,15 +96,24 @@ export class VerifyService {
 
         if (panOutput.includes('errors: 0')) {
           satisfied = true;
-          message = 'Свойство верифицировано успешно с помощью SPIN (LTL).';
+          message = 'Property verified successfully with SPIN (LTL).';
           counterexampleNodes = [];
           counterexampleEdges = [];
         } else {
           satisfied = false;
-          message = 'Свойство нарушено (Violation) согласно SPIN. Обнаружен контрпример.';
+          message = 'Property violated (Violation) according to SPIN. Counterexample detected.';
         }
-      } catch (err) {
-        console.log(`[Verifier] SPIN CLI execution failed or SPIN/gcc is not installed. Using local simulation fallback.`);
+      } catch (err: any) {
+        throw new HttpException(
+          {
+            statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
+            error: 'SPIN CLI Execution Failed',
+            message: err.message,
+            stdout: err.stdout || '',
+            stderr: err.stderr || '',
+          },
+          HttpStatus.INTERNAL_SERVER_ERROR
+        );
       } finally {
         this.safeDelete(pmlFilePath);
         this.safeDelete(path.join(tempDir, 'pan.c'));
@@ -111,6 +137,9 @@ export class VerifyService {
     return new Promise((resolve, reject) => {
       exec(cmd, { cwd }, (error, stdout, stderr) => {
         if (error) {
+          // Attach stdout/stderr fields to the error object so they can be parsed
+          (error as any).stdout = stdout;
+          (error as any).stderr = stderr;
           reject(error);
         } else {
           resolve(stdout + '\n' + stderr);

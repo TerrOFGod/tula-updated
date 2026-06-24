@@ -30,7 +30,7 @@ export class PrismStrategy implements VerificationStrategy {
       if (!hasSource && threshold > 0.5) {
         return {
           satisfied: false,
-          message: `Недостаточное вероятностное значение (Violation). Вероятность достижения цели (${threshold}) не гарантирована без активных генераторов (Sources).`,
+          message: `Insufficient probability value (Violation). The probability of reaching the goal (${threshold}) is not guaranteed without active source generators (Sources).`,
           counterexampleNodes: res.counterexampleNodes,
           counterexampleEdges: res.counterexampleEdges,
         };

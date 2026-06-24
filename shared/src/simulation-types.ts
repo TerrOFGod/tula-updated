@@ -165,6 +165,8 @@ export interface StepResult {
   processedTrees: number;
   events: TreeCommitEvent[];
   time: number;
+  resolvedEdgeValues?: Record<string, number>;
+  statePatches?: Array<{ nodeId: string; data: any }>;
 }
 
 export interface TreeEngineOptions {

@@ -1,4 +1,4 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, BadRequestException } from '@nestjs/common';
 import { TreeBasedEngine } from '../core/simulation/tree/tree-engine';
 import { SimNode, SimEdge } from '../core/simulation/core/types';
 import { nanoid } from 'nanoid/non-secure';
@@ -44,7 +44,11 @@ export class BalanceService {
   private readonly logger = new Logger(BalanceService.name);
   private jobs = new Map<string, BalanceJob>();
 
-  // Synchronous balance method for backwards compatibility and tests
+  /**
+   * Performs parameter balancing synchronously using a genetic algorithm.
+   *
+   * @param body Configuration for optimization targets and parameters
+   */
   balance(body: {
     nodes: SimNode[];
     edges: SimEdge[];
@@ -67,7 +71,7 @@ export class BalanceService {
     } = body;
 
     if (!nodes || !edges || !parameters || !targets || targets.length === 0) {
-      throw new Error('Missing required fields for balancing');
+      throw new BadRequestException('Missing required fields for balancing');
     }
 
     let population: Array<{ params: Record<string, number>; fitness: number }> = [];
@@ -181,11 +185,15 @@ export class BalanceService {
       bestParams: bestSolution.params,
       fitness: bestSolution.fitness,
       reports,
-      message: `Оптимизация завершена с ошибкой (fitness): ${bestSolution.fitness.toFixed(4)}`,
+      message: `Optimization finished with fitness error: ${bestSolution.fitness.toFixed(4)}`,
     };
   }
 
-  // Asynchronous balance run returning a jobId
+  /**
+   * Starts an asynchronous parameter balancing job and returns a jobId.
+   *
+   * @param body Configuration for optimization targets and parameters
+   */
   startBalance(body: {
     nodes: SimNode[];
     edges: SimEdge[];
@@ -208,7 +216,7 @@ export class BalanceService {
     } = body;
 
     if (!nodes || !edges || !parameters || !targets || targets.length === 0) {
-      throw new Error('Missing required fields for balancing');
+      throw new BadRequestException('Missing required fields for balancing');
     }
 
     const jobId = nanoid();
@@ -223,7 +231,7 @@ export class BalanceService {
 
     this.jobs.set(jobId, job);
 
-    this.runBalanceTask(jobId, {
+    this.runBalanceTaskWithRetry(jobId, {
       nodes,
       edges,
       parameters,
@@ -233,7 +241,7 @@ export class BalanceService {
       popSize,
       offspringSize,
     }).catch((err) => {
-      this.logger.error(`Balance job ${jobId} failed: ${err.message}`, err.stack);
+      this.logger.error(`Balance job ${jobId} failed after retries: ${err.message}`, err.stack);
       const currentJob = this.jobs.get(jobId);
       if (currentJob && currentJob.status === 'running') {
         currentJob.status = 'failed';
@@ -244,6 +252,11 @@ export class BalanceService {
     return jobId;
   }
 
+  /**
+   * Retrieves the current status and result of a balancing job.
+   *
+   * @param jobId Unique identifier of the balancing job
+   */
   getJobStatus(jobId: string): BalanceJobStatus {
     const job = this.jobs.get(jobId);
     if (!job) {
@@ -258,6 +271,11 @@ export class BalanceService {
     };
   }
 
+  /**
+   * Aborts a running balancing job.
+   *
+   * @param jobId Unique identifier of the balancing job
+   */
   abortJob(jobId: string): void {
     const job = this.jobs.get(jobId);
     if (!job) {
@@ -266,6 +284,44 @@ export class BalanceService {
     if (job.status === 'running') {
       job.abortController.abort();
       job.status = 'aborted';
+    }
+  }
+
+  private async runBalanceTaskWithRetry(
+    jobId: string,
+    config: {
+      nodes: SimNode[];
+      edges: SimEdge[];
+      parameters: ParameterConfig[];
+      targets: TargetConfig[];
+      steps: number;
+      generations: number;
+      popSize: number;
+      offspringSize: number;
+    },
+    attempt: number = 1
+  ): Promise<void> {
+    try {
+      await this.runBalanceTask(jobId, config);
+    } catch (err) {
+      const job = this.jobs.get(jobId);
+      if (!job || job.abortController.signal.aborted || job.status === 'aborted') {
+        throw err;
+      }
+      if (attempt < 3) {
+        const delay = Math.pow(2, attempt) * 100;
+        this.logger.warn(
+          `Job ${jobId} failed (attempt ${attempt}/3). Retrying in ${delay}ms... Error: ${err.message}`
+        );
+        await new Promise((resolve) => setTimeout(resolve, delay));
+        if (job.status === 'failed' || job.status === 'running') {
+          job.status = 'running';
+          job.error = undefined;
+        }
+        return this.runBalanceTaskWithRetry(jobId, config, attempt + 1);
+      } else {
+        throw err;
+      }
     }
   }
 
@@ -429,7 +485,7 @@ export class BalanceService {
       bestParams: bestSolution.params,
       fitness: bestSolution.fitness,
       reports,
-      message: `Оптимизация завершена с ошибкой (fitness): ${bestSolution.fitness.toFixed(4)}`,
+      message: `Optimization finished with fitness error: ${bestSolution.fitness.toFixed(4)}`,
     };
   }
 }

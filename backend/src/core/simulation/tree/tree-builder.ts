@@ -32,8 +32,8 @@ function getPoolStateValue(
 }
 
 /**
- * Применяет модификатор: копирует текущее значение пула-источника
- * в целевой узел (sendAmount для Pool или consumptionAmount для Consumer).
+ * Applies modifier: copies the current value of the source pool
+ * into the target node (sendAmount for Pool or consumptionAmount for Consumer).
  */
 function applyModifierEdge(
   sourceNode: SimNode,
@@ -44,12 +44,12 @@ function applyModifierEdge(
   if (!targetNode) return;
 
   const sourceType = getNodeType(sourceNode);
-  if (sourceType !== "pool") return; // только от пула
+  if (sourceType !== "pool") return; // only from pool
 
   const targetType = getNodeType(targetNode);
   if (targetType !== "pool" && targetType !== "consumer") return;
 
-  // Получаем текущее значение пула-источника
+  // Get current value of the source pool
   const state = ctx.nodeStates.get(sourceNode.id);
   let sourceValue = 0;
   if (state && state.type === "pool") {
@@ -278,7 +278,7 @@ function buildOutgoingAllocations(
     allocations.push({ edge, amount: 1, isTrigger: true });
   }
 
-  // ---- Модификаторы: применяем мгновенно и исключаем из resourceEdges ----
+  // ---- Modifiers: apply immediately and exclude from resourceEdges ----
   const modifierEdges = resourceEdges.filter(isModifierEdge);
   for (const edge of modifierEdges) {
     applyModifierEdge(sourceNode, edge, ctx);
@@ -288,7 +288,7 @@ function buildOutgoingAllocations(
   );
 
   if (nonModifierEdges.length === 0) {
-    return allocations; // только trigger и модификаторы
+    return allocations; // only trigger and modifiers
   }
 
   if (nonModifierEdges.length === 0) {
@@ -367,7 +367,7 @@ function buildSubtreeForEdge(
   if (incomingAmount <= 0) return null;
 
   if (isModifierEdge(edge)) {
-    return null; // модификатор не создаёт поддерева
+    return null; // modifier does not create a subtree
   }
 
   const currentPath = `${path}/${edge.id}`;
@@ -595,8 +595,8 @@ export function buildTransferTree(
 }
 
 /**
- * Применяет все модификаторы (рёбра с edgeSubtype === 'modifier') ко всему графу.
- * Вызывается один раз перед построением деревьев передачи.
+ * Applies all modifiers (edges with edgeSubtype === 'modifier') to the entire graph.
+ * Called once before building transfer trees.
  */
 function applyAllModifierEdges(ctx: TreeBuildContext): void {
   for (const node of ctx.graph.nodes.values()) {

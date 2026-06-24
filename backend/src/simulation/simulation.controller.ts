@@ -1,9 +1,11 @@
-import { Body, Controller, HttpCode, HttpStatus, Post, Inject } from '@nestjs/common';
+import { Body, Controller, HttpCode, HttpStatus, Post, Inject, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { SimulationService } from './simulation.service';
 import { SimulationStepDto, SimulationRunDto, ScenarioAnalysisDto } from '../dto/simulation.dto';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 
 @ApiTags('Simulation')
+@UseGuards(JwtAuthGuard)
 @Controller('simulation')
 export class SimulationController {
   constructor(

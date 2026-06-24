@@ -10,7 +10,8 @@ import {
   Square, 
   SkipForward, 
   Eraser, 
-  MousePointerClick 
+  MousePointerClick,
+  RotateCcw
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -19,6 +20,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { useLocale } from "@/lib/i18n/locale-context";
 
 interface UnifiedCanvasHudProps {
   isEraserActive: boolean;
@@ -31,7 +33,8 @@ export const UnifiedCanvasHud = ({
   setIsEraserActive,
   className,
 }: UnifiedCanvasHudProps) => {
-  const { start, stop, step, isRunning, isAnimating } = useSimulation();
+  const { start, stop, step, reset, isRunning, isAnimating } = useSimulation();
+  const { locale, setLocale, t } = useLocale();
 
   return (
     <Panel position="top-left" className={cn("z-50 animate-scale-in", className)}>
@@ -53,19 +56,19 @@ export const UnifiedCanvasHud = ({
                     {isEraserActive ? (
                       <>
                         <Eraser className="h-3.5 w-3.5 text-red-500 animate-pulse" />
-                        <span>Eraser</span>
+                        <span>{t("eraser")}</span>
                       </>
                     ) : (
                       <>
                         <MousePointerClick className="h-3.5 w-3.5 text-indigo-600" />
-                        <span>Select</span>
+                        <span>{t("select")}</span>
                       </>
                     )}
                   </Label>
                 </div>
               </TooltipTrigger>
               <TooltipContent side="bottom" className="text-xs">
-                <span>Toggle canvas interaction mode</span>
+                <span>{t("toggleCanvasMode")}</span>
               </TooltipContent>
             </Tooltip>
           </TooltipProvider>
@@ -99,7 +102,7 @@ export const UnifiedCanvasHud = ({
                 </Button>
               </TooltipTrigger>
               <TooltipContent side="bottom" className="text-xs">
-                <span>Execute simulation step</span>
+                <span>{t("executeStep")}</span>
               </TooltipContent>
             </Tooltip>
 
@@ -122,7 +125,7 @@ export const UnifiedCanvasHud = ({
                 </Button>
               </TooltipTrigger>
               <TooltipContent side="bottom" className="text-xs">
-                <span>Start continuous simulation</span>
+                <span>{t("startContinuous")}</span>
               </TooltipContent>
             </Tooltip>
 
@@ -140,10 +143,38 @@ export const UnifiedCanvasHud = ({
                 </Button>
               </TooltipTrigger>
               <TooltipContent side="bottom" className="text-xs">
-                <span>Stop simulation</span>
+                <span>{t("stopSimulation")}</span>
+              </TooltipContent>
+            </Tooltip>
+
+            {/* Reset Button */}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={reset}
+                  disabled={isAnimating}
+                  className="h-8 w-8 rounded-full hover:bg-amber-50 hover:text-amber-600 disabled:opacity-40"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom" className="text-xs">
+                <span>{t("resetSimulation")}</span>
               </TooltipContent>
             </Tooltip>
           </TooltipProvider>
+
+          {/* Language Switcher */}
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setLocale(locale === "en" ? "ru" : "en")}
+            className="h-8 px-2 rounded-lg text-xs font-bold hover:bg-indigo-50 hover:text-indigo-600 ml-2 animate-scale-in"
+          >
+            {locale === "en" ? "🇬🇧 EN" : "🇷🇺 RU"}
+          </Button>
         </div>
 
       </div>

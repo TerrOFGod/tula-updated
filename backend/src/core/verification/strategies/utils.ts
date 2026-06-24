@@ -6,7 +6,7 @@ export function simulateSafetyProperty(
   formula: string
 ) {
   let satisfied = true;
-  let message = "Свойство верифицировано успешно (Satisfied).";
+  let message = "Property verified successfully (Satisfied).";
   const counterexampleNodes: string[] = [];
   const counterexampleEdges: string[] = [];
 
@@ -53,7 +53,7 @@ export function simulateSafetyProperty(
       const isAlways = f.includes("G") || f.includes("A[]");
       if (isAlways && !check) {
         satisfied = false;
-        message = `Нарушение свойства безопасности (Violation). Значение ${varName} (${currentVal}) не соответствует условию ${op} ${val}.`;
+        message = `Safety property violation (Violation). Value of ${varName} (${currentVal}) does not satisfy condition ${op} ${val}.`;
         counterexampleNodes.push(targetNode.id);
 
         edges.forEach((edge) => {

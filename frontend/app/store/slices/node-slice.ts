@@ -26,6 +26,7 @@ export interface NodeSlice {
   setNodeName: (id: string, name: string) => void;
   setNodeLabel: (id: string, count: number) => void;
   updateNodeData: (nodeId: string, newData: Record<string, unknown>) => void;
+  updateNodesData: (updates: Array<{ nodeId: string; newData: Record<string, unknown> }>) => void;
   createChildPool: (
     parentEntityId: string,
     entityName: string,
@@ -101,27 +102,94 @@ export const createNodeSlice: StateCreator<NodeSlice> = (set, get, api) => ({
     set((state) => ({
       nodes: state.nodes.map((node) => {
         if (node.id !== nodeId) return node;
-        // Check if any value in newData is different from current data
+
+        const isPool = node.type === "poolNode" || node.data?.struct === "pool";
+        const syncedData = { ...newData };
+        
+        if (isPool) {
+          if (syncedData.value !== undefined) {
+            syncedData.label = String(syncedData.value);
+          } else if (syncedData.initialValue !== undefined) {
+            syncedData.value = syncedData.initialValue;
+            syncedData.label = String(syncedData.initialValue);
+          } else if (syncedData.label !== undefined) {
+            const num = Number(syncedData.label);
+            if (!isNaN(num)) {
+              syncedData.value = num;
+            }
+          }
+        }
+
+        // Check if any value in syncedData is different from current data
         let hasChanges = false;
-        for (const key in newData) {
-          if (node.data[key] !== newData[key]) {
+        for (const key in syncedData) {
+          if (node.data[key] !== syncedData[key]) {
             hasChanges = true;
             break;
           }
         }
         if (!hasChanges) return node; // no changes, return same object
-        return { ...node, data: { ...node.data, ...newData } };
+        return { ...node, data: { ...node.data, ...syncedData } };
       }),
     }));
   },
 
+  updateNodesData: (updates) => {
+    set((state) => {
+      let changed = false;
+      const newNodes = state.nodes.map((node) => {
+        const update = updates.find((u) => u.nodeId === node.id);
+        if (!update) return node;
+
+        const isPool = node.type === "poolNode" || node.data?.struct === "pool";
+        const syncedData = { ...update.newData };
+        
+        if (isPool) {
+          if (syncedData.value !== undefined) {
+            syncedData.label = String(syncedData.value);
+          } else if (syncedData.initialValue !== undefined) {
+            syncedData.value = syncedData.initialValue;
+            syncedData.label = String(syncedData.initialValue);
+          } else if (syncedData.label !== undefined) {
+            const num = Number(syncedData.label);
+            if (!isNaN(num)) {
+              syncedData.value = num;
+            }
+          }
+        }
+
+        let hasChanges = false;
+        for (const key in syncedData) {
+          if (node.data[key] !== syncedData[key]) {
+            hasChanges = true;
+            break;
+          }
+        }
+        if (!hasChanges) return node;
+        changed = true;
+        return { ...node, data: { ...node.data, ...syncedData } };
+      });
+      return changed ? { nodes: newNodes } : {};
+    });
+  },
+
   setNodeLabel: (id, count) => {
     set((state) => ({
-      nodes: state.nodes.map((node) =>
-        node.id === id
-          ? { ...node, data: { ...node.data, label: count } }
-          : node,
-      ),
+      nodes: state.nodes.map((node) => {
+        if (node.id !== id) return node;
+        const isPool = node.type === "poolNode" || node.data?.struct === "pool";
+        if (isPool) {
+          return {
+            ...node,
+            data: {
+              ...node.data,
+              label: String(count),
+              value: count,
+            },
+          };
+        }
+        return { ...node, data: { ...node.data, label: count } };
+      }),
     }));
   },
 

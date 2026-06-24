@@ -1,9 +1,11 @@
-import { Body, Controller, HttpCode, HttpStatus, Post, Inject } from '@nestjs/common';
+import { Body, Controller, HttpCode, HttpStatus, Post, Inject, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { VerifyService } from './verify.service';
 import { VerifyDto } from '../dto/verify.dto';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 
 @ApiTags('Verification')
+@UseGuards(JwtAuthGuard)
 @Controller('verify')
 export class VerifyController {
   constructor(

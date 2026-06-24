@@ -49,17 +49,34 @@ export const NodeEditorProvider: React.FC<Props> = ({
   const updateNodeData = useCallback(
     (nodeId: string, data: Record<string, unknown>) => {
       setNodes((prev) =>
-        prev.map((node) =>
-          node.id === nodeId
-            ? {
-                ...node,
-                data: {
-                  ...node.data,
-                  ...data,
-                },
+        prev.map((node) => {
+          if (node.id !== nodeId) return node;
+
+          const isPool = node.type === "poolNode" || node.data?.struct === "pool";
+          const syncedData = { ...data };
+          
+          if (isPool) {
+            if (syncedData.value !== undefined) {
+              syncedData.label = String(syncedData.value);
+            } else if (syncedData.initialValue !== undefined) {
+              syncedData.value = syncedData.initialValue;
+              syncedData.label = String(syncedData.initialValue);
+            } else if (syncedData.label !== undefined) {
+              const num = Number(syncedData.label);
+              if (!isNaN(num)) {
+                syncedData.value = num;
               }
-            : node,
-        ),
+            }
+          }
+
+          return {
+            ...node,
+            data: {
+              ...node.data,
+              ...syncedData,
+            },
+          };
+        }),
       );
     },
     [setNodes],

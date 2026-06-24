@@ -13,16 +13,21 @@ import { StateCreator } from "zustand";
 export interface EdgeSlice {
   nodes: Node[];
   edges: Edge[];
+  resolvedEdgeValues: Record<string, number>;
   setEdges: (payload: Edge[] | ((nodes: Edge[]) => Edge[])) => void;
   onConnect: (connection: Connection) => void;
   onEdgesChange: OnEdgesChange;
   addEdge: (edge: Edge) => void;
   removeEdgesById: (ids: string[]) => void;
+  setResolvedEdgeValues: (values: Record<string, number>) => void;
 }
 
 export const createEdgeSlice: StateCreator<EdgeSlice> = (set, get) => ({
   nodes: [],
   edges: [],
+  resolvedEdgeValues: {},
+
+  setResolvedEdgeValues: (values) => set({ resolvedEdgeValues: values }),
 
   setEdges: (updater) =>
     set((state) => ({

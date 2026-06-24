@@ -23,6 +23,7 @@ interface ScenarioReport {
   traps: string[];
 }
 import { useStore } from "@/app/store/store";
+import { useLocale } from "@/lib/i18n/locale-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -117,6 +118,7 @@ function predictARIMA(values: number[], stepsAhead = 10): number[] {
 }
 
 export const AnalyticsSidebar: React.FC = () => {
+  const { t } = useLocale();
   const {
     nodes,
     edges,
@@ -364,14 +366,14 @@ export const AnalyticsSidebar: React.FC = () => {
       <div className="p-4 border-b flex items-center justify-between bg-neutral-50/40">
         <div className="flex items-center gap-2">
           <Activity className="h-4 w-4 text-indigo-600" />
-          <h2 className="font-semibold text-sm text-neutral-800">Аналитика Tula</h2>
+          <h2 className="font-semibold text-sm text-neutral-800">{t("analyticsTitle")}</h2>
         </div>
         <div className="flex gap-1">
           <Button
             variant="ghost"
             size="icon"
             onClick={handleLouvainClustering}
-            title="Запустить кластеризацию Лувена"
+            title={t("runClustering")}
             className="h-8 w-8 text-neutral-600 hover:text-indigo-600 transition-colors"
           >
             <Layers className="h-4 w-4" />
@@ -380,7 +382,7 @@ export const AnalyticsSidebar: React.FC = () => {
             variant="ghost"
             size="icon"
             onClick={clearLouvainClustering}
-            title="Сбросить кластеризацию"
+            title={t("resetClustering")}
             className="h-8 w-8 text-neutral-400 hover:text-red-500 transition-colors"
           >
             <Eraser className="h-4 w-4" />
@@ -390,11 +392,11 @@ export const AnalyticsSidebar: React.FC = () => {
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col overflow-hidden">
         <TabsList className="grid grid-cols-5 p-1 bg-neutral-100/60 mx-4 mt-3 rounded-lg border">
-          <TabsTrigger value="deadlocks" className="text-xs py-1.5 transition-all">Циклы</TabsTrigger>
+          <TabsTrigger value="deadlocks" className="text-xs py-1.5 transition-all">{t("tabCycles")}</TabsTrigger>
           <TabsTrigger value="verify" className="text-xs py-1.5 transition-all">LTL</TabsTrigger>
-          <TabsTrigger value="balance" className="text-xs py-1.5 transition-all">Баланс</TabsTrigger>
-          <TabsTrigger value="scenario" className="text-xs py-1.5 transition-all">Сцены</TabsTrigger>
-          <TabsTrigger value="forecast" className="text-xs py-1.5 transition-all">Прогноз</TabsTrigger>
+          <TabsTrigger value="balance" className="text-xs py-1.5 transition-all">{t("tabBalance")}</TabsTrigger>
+          <TabsTrigger value="scenario" className="text-xs py-1.5 transition-all">{t("tabScenes")}</TabsTrigger>
+          <TabsTrigger value="forecast" className="text-xs py-1.5 transition-all">{t("tabForecast")}</TabsTrigger>
         </TabsList>
 
         <ScrollArea className="flex-1 px-4 py-3">
@@ -404,38 +406,38 @@ export const AnalyticsSidebar: React.FC = () => {
               <CardHeader className="p-4">
                 <CardTitle className="text-sm font-semibold flex items-center gap-2">
                   <ShieldCheck className="h-4 w-4 text-emerald-600" />
-                  Поиск дедлоков (Тарьян)
+                  {t("findDeadlocks")}
                 </CardTitle>
                 <CardDescription className="text-xs">
-                  Построение графа зависимостей и выявление жестких циклов.
+                  {t("findDeadlocksDesc")}
                 </CardDescription>
               </CardHeader>
               <CardContent className="p-4 pt-0 space-y-3">
                 <div className="flex gap-2">
                   <Button onClick={handleDeadlockDetection} size="sm" className="flex-1">
-                    Найти циклы
+                    {t("findCyclesBtn")}
                   </Button>
                   <Button onClick={handleClearDeadlocks} variant="outline" size="sm">
-                    Очистить
+                    {t("clearBtn")}
                   </Button>
                 </div>
 
                 {hasRunDeadlocks && (
                   <div className="space-y-2 pt-2">
-                    <Label className="text-xs font-semibold">Результаты поиска:</Label>
+                    <Label className="text-xs font-semibold">{t("searchResults")}</Label>
                     {deadlockCycles.length === 0 ? (
                       <div className="p-3 bg-emerald-50 text-emerald-800 border border-emerald-100 rounded text-xs">
-                        Структурных циклов/дедлоков не обнаружено.
+                        {t("noDeadlocks")}
                       </div>
                     ) : (
                       <div className="space-y-2">
                         <div className="p-3 bg-red-50 text-red-800 border border-red-100 rounded text-xs flex items-center gap-2">
                           <AlertTriangle className="h-4 w-4 shrink-0 text-red-600" />
-                          <span>Найдено компонентов сильной связности: {deadlockCycles.length}</span>
+                          <span>{t("foundSCC")} {deadlockCycles.length}</span>
                         </div>
                         {deadlockCycles.map((cycle, idx) => (
                           <div key={idx} className="p-2.5 bg-neutral-50 rounded border text-xs">
-                            <div className="font-semibold text-neutral-700 mb-1">Компонент #{idx + 1} ({cycle.length} узлов)</div>
+                            <div className="font-semibold text-neutral-700 mb-1">{t("component")} #{idx + 1} ({cycle.length} {t("nodesCount")})</div>
                             <div className="text-neutral-500 font-mono text-[10px] break-all leading-tight">
                               {cycle.map((id) => nodes.find((n) => n.id === id)?.data?.name || nodes.find((n) => n.id === id)?.data?.label || id).join(" ➔ ")}
                             </div>
@@ -455,15 +457,15 @@ export const AnalyticsSidebar: React.FC = () => {
               <CardHeader className="p-4">
                 <CardTitle className="text-sm font-semibold flex items-center gap-2">
                   <Play className="h-4 w-4 text-indigo-600" />
-                  Автоматическая верификация
+                  {t("autoVerification")}
                 </CardTitle>
                 <CardDescription className="text-xs">
-                  Трансляция модели в целевые форматы (Promela, SMV, PRISM, XML-NTA) и проверка.
+                  {t("translationTarget")}
                 </CardDescription>
               </CardHeader>
               <CardContent className="p-4 pt-0 space-y-3">
                 <div className="space-y-2">
-                  <Label className="text-xs">Формула верификации (LTL / CTL / PCTL)</Label>
+                  <Label className="text-xs">{t("verificationFormula")}</Label>
                   <Input
                     value={formula}
                     onChange={(e) => setFormula(e.target.value)}
@@ -473,16 +475,16 @@ export const AnalyticsSidebar: React.FC = () => {
                 </div>
                 <div className="flex gap-2">
                   <Button onClick={runVerification} disabled={verifying} size="sm" className="flex-1">
-                    {verifying ? "Проверка..." : "Запустить верификацию"}
+                    {verifying ? t("verifying") : t("runVerification")}
                   </Button>
                   <Button onClick={clearVerification} variant="outline" size="sm">
-                    Сбросить
+                    {t("resetBtn")}
                   </Button>
                 </div>
 
                 {verifyResult && (
                   <div className="space-y-3 pt-2">
-                    <Label className="text-xs font-semibold">Результат:</Label>
+                    <Label className="text-xs font-semibold">{t("result")}</Label>
                     <div
                       className={cn(
                         "p-3 rounded border text-xs flex gap-2 items-start",
@@ -497,16 +499,16 @@ export const AnalyticsSidebar: React.FC = () => {
                         <AlertTriangle className="h-5 w-5 text-red-600 shrink-0" />
                       )}
                       <div>
-                        <div className="font-semibold">{verifyResult.satisfied ? "Выполнено" : "Нарушено"}</div>
+                        <div className="font-semibold">{verifyResult.satisfied ? t("satisfied") : t("violated")}</div>
                         <div className="text-xs mt-0.5 leading-tight">{verifyResult.message}</div>
                         <div className="text-[10px] text-neutral-400 mt-1 font-mono">
-                          Инструмент: {verifyResult.tool}
+                          {t("tool")} {verifyResult.tool}
                         </div>
                       </div>
                     </div>
 
                     <div className="space-y-1">
-                      <Label className="text-xs font-semibold">Сгенерированный спецификационный код:</Label>
+                      <Label className="text-xs font-semibold">{t("generatedCode")}</Label>
                       <pre className="p-3 bg-neutral-900 text-neutral-100 text-[10px] font-mono rounded overflow-x-auto max-h-40 leading-relaxed">
                         {verifyResult.code}
                       </pre>
@@ -523,22 +525,22 @@ export const AnalyticsSidebar: React.FC = () => {
               <CardHeader className="p-4">
                 <CardTitle className="text-sm font-semibold flex items-center gap-2">
                   <SlidersHorizontal className="h-4 w-4 text-amber-600" />
-                  Эволюционный балансировщик (μ+λ)
+                  {t("evolutionaryBalancer")}
                 </CardTitle>
                 <CardDescription className="text-xs">
-                  Эволюционная стратегия для подстройки весов рёбер под целевую траекторию.
+                  {t("timeSeriesDesc")}
                 </CardDescription>
               </CardHeader>
               <CardContent className="p-4 pt-0 space-y-3">
                 <div className="space-y-3">
                   <div className="space-y-1">
-                    <Label className="text-xs">Целевой Пул</Label>
+                    <Label className="text-xs">{t("targetPool")}</Label>
                     <select
                       value={targetPool}
                       onChange={(e) => setTargetPool(e.target.value)}
                       className="w-full text-xs p-2 rounded border border-input bg-background"
                     >
-                      <option value="">-- Выберите пул --</option>
+                      <option value="">{t("selectPoolPrompt")}</option>
                       {poolNodes.map((p) => {
                         const name = ((p.data as { name?: string; label?: string } | undefined)?.name || (p.data as { name?: string; label?: string } | undefined)?.label || p.id) as string;
                         return (
@@ -551,7 +553,7 @@ export const AnalyticsSidebar: React.FC = () => {
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div className="space-y-1">
-                      <Label className="text-xs">Целевое значение</Label>
+                      <Label className="text-xs">{t("targetValue")}</Label>
                       <Input
                         type="number"
                         value={targetValue}
@@ -560,7 +562,7 @@ export const AnalyticsSidebar: React.FC = () => {
                       />
                     </div>
                     <div className="space-y-1">
-                      <Label className="text-xs">На ходу (Step)</Label>
+                      <Label className="text-xs">{t("atStep")}</Label>
                       <Input
                         type="number"
                         value={targetStep}
@@ -577,15 +579,15 @@ export const AnalyticsSidebar: React.FC = () => {
                   size="sm"
                   className="w-full mt-2"
                 >
-                  {balancing ? "Оптимизация..." : "Найти баланс весов"}
+                  {balancing ? t("optimizing") : t("balancingBtn")}
                 </Button>
 
                 {balancingResult && (
                   <div className="space-y-2 pt-2">
-                    <Label className="text-xs font-semibold">Рекомендованные веса рёбер:</Label>
+                    <Label className="text-xs font-semibold">{t("recommendedWeights")}</Label>
                     <div className="p-3 bg-amber-50 text-amber-900 border border-amber-100 rounded text-xs space-y-1 leading-tight">
                       <div className="font-semibold">{balancingResult.message}</div>
-                      <div className="text-[10px] text-amber-700">Нажмите "Применить", чтобы записать веса на холст.</div>
+                      <div className="text-[10px] text-amber-700">{t("applyWeightsPrompt")}</div>
                     </div>
 
                     <ScrollArea className="max-h-36 border rounded p-2 bg-neutral-50/50">
@@ -606,7 +608,7 @@ export const AnalyticsSidebar: React.FC = () => {
                     </ScrollArea>
 
                     <Button onClick={applyBalancingParameters} variant="outline" size="sm" className="w-full mt-1">
-                      Применить веса рёбер
+                      {t("applyWeightsBtn")}
                     </Button>
                   </div>
                 )}
@@ -620,15 +622,15 @@ export const AnalyticsSidebar: React.FC = () => {
               <CardHeader className="p-4">
                 <CardTitle className="text-sm font-semibold flex items-center gap-2">
                   <GitBranch className="h-4 w-4 text-cyan-600" />
-                  Анализ нелинейных сценариев
+                  {t("nonlinearScenarios")}
                 </CardTitle>
                 <CardDescription className="text-xs">
-                  Спецификация диалогов/квестов в DSL и проверка связности.
+                  {t("nonlinearScenariosDesc")}
                 </CardDescription>
               </CardHeader>
               <CardContent className="p-4 pt-0 space-y-3">
                 <div className="space-y-2">
-                  <Label className="text-xs">Сценарий (DSL редактор)</Label>
+                  <Label className="text-xs">{t("scenarioDsl")}</Label>
                   <Textarea
                     value={scenarioDsl}
                     onChange={(e) => setScenarioDsl(e.target.value)}
@@ -637,13 +639,13 @@ export const AnalyticsSidebar: React.FC = () => {
                   />
                 </div>
                 <Button onClick={runScenarioAnalysis} size="sm" className="w-full">
-                  Анализировать связность
+                  {t("analyzeReachability")}
                 </Button>
 
                 {scenarioReport && (
                   <div className="space-y-3 pt-2 text-xs">
                     <div>
-                      <span className="font-semibold text-neutral-600">Достижимые состояния ({scenarioReport.reachableStates.length}):</span>
+                      <span className="font-semibold text-neutral-600">{t("reachableStates")} ({scenarioReport.reachableStates.length}):</span>
                       <div className="flex flex-wrap gap-1 mt-1">
                         {scenarioReport.reachableStates.map((s: string) => (
                           <span key={s} className="px-1.5 py-0.5 bg-emerald-50 text-emerald-800 rounded border border-emerald-100 text-[10px] font-mono">
@@ -654,9 +656,9 @@ export const AnalyticsSidebar: React.FC = () => {
                     </div>
 
                     <div>
-                      <span className="font-semibold text-neutral-600">Недостижимые состояния ({scenarioReport.unreachableStates.length}):</span>
+                      <span className="font-semibold text-neutral-600">{t("unreachableStates")} ({scenarioReport.unreachableStates.length}):</span>
                       {scenarioReport.unreachableStates.length === 0 ? (
-                        <div className="text-[10px] text-neutral-400 mt-1">Нет недостижимых состояний.</div>
+                        <div className="text-[10px] text-neutral-400 mt-1">{t("noUnreachableStates")}</div>
                       ) : (
                         <div className="flex flex-wrap gap-1 mt-1">
                           {scenarioReport.unreachableStates.map((s: string) => (
@@ -669,9 +671,9 @@ export const AnalyticsSidebar: React.FC = () => {
                     </div>
 
                     <div>
-                      <span className="font-semibold text-neutral-600">Ловушки / Тупики ({scenarioReport.traps.length}):</span>
+                      <span className="font-semibold text-neutral-600">{t("traps")} ({scenarioReport.traps.length}):</span>
                       {scenarioReport.traps.length === 0 ? (
-                        <div className="text-[10px] text-neutral-400 mt-1">Ловушек не найдено.</div>
+                        <div className="text-[10px] text-neutral-400 mt-1">{t("noTraps")}</div>
                       ) : (
                         <div className="flex flex-wrap gap-1 mt-1">
                           {scenarioReport.traps.map((s: string) => (
@@ -695,10 +697,10 @@ export const AnalyticsSidebar: React.FC = () => {
               <CardHeader className="p-4">
                 <CardTitle className="text-sm font-semibold flex items-center gap-2">
                   <Sparkles className="h-4 w-4 text-violet-600" />
-                  Временные ряды и ARIMA
+                  {t("timeSeries")}
                 </CardTitle>
                 <CardDescription className="text-xs">
-                  Динамика пулов в симуляции и прогнозирование трендов.
+                  {t("timeSeriesDesc")}
                 </CardDescription>
               </CardHeader>
               <CardContent className="p-4 pt-0 space-y-3">
@@ -740,7 +742,7 @@ export const AnalyticsSidebar: React.FC = () => {
 
                 <div className="space-y-2 bg-neutral-50 p-2.5 rounded border text-xs">
                   <div className="flex items-center justify-between">
-                    <Label className="text-xs">Прогнозировать ARIMA(1,1,0):</Label>
+                    <Label className="text-xs">{t("tabForecast")}ировать ARIMA(1,1,0):</Label>
                     <input
                       type="checkbox"
                       checked={showForecast}
@@ -750,13 +752,13 @@ export const AnalyticsSidebar: React.FC = () => {
 
                   {showForecast && (
                     <div className="space-y-1">
-                      <Label className="text-[10px]">Выберите пул для прогноза</Label>
+                      <Label className="text-[10px]">{t("selectPool")}</Label>
                       <select
                         value={forecastPool}
                         onChange={(e) => setForecastPool(e.target.value)}
                         className="w-full text-xs p-1.5 rounded border border-input bg-background"
                       >
-                        <option value="">-- Выберите --</option>
+                        <option value="">{t("selectPrompt")}</option>
                         {poolNodes.map((p) => {
                           const name = ((p.data as { name?: string; label?: string } | undefined)?.name || (p.data as { name?: string; label?: string } | undefined)?.label || p.id) as string;
                           return (

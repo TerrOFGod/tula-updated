@@ -1,0 +1,20 @@
+groups:
+  - name: tula-alerts
+    rules:
+      - alert: InstanceDown
+        expr: up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Instance {{ $labels.instance }} is down"
+          description: "The Tula NestJS service has been offline for more than 1 minute."
+
+      - alert: HighMemory
+        expr: process_resident_memory_bytes > 500 * 1024 * 1024
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Instance {{ $labels.instance }} has high memory usage"
+          description: "The Tula NestJS service is consuming more than 500MB of RAM."

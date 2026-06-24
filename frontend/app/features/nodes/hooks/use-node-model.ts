@@ -32,7 +32,7 @@ export const useNodeModel = (node: AnyNode, selected: boolean) => {
 
   return {
     struct,
-    label: data.label ?? '',
+    label: data.visualValue !== undefined ? String(data.visualValue) : (data.label ?? ''),
     name: data.name ?? '',
     toBeDeleted,
     selected,

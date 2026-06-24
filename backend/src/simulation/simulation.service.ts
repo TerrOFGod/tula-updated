@@ -15,6 +15,13 @@ import { Node, Edge } from '@xyflow/react';
 
 @Injectable()
 export class SimulationService {
+  /**
+   * Executes a single step of the visual graph simulation.
+   * Resolves transfer trees, applies constraints, and returns state updates.
+   *
+   * @param nodes Current list of simulation nodes
+   * @param edges Current list of simulation edges
+   */
   step(nodes: SimNode[], edges: SimEdge[]) {
     const statePatches: Array<{ nodeId: string; data: any }> = [];
 
@@ -72,6 +79,12 @@ export class SimulationService {
     engine.advanceTime();
     const events = engine.consumeEvents();
 
+    const resolvedEdgeValues: Record<string, number> = {};
+    const cache = new Map<string, number>();
+    edges.forEach((edge) => {
+      resolvedEdgeValues[edge.id] = resolveEdgeValue(edge, edges, nodes, new Set(), cache);
+    });
+
     return {
       trees: plan.trees,
       groups: plan.groups,
@@ -79,24 +92,52 @@ export class SimulationService {
       statePatches,
       events,
       time: engine.getTime(),
+      resolvedEdgeValues,
     };
   }
 
+  /**
+   * Identifies potential deadlocks (strongly connected components) in the graph structure.
+   *
+   * @param nodes React canvas nodes
+   * @param edges React canvas edges
+   */
   detectDeadlocks(nodes: Node[], edges: Edge[]) {
     return detectDeadlocks(nodes, edges);
   }
 
+  /**
+   * Detects communities/clusters of closely related nodes using the Louvain algorithm.
+   *
+   * @param nodes React canvas nodes
+   * @param edges React canvas edges
+   */
   computeModularity(nodes: Node[], edges: Edge[]) {
     const clusters = runCommunityDetection(nodes, edges);
     return { clusters };
   }
 
+  /**
+   * Parses the scenario script DSL and analyzes state reachability.
+   *
+   * @param nodes React canvas nodes
+   * @param edges React canvas edges
+   * @param scenarioScript Scenario DSL code
+   */
   analyzeScenario(nodes: Node[], edges: Edge[], scenarioScript: string) {
     const graph = parseScenario(scenarioScript);
     const results = analyzeReachability(graph);
     return results;
   }
 
+  /**
+   * Simulates the graph trajectory for a specified number of steps,
+   * returning pool value histories for charting/time series analysis.
+   *
+   * @param nodes Current list of simulation nodes
+   * @param edges Current list of simulation edges
+   * @param steps Total steps to simulate (default 30)
+   */
   run(nodes: SimNode[], edges: SimEdge[], steps = 30) {
     const engine = new TreeBasedEngine(nodes, edges);
     const poolNodes = nodes.filter((n) => n.type === "pool" || n.data?.struct === "pool");
