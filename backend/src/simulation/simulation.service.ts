@@ -103,7 +103,12 @@ export class SimulationService {
    * @param edges React canvas edges
    */
   detectDeadlocks(nodes: Node[], edges: Edge[]) {
-    return detectDeadlocks(nodes, edges);
+    const result = detectDeadlocks(nodes, edges);
+    return {
+      cycles: result.cycles,
+      deadlockedNodeIds: Array.from(result.deadlockedNodeIds),
+      deadlockedEdgeIds: Array.from(result.deadlockedEdgeIds),
+    };
   }
 
   /**

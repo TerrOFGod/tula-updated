@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect, useRef } from "react";
 import { SimNode, SimEdge, PoolSimState, TransferTreeNode } from "shared";
 
 interface VerifyResult {
@@ -24,6 +24,8 @@ interface ScenarioReport {
 }
 import { useStore } from "@/app/store/store";
 import { useLocale } from "@/lib/i18n/locale-context";
+import { authenticatedFetch } from "@/lib/api-client";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -133,6 +135,7 @@ export const AnalyticsSidebar: React.FC = () => {
   } = useStore();
 
   const [activeTab, setActiveTab] = useState("deadlocks");
+  const simTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   // 1. Deadlock Detection state
   const [deadlockCycles, setDeadlockCycles] = useState<string[][]>([]);
@@ -140,7 +143,7 @@ export const AnalyticsSidebar: React.FC = () => {
 
   const handleDeadlockDetection = async () => {
     try {
-      const res = await fetch("/api/simulation/deadlock", {
+      const res = await authenticatedFetch("/api/simulation/deadlock", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ nodes, edges }),
@@ -148,14 +151,17 @@ export const AnalyticsSidebar: React.FC = () => {
       const data = await res.json();
       if (res.ok) {
         setDeadlockCycles(data.cycles || []);
-        applyDeadlockHighlight(data.deadlockedNodeIds || [], data.deadlockedEdgeIds || []);
+        applyDeadlockHighlight(
+          Array.isArray(data.deadlockedNodeIds) ? data.deadlockedNodeIds : [],
+          Array.isArray(data.deadlockedEdgeIds) ? data.deadlockedEdgeIds : []
+        );
         setHasRunDeadlocks(true);
       } else {
-        alert("Ошибка при поиске дедлоков: " + (data.error || "Неизвестная ошибка"));
+        toast.error(t("toastDeadlockError") + (data.error || t("unknownError")));
       }
-    } catch (e) {
+    } catch (e: any) {
       console.error(e);
-      alert("Не удалось связаться с сервером для поиска дедлоков.");
+      toast.error(t("toastDeadlockConnError") + (e.message || e));
     }
   };
 
@@ -167,7 +173,7 @@ export const AnalyticsSidebar: React.FC = () => {
 
   const handleLouvainClustering = async () => {
     try {
-      const res = await fetch("/api/simulation/clustering", {
+      const res = await authenticatedFetch("/api/simulation/clustering", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ nodes, edges }),
@@ -176,11 +182,11 @@ export const AnalyticsSidebar: React.FC = () => {
       if (res.ok && data.clusters) {
         applyLouvainClustering(data.clusters);
       } else {
-        alert("Ошибка при расчете кластеризации: " + (data.error || "Неизвестная ошибка"));
+        toast.error(t("toastClusteringError") + (data.error || t("unknownError")));
       }
-    } catch (e) {
+    } catch (e: any) {
       console.error(e);
-      alert("Не удалось связаться с сервером для расчета кластеризации.");
+      toast.error(t("toastClusteringConnError") + (e.message || e));
     }
   };
 
@@ -193,7 +199,7 @@ export const AnalyticsSidebar: React.FC = () => {
     setVerifying(true);
     clearVerificationHighlight();
     try {
-      const res = await fetch("/api/verify", {
+      const res = await authenticatedFetch("/api/verify", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ nodes, edges, formula }),
@@ -227,15 +233,19 @@ export const AnalyticsSidebar: React.FC = () => {
     [nodes]
   );
   const optimizableEdges = useMemo(
-    () => edges.filter((e) => e.data?.edgeBlock === "resource"),
+    () => edges.filter((e) => e.data?.edgeBlock !== "trigger"),
     [edges]
   );
 
   const startParameterBalancing = async () => {
     if (!targetPool) return;
+    if (optimizableEdges.length === 0) {
+      toast.warning(t("toastNoResourceEdges"));
+      return;
+    }
     setBalancing(true);
     try {
-      const res = await fetch("/api/balance", {
+      const res = await authenticatedFetch("/api/balance", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -244,7 +254,7 @@ export const AnalyticsSidebar: React.FC = () => {
           parameters: optimizableEdges.map((e) => ({
             id: e.id,
             type: "edge",
-            min: 0,
+            min: 1,
             max: 20,
           })),
           targets: [
@@ -270,7 +280,7 @@ export const AnalyticsSidebar: React.FC = () => {
     if (!balancingResult?.bestParams) return;
     const updates = Object.entries(balancingResult.bestParams).map(([id, val]) => ({
       id,
-      data: { value: val },
+      data: { value: Math.round(val) },
     }));
     // We update edge data in Zustand. (edges are updated via updateNodeData or custom action, 
     // let's update edges directly in store since node-slice also aggregates edges).
@@ -279,12 +289,12 @@ export const AnalyticsSidebar: React.FC = () => {
     const updatedEdges = state.edges.map((edge) => {
       const newVal = balancingResult?.bestParams?.[edge.id];
       if (newVal !== undefined) {
-        return { ...edge, data: { ...edge.data, value: newVal } };
+        return { ...edge, data: { ...edge.data, value: Math.round(newVal) } };
       }
       return edge;
     });
     state.setEdges?.(updatedEdges);
-    alert("Параметры успешно применены к рёбрам холста!");
+    toast.success(t("toastBalanceSuccess"));
   };
 
   // 4. Scenario state
@@ -295,7 +305,7 @@ export const AnalyticsSidebar: React.FC = () => {
 
   const runScenarioAnalysis = async () => {
     try {
-      const res = await fetch("/api/simulation/scenario", {
+      const res = await authenticatedFetch("/api/simulation/scenario", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ nodes, edges, scenarioScript: scenarioDsl }),
@@ -304,11 +314,11 @@ export const AnalyticsSidebar: React.FC = () => {
       if (res.ok) {
         setScenarioReport(report);
       } else {
-        alert("Ошибка при анализе сценария: " + (report.error || "Неизвестная ошибка"));
+        toast.error(t("toastScenarioError") + (report.error || t("unknownError")));
       }
     } catch (e) {
       console.error(e);
-      alert("Не удалось связаться с сервером для анализа сценария.");
+      toast.error(t("toastScenarioConnError"));
     }
   };
 
@@ -320,7 +330,7 @@ export const AnalyticsSidebar: React.FC = () => {
   const runChartSimulation = async () => {
     if (poolNodes.length === 0) return;
     try {
-      const res = await fetch("/api/simulation/run", {
+      const res = await authenticatedFetch("/api/simulation/run", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -338,11 +348,21 @@ export const AnalyticsSidebar: React.FC = () => {
     }
   };
 
-  // Auto run simulation when pool nodes change
+  // Auto run simulation when pool nodes change (debounced to avoid spamming backend)
   useEffect(() => {
     if (poolNodes.length > 0) {
-      runChartSimulation();
+      if (simTimeoutRef.current) {
+        clearTimeout(simTimeoutRef.current);
+      }
+      simTimeoutRef.current = setTimeout(() => {
+        runChartSimulation();
+      }, 250);
     }
+    return () => {
+      if (simTimeoutRef.current) {
+        clearTimeout(simTimeoutRef.current);
+      }
+    };
   }, [nodes, edges]);
 
   // Compute Forecast line using ARIMA
@@ -393,7 +413,7 @@ export const AnalyticsSidebar: React.FC = () => {
       <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col overflow-hidden">
         <TabsList className="grid grid-cols-5 p-1 bg-neutral-100/60 mx-4 mt-3 rounded-lg border">
           <TabsTrigger value="deadlocks" className="text-xs py-1.5 transition-all">{t("tabCycles")}</TabsTrigger>
-          <TabsTrigger value="verify" className="text-xs py-1.5 transition-all">LTL</TabsTrigger>
+          <TabsTrigger value="verify" className="text-xs py-1.5 transition-all">{t("tabVerify")}</TabsTrigger>
           <TabsTrigger value="balance" className="text-xs py-1.5 transition-all">{t("tabBalance")}</TabsTrigger>
           <TabsTrigger value="scenario" className="text-xs py-1.5 transition-all">{t("tabScenes")}</TabsTrigger>
           <TabsTrigger value="forecast" className="text-xs py-1.5 transition-all">{t("tabForecast")}</TabsTrigger>
@@ -600,7 +620,7 @@ export const AnalyticsSidebar: React.FC = () => {
                           return (
                             <div key={id} className="text-xs font-mono flex justify-between border-b pb-1">
                               <span className="truncate max-w-[12rem]">{from} ➔ {to}</span>
-                              <span className="font-bold text-amber-700">{val}</span>
+                              <span className="font-bold text-amber-700">{Math.round(val)}</span>
                             </div>
                           );
                         })}

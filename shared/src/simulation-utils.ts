@@ -7,7 +7,7 @@ export function clampInt(value: number): number {
 }
 
 export function getNodeType(node: SimNode | undefined): string {
-  return String(node?.type ?? "").toLowerCase();
+  return String(node?.type ?? "").replace(/Node$/, "").toLowerCase();
 }
 
 export const isTriggerEdge = (edge: SimEdge): boolean => edge.data?.edgeBlock === EdgeBlock.Trigger;

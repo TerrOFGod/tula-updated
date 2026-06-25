@@ -22,8 +22,10 @@ import { isInsideFlow } from "@shared-utils/flow-position";
 import { useReactFlow } from "@xyflow/react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AnalyticsSidebar } from "@/app/features/canvas/components/analytics-sidebar";
+import { useLocale } from "@/lib/i18n/locale-context";
 
 export const AbstractionLibrarySidebar = () => {
+  const { t } = useLocale();
   const abstractions = useStore((state) => state.abstractions);
   const removeAbstraction = useStore((state) => state.removeAbstraction);
   const duplicateAbstraction = useStore((state) => state.duplicateAbstraction);
@@ -53,15 +55,15 @@ export const AbstractionLibrarySidebar = () => {
         <div className="w-96 h-full flex flex-col">
           <Tabs defaultValue="abstractions" className="flex-1 flex flex-col overflow-hidden">
             <TabsList className="grid grid-cols-2 p-1 bg-neutral-50/70 rounded-none border-b border-neutral-200/60 sticky top-0 z-40">
-              <TabsTrigger value="abstractions" className="text-xs py-2 font-medium tracking-wide transition-all data-[state=active]:bg-white data-[state=active]:shadow-sm">Библиотека</TabsTrigger>
-              <TabsTrigger value="analytics" className="text-xs py-2 font-medium tracking-wide transition-all data-[state=active]:bg-white data-[state=active]:shadow-sm">Аналитика</TabsTrigger>
+              <TabsTrigger value="abstractions" className="text-xs py-2 font-medium tracking-wide transition-all data-[state=active]:bg-white data-[state=active]:shadow-sm">{t("sidebarLib")}</TabsTrigger>
+              <TabsTrigger value="analytics" className="text-xs py-2 font-medium tracking-wide transition-all data-[state=active]:bg-white data-[state=active]:shadow-sm">{t("sidebarAnal")}</TabsTrigger>
             </TabsList>
             
             <TabsContent value="abstractions" className="flex-1 flex flex-col overflow-hidden m-0">
               <SidebarHeader className="border-b px-3 py-3 bg-neutral-50/30">
                 <div className="flex items-center gap-2">
                   <Library className="h-4 w-4 text-indigo-600" />
-                  <div className="text-sm font-semibold text-neutral-800">Библиотека абстракций</div>
+                  <div className="text-sm font-semibold text-neutral-800">{t("libTitle")}</div>
                 </div>
               </SidebarHeader>
 
@@ -75,19 +77,19 @@ export const AbstractionLibrarySidebar = () => {
                   size="sm"
                 >
                   <Plus className="h-4 w-4" />
-                  Новая абстракция
+                  {t("newAbs")}
                 </Button>
               </div>
               <Separator className="opacity-60" />
 
               <SidebarContent className="flex-1 overflow-hidden">
                 <div className="px-3 py-2 text-xs font-semibold text-neutral-500 uppercase tracking-wider">
-                  Доступные абстракции
+                  {t("availableAbs")}
                 </div>
                 <ScrollArea className="h-[calc(100vh-10rem)] px-3 pb-3">
                   {abstractions.length === 0 ? (
                     <div className="rounded-md border border-dashed p-3 text-xs text-muted-foreground text-center">
-                      Нет абстракций. Создайте первую.
+                      {t("noAbs")}
                     </div>
                   ) : (
                     <SidebarMenu className="space-y-2">
@@ -128,16 +130,16 @@ export const AbstractionLibrarySidebar = () => {
                                 </div>
                               </div>
                               <div className="text-xs text-neutral-500 truncate mt-1">
-                                {abs.description || "Без описания"}
+                                {abs.description || t("noDesc")}
                               </div>
                               <DraggableNode
                                 nodeType="abstraction"
                                 className="mt-2.5 w-full text-xs bg-indigo-50 text-indigo-700 hover:bg-indigo-100 hover:text-indigo-800 rounded-lg py-2 text-center font-semibold border border-indigo-100/50 transition-all cursor-grab active:cursor-grabbing select-none"
                                 onDrop={(_, pos) => handleDrop(abs.id, pos)}
-                                tooltipLabel={`Перетащите для создания экземпляра ${abs.name}`}
+                                tooltipLabel={`${t("dragToInst")} ${abs.name}`}
                                 payload={{ abstractionId: abs.id }}
                               >
-                                Перетащить на холст
+                                {t("dragToCanvas")}
                               </DraggableNode>
                             </CardContent>
                           </Card>

@@ -36,14 +36,27 @@ async function getAuthToken(): Promise<string> {
   return '';
 }
 
-/**
- * Performs a fetch request, automatically obtaining and attaching the JWT bearer token.
- */
 export async function authenticatedFetch(url: string, options: RequestInit = {}): Promise<Response> {
-  const token = await getAuthToken();
-  const headers = new Headers(options.headers || {});
+  let token = await getAuthToken();
+  let headers = new Headers(options.headers || {});
   if (token) {
     headers.set('Authorization', `Bearer ${token}`);
   }
-  return fetch(url, { ...options, headers });
+  let res = await fetch(url, { ...options, headers });
+
+  // If token is invalid or expired (401), clear the cache and local token and login again
+  if (res.status === 401) {
+    cachedToken = null;
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem('tula_jwt_token');
+    }
+    token = await getAuthToken();
+    headers = new Headers(options.headers || {});
+    if (token) {
+      headers.set('Authorization', `Bearer ${token}`);
+    }
+    res = await fetch(url, { ...options, headers });
+  }
+
+  return res;
 }

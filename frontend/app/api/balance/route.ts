@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getProxyHeaders } from "../proxy-helper";
+import { getProxyHeaders, handleProxyResponse } from "../proxy-helper";
 
 export async function POST(req: NextRequest) {
   try {
@@ -40,12 +40,9 @@ export async function POST(req: NextRequest) {
         signal: AbortSignal.timeout(10000), // Balancing might take longer
       });
 
-      if (backendRes.ok) {
-        const data = await backendRes.json();
-        return NextResponse.json(data);
-      }
+      return await handleProxyResponse(backendRes);
     } catch (err) {
-      console.log("[Gateway] NestJS balancing server offline, falling back to limited mode.");
+      console.log("[Gateway] NestJS balancing server offline, falling back to limited mode.", err);
     }
 
     // 2. Limited client fallback mode

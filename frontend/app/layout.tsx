@@ -4,6 +4,7 @@ import "./globals.css";
 import { cn } from "@/lib/utils";
 import { ReactFlowProvider } from "@xyflow/react";
 import { LocaleProvider } from "@/lib/i18n/locale-context";
+import { Toaster } from "@/components/ui/sonner";
 
 export default function RootLayout({
   children,
@@ -28,6 +29,7 @@ export default function RootLayout({
                 <div className="h-full">{children}</div>
               </div>
             </div>
+            <Toaster richColors position="top-right" />
           </LocaleProvider>
         </ReactFlowProvider>
       </body>

@@ -129,6 +129,14 @@ export class BalanceService {
         totalError += diff * tgt.weight;
       });
 
+      // Regularization: prefer smaller parameters to minimize token count/throughput (faster animations)
+      let regTerm = 0;
+      parameters.forEach((p: ParameterConfig) => {
+        const val = params[p.id] ?? 0;
+        regTerm += Math.abs(val);
+      });
+      totalError += regTerm * 0.001;
+
       return totalError;
     };
 
@@ -406,6 +414,14 @@ export class BalanceService {
         const diff = Math.abs(actualVal - tgt.targetValue);
         totalError += diff * tgt.weight;
       });
+
+      // Regularization: prefer smaller parameters to minimize token count/throughput (faster animations)
+      let regTerm = 0;
+      parameters.forEach((p: ParameterConfig) => {
+        const val = params[p.id] ?? 0;
+        regTerm += Math.abs(val);
+      });
+      totalError += regTerm * 0.001;
 
       return totalError;
     };

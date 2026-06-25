@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getProxyHeaders } from "../../proxy-helper";
+import { getProxyHeaders, handleProxyResponse } from "../../proxy-helper";
 
 export async function POST(req: NextRequest) {
   try {
@@ -20,15 +20,10 @@ export async function POST(req: NextRequest) {
       signal: AbortSignal.timeout(5000),
     });
 
-    if (backendRes.ok) {
-      const data = await backendRes.json();
-      return NextResponse.json(data);
-    }
-
-    throw new Error("NestJS server error");
+    return handleProxyResponse(backendRes);
   } catch (err: any) {
     return NextResponse.json(
-      { error: "NestJS backend server is offline or returned an error" },
+      { error: err.message || "NestJS backend server is offline or returned an error" },
       { status: 503 }
     );
   }
