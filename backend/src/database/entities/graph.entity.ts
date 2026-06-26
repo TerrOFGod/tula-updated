@@ -1,0 +1,31 @@
+import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, UpdateDateColumn, ManyToOne, OneToMany } from 'typeorm';
+import { User } from './user.entity';
+import { SimNodeEntity } from './sim-node.entity';
+import { SimEdgeEntity } from './sim-edge.entity';
+
+@Entity('graphs')
+export class Graph {
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
+
+  @Column({ default: 'Untitled Graph' })
+  title: string;
+
+  @Column({ type: 'text', nullable: true })
+  description: string;
+
+  @ManyToOne(() => User, user => user.graphs, { onDelete: 'CASCADE', nullable: true })
+  user: User;
+
+  @OneToMany(() => SimNodeEntity, node => node.graph, { cascade: true })
+  nodes: SimNodeEntity[];
+
+  @OneToMany(() => SimEdgeEntity, edge => edge.graph, { cascade: true })
+  edges: SimEdgeEntity[];
+
+  @CreateDateColumn()
+  createdAt: Date;
+
+  @UpdateDateColumn()
+  updatedAt: Date;
+}

@@ -7,6 +7,8 @@ import { BalanceModule } from './balance/balance.module';
 import { AuthModule } from './auth/auth.module';
 import { HealthModule } from './health/health.module';
 import { MetricsModule } from './metrics/metrics.module';
+import { DatabaseModule } from './database/database.module';
+import { GraphsModule } from './graphs/graphs.module';
 
 @Module({
   imports: [
@@ -14,12 +16,14 @@ import { MetricsModule } from './metrics/metrics.module';
       ttl: 60000,
       limit: 100,
     }]),
+    DatabaseModule,
     SimulationModule,
     VerifyModule,
     BalanceModule,
     AuthModule,
     HealthModule,
     MetricsModule,
+    GraphsModule,
   ],
   providers: [
     {
@@ -29,3 +33,4 @@ import { MetricsModule } from './metrics/metrics.module';
   ],
 })
 export class AppModule {}
+

@@ -1,0 +1,43 @@
+import { Controller, Get, Post, Put, Delete, Body, Param, UseGuards, Request } from '@nestjs/common';
+import { GraphsService } from './graphs.service';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
+import { CreateGraphDto, UpdateGraphDto } from './dto/graphs.dto';
+
+@ApiTags('Graphs')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard)
+@Controller('graphs')
+export class GraphsController {
+  constructor(private readonly graphsService: GraphsService) {}
+
+  @Post()
+  @ApiOperation({ summary: 'Create a new graph' })
+  create(@Request() req, @Body() body: CreateGraphDto) {
+    return this.graphsService.create(req.user.id, body.title, body.description);
+  }
+
+  @Get()
+  @ApiOperation({ summary: 'Get all graphs for current user' })
+  findAll(@Request() req) {
+    return this.graphsService.findAllForUser(req.user.id);
+  }
+
+  @Get(':id')
+  @ApiOperation({ summary: 'Get a specific graph with nodes and edges' })
+  findOne(@Request() req, @Param('id') id: string) {
+    return this.graphsService.findOne(id, req.user.id);
+  }
+
+  @Put(':id')
+  @ApiOperation({ summary: 'Update graph nodes and edges (Auto-save)' })
+  update(@Request() req, @Param('id') id: string, @Body() body: UpdateGraphDto) {
+    return this.graphsService.update(id, req.user.id, body.nodes, body.edges);
+  }
+
+  @Delete(':id')
+  @ApiOperation({ summary: 'Delete a graph' })
+  remove(@Request() req, @Param('id') id: string) {
+    return this.graphsService.remove(id, req.user.id);
+  }
+}

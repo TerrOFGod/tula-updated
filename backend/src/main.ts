@@ -11,7 +11,7 @@ async function bootstrap() {
     logger: new PinoLoggerService(),
   });
   app.enableCors({
-    origin: '*',
+    origin: process.env.NODE_ENV === 'production' ? process.env.FRONTEND_URL || 'http://localhost:3000' : 'http://localhost:3000',
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
     credentials: true,
   });

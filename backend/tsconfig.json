@@ -12,8 +12,6 @@
     "baseUrl": ".",
     "jsx": "react-jsx",
     "paths": {
-      "shared": ["../shared/src/index.ts"],
-      "shared/*": ["../shared/src/*"],
       "@/lib/*": ["src/core/*"],
       "@/*": ["../frontend/*"],
       "@store/*": ["../frontend/app/store/*"],

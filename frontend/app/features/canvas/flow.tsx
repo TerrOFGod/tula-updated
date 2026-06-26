@@ -24,6 +24,7 @@ import { NodeLibraryPanel } from "./components/node-library-panel";
 import { nodeConfig } from "@shared-config/node-config";
 import { UnifiedCanvasHud } from "./components/unified-canvas-hud";
 import { RightSidebarTrigger } from "./components/right-sidebar-trigger";
+import { authenticatedFetch } from "@/lib/api-client";
 
 import { NodeDetailsModal } from "../node-details/node-details-modal";
 import {
@@ -212,10 +213,83 @@ function Flow() {
 }
 
 // Wrap the component before exporting
-export default function FlowWrapper() {
+export default function FlowWrapper({ graphId }: { graphId?: string | null }) {
+  const setNodes = useStore((s) => s.setNodes);
+  const setEdges = useStore((s) => s.setEdges);
+  const nodes = useStore((s) => s.nodes);
+  const edges = useStore((s) => s.edges);
+  const [loading, setLoading] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'error' | ''>('');
+
+  useEffect(() => {
+    if (!graphId) return;
+    const loadGraph = async () => {
+      setLoading(true);
+      try {
+        const res = await authenticatedFetch(`/api/graphs/${graphId}`);
+        if (res.ok) {
+          const data = await res.json();
+          // Transform DB entities to React Flow nodes/edges
+          const mappedNodes = data.nodes?.map((n: any) => ({
+            id: n.nodeId,
+            type: n.type,
+            data: n.data || {},
+            position: n.data?.position || { x: 0, y: 0 }
+          })) || [];
+          
+          const mappedEdges = data.edges?.map((e: any) => ({
+            id: e.edgeId,
+            source: e.sourceNodeId,
+            target: e.targetNodeId,
+            data: e.data || {}
+          })) || [];
+
+          setNodes(mappedNodes);
+          setEdges(mappedEdges);
+        }
+      } catch (e) {
+        console.error(e);
+      }
+      setLoading(false);
+    };
+    loadGraph();
+  }, [graphId, setNodes, setEdges]);
+
+  // Auto-save logic
+  useEffect(() => {
+    if (!graphId || loading) return;
+
+    const timeout = setTimeout(async () => {
+      setSaveStatus('saving');
+      try {
+        const mappedNodes = nodes.map(n => ({ id: n.id, type: n.type, data: { ...n.data, position: n.position } }));
+        const mappedEdges = edges.map(e => ({ id: e.id, source: e.source, target: e.target, data: e.data }));
+        const res = await authenticatedFetch(`/api/graphs/${graphId}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ nodes: mappedNodes, edges: mappedEdges })
+        });
+        if (res.ok) {
+          setSaveStatus('saved');
+        } else {
+          setSaveStatus('error');
+        }
+      } catch (e) {
+        setSaveStatus('error');
+      }
+    }, 1500);
+
+    return () => clearTimeout(timeout);
+  }, [nodes, edges, graphId, loading]);
+
   return (
     <ReactFlowProvider>
-      <Flow />
+      {saveStatus && (
+        <div className="absolute top-2 right-2 z-50 text-xs px-2 py-1 bg-white rounded-md shadow-sm border text-gray-500">
+          {saveStatus === 'saving' ? 'Saving...' : saveStatus === 'error' ? 'Save error' : 'Saved'}
+        </div>
+      )}
+      {!loading && <Flow />}
     </ReactFlowProvider>
   );
 }
