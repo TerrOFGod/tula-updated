@@ -2,6 +2,9 @@
 
 ```
 .changeset/
+.github/
+  workflows/
+    ci.yml
 .husky/
   _/
     applypatch-msg
@@ -24,6 +27,8 @@
 backend/
   src/
     auth/
+      dto/
+        auth.dto.ts
       auth.controller.ts
       auth.module.ts
       auth.service.ts
@@ -84,11 +89,24 @@ backend/
           xml-nta.ts
         dispatcher.ts
         registry.ts
+    database/
+      entities/
+        graph.entity.ts
+        sim-edge.entity.ts
+        sim-node.entity.ts
+        user.entity.ts
+      database.module.ts
     dto/
       balance.dto.ts
       shared-node-edge.dto.ts
       simulation.dto.ts
       verify.dto.ts
+    graphs/
+      dto/
+        graphs.dto.ts
+      graphs.controller.ts
+      graphs.module.ts
+      graphs.service.ts
     health/
       health.controller.ts
       health.module.ts
@@ -103,6 +121,9 @@ backend/
       simulation.module.ts
       simulation.service.spec.ts
       simulation.service.ts
+    users/
+      users.module.ts
+      users.service.ts
     verify/
       verify.controller.ts
       verify.module.ts
@@ -120,6 +141,8 @@ frontend/
       auth/
         login/
           route.ts
+        register/
+          route.ts
       balance/
         abort/
           [jobId]/
@@ -129,6 +152,10 @@ frontend/
         status/
           [jobId]/
             route.ts
+        route.ts
+      graphs/
+        [id]/
+          route.ts
         route.ts
       simulation/
         clustering/
@@ -317,6 +344,10 @@ frontend/
     page.tsx
     xy-theme.css
   components/
+    auth/
+      AuthDialog.tsx
+    dashboard/
+      Dashboard.tsx
     ui/
       accordion.tsx
       badge.tsx
@@ -391,12 +422,55 @@ shared/
     index.ts
     simulation-types.ts
     simulation-utils.ts
+.dockerignore
 .prettierrc
 docker-compose.yml
 Dockerfile.backend
 Dockerfile.frontend
 pnpm-lock.yaml
 pnpm-workspace.yaml
+```
+
+
+## .github\workflows\ci.yml
+
+```yml
+name: CI Pipeline
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Use Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '20.x'
+        
+    - name: Install pnpm
+      uses: pnpm/action-setup@v3
+      with:
+        version: 9
+        
+    - name: Install dependencies
+      run: pnpm install --frozen-lockfile
+
+    - name: Build backend
+      run: pnpm --filter backend build
+
+    - name: Build frontend
+      run: pnpm --filter frontend build
+
+    - name: Test backend
+      run: pnpm --filter backend test
 ```
 
 
@@ -563,28 +637,58 @@ npm run lint && npm run format
 ```
 
 
+## backend\src\auth\dto\auth.dto.ts
+
+```ts
+import { IsEmail, IsString, MinLength, IsOptional } from 'class-validator';
+import { ApiProperty } from '@nestjs/swagger';
+
+export class LoginDto {
+  @ApiProperty({ example: 'user@example.com' })
+  @IsEmail()
+  email: string;
+
+  @ApiProperty({ example: 'secret123' })
+  @IsString()
+  @MinLength(6)
+  password: string;
+}
+
+export class RegisterDto extends LoginDto {
+  @ApiProperty({ example: 'John Doe', required: false })
+  @IsOptional()
+  @IsString()
+  name?: string;
+}
+```
+
+
 ## backend\src\auth\auth.controller.ts
 
 ```ts
 import { Controller, Post, Body, HttpCode, HttpStatus } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { LoginDto, RegisterDto } from './dto/auth.dto';
 
 @ApiTags('Auth')
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
-  /**
-   * Generates a JWT token for the user/guest.
-   */
+  @Post('register')
+  @ApiOperation({ summary: 'Register a new user' })
+  @ApiResponse({ status: 201, description: 'User successfully registered.' })
+  register(@Body() body: RegisterDto) {
+    return this.authService.register(body.email, body.password, body.name);
+  }
+
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Login and obtain a JWT token' })
   @ApiResponse({ status: 200, description: 'JWT token returned.' })
-  login(@Body() body: { username?: string }) {
-    const username = body.username || 'guest';
-    return this.authService.login(username);
+  login(@Body() body: LoginDto) {
+    return this.authService.login(body.email, body.password);
   }
 }
 ```
@@ -599,9 +703,11 @@ import { PassportModule } from '@nestjs/passport';
 import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
 import { JwtStrategy } from './jwt.strategy';
+import { UsersModule } from '../users/users.module';
 
 @Module({
   imports: [
+    UsersModule,
     PassportModule,
     JwtModule.register({
       secret: process.env.JWT_SECRET || 'tula_secret_jwt_key_2026',
@@ -619,20 +725,42 @@ export class AuthModule {}
 ## backend\src\auth\auth.service.ts
 
 ```ts
-import { Injectable } from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import { UsersService } from '../users/users.service';
+import * as bcrypt from 'bcrypt';
 
 @Injectable()
 export class AuthService {
-  constructor(private readonly jwtService: JwtService) {}
+  constructor(
+    private readonly jwtService: JwtService,
+    private readonly usersService: UsersService,
+  ) {}
 
-  /**
-   * Simple login method that generates a JWT for any user or guest.
-   */
-  async login(username: string) {
-    const payload = { username, sub: 'guest_user_123' };
+  async register(email: string, pass: string, name?: string) {
+    const user = await this.usersService.create(email, pass, name);
+    const payload = { username: user.email, sub: user.id };
     return {
       access_token: this.jwtService.sign(payload),
+      user: { id: user.id, email: user.email, name: user.name }
+    };
+  }
+
+  async login(email: string, pass: string) {
+    const user = await this.usersService.findByEmail(email);
+    if (!user) {
+      throw new UnauthorizedException('Invalid credentials');
+    }
+
+    const isMatch = await bcrypt.compare(pass, user.password);
+    if (!isMatch) {
+      throw new UnauthorizedException('Invalid credentials');
+    }
+
+    const payload = { username: user.email, sub: user.id };
+    return {
+      access_token: this.jwtService.sign(payload),
+      user: { id: user.id, email: user.email, name: user.name }
     };
   }
 }
@@ -668,7 +796,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   async validate(payload: any) {
-    return { userId: payload.sub, username: payload.username };
+    return { id: payload.sub, email: payload.username };
   }
 }
 ```
@@ -4890,6 +5018,176 @@ export class VerificationRegistry {
 ```
 
 
+## backend\src\database\entities\graph.entity.ts
+
+```ts
+import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, UpdateDateColumn, ManyToOne, OneToMany } from 'typeorm';
+import { User } from './user.entity';
+import { SimNodeEntity } from './sim-node.entity';
+import { SimEdgeEntity } from './sim-edge.entity';
+
+@Entity('graphs')
+export class Graph {
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
+
+  @Column({ default: 'Untitled Graph' })
+  title: string;
+
+  @Column({ type: 'text', nullable: true })
+  description: string;
+
+  @ManyToOne(() => User, user => user.graphs, { onDelete: 'CASCADE', nullable: true })
+  user: User;
+
+  @OneToMany(() => SimNodeEntity, node => node.graph, { cascade: true })
+  nodes: SimNodeEntity[];
+
+  @OneToMany(() => SimEdgeEntity, edge => edge.graph, { cascade: true })
+  edges: SimEdgeEntity[];
+
+  @CreateDateColumn()
+  createdAt: Date;
+
+  @UpdateDateColumn()
+  updatedAt: Date;
+}
+```
+
+
+## backend\src\database\entities\sim-edge.entity.ts
+
+```ts
+import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, CreateDateColumn, UpdateDateColumn } from 'typeorm';
+import { Graph } from './graph.entity';
+
+@Entity('sim_edges')
+export class SimEdgeEntity {
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
+
+  @Column()
+  edgeId: string; // The ID from React Flow / Frontend
+
+  @Column()
+  sourceNodeId: string;
+
+  @Column()
+  targetNodeId: string;
+
+  @Column({ type: 'jsonb', default: {} })
+  data: Record<string, unknown>;
+
+  @ManyToOne(() => Graph, graph => graph.edges, { onDelete: 'CASCADE' })
+  graph: Graph;
+
+  @CreateDateColumn()
+  createdAt: Date;
+
+  @UpdateDateColumn()
+  updatedAt: Date;
+}
+```
+
+
+## backend\src\database\entities\sim-node.entity.ts
+
+```ts
+import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, CreateDateColumn, UpdateDateColumn } from 'typeorm';
+import { Graph } from './graph.entity';
+
+@Entity('sim_nodes')
+export class SimNodeEntity {
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
+
+  @Column()
+  nodeId: string; // The ID from React Flow / Frontend
+
+  @Column()
+  type: string; // e.g. 'pool', 'source', 'consumer'
+
+  @Column({ type: 'jsonb', default: {} })
+  data: Record<string, unknown>;
+
+  @ManyToOne(() => Graph, graph => graph.nodes, { onDelete: 'CASCADE' })
+  graph: Graph;
+
+  @CreateDateColumn()
+  createdAt: Date;
+
+  @UpdateDateColumn()
+  updatedAt: Date;
+}
+```
+
+
+## backend\src\database\entities\user.entity.ts
+
+```ts
+import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, UpdateDateColumn, OneToMany } from 'typeorm';
+import { Graph } from './graph.entity';
+
+@Entity('users')
+export class User {
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
+
+  @Column({ unique: true })
+  email: string;
+
+  @Column({ select: false })
+  password: string;
+
+  @Column({ nullable: true })
+  githubId: string;
+
+  @Column({ nullable: true })
+  name: string;
+
+  @OneToMany(() => Graph, graph => graph.user)
+  graphs: Graph[];
+
+  @CreateDateColumn()
+  createdAt: Date;
+
+  @UpdateDateColumn()
+  updatedAt: Date;
+}
+```
+
+
+## backend\src\database\database.module.ts
+
+```ts
+import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { User } from './entities/user.entity';
+import { Graph } from './entities/graph.entity';
+import { SimNodeEntity } from './entities/sim-node.entity';
+import { SimEdgeEntity } from './entities/sim-edge.entity';
+
+@Module({
+  imports: [
+    TypeOrmModule.forRoot({
+      type: 'postgres',
+      host: process.env.DB_HOST || 'localhost',
+      port: parseInt(process.env.DB_PORT || '5432', 10),
+      username: process.env.DB_USER || 'tula_user',
+      password: process.env.DB_PASSWORD || 'tula_password',
+      database: process.env.DB_NAME || 'tula_db',
+      entities: [User, Graph, SimNodeEntity, SimEdgeEntity],
+      synchronize: process.env.NODE_ENV !== 'production', // Use carefully in prod
+      autoLoadEntities: true,
+    }),
+    TypeOrmModule.forFeature([User, Graph, SimNodeEntity, SimEdgeEntity]),
+  ],
+  exports: [TypeOrmModule],
+})
+export class DatabaseModule {}
+```
+
+
 ## backend\src\dto\balance.dto.ts
 
 ```ts
@@ -5090,6 +5388,221 @@ export class VerifyDto {
   @IsString()
   @IsNotEmpty()
   formula: string;
+}
+```
+
+
+## backend\src\graphs\dto\graphs.dto.ts
+
+```ts
+import { IsString, IsOptional, IsArray, ValidateNested, IsObject } from 'class-validator';
+import { ApiProperty } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+
+export class CreateGraphDto {
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  title?: string;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  description?: string;
+}
+
+export class GraphNodeDto {
+  @IsString()
+  id: string;
+
+  @IsString()
+  type: string;
+
+  @IsOptional()
+  @IsObject()
+  data?: any;
+}
+
+export class GraphEdgeDto {
+  @IsString()
+  id: string;
+
+  @IsString()
+  source: string;
+
+  @IsString()
+  target: string;
+
+  @IsOptional()
+  @IsObject()
+  data?: any;
+}
+
+export class UpdateGraphDto {
+  @ApiProperty()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => GraphNodeDto)
+  nodes: GraphNodeDto[];
+
+  @ApiProperty()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => GraphEdgeDto)
+  edges: GraphEdgeDto[];
+}
+```
+
+
+## backend\src\graphs\graphs.controller.ts
+
+```ts
+import { Controller, Get, Post, Put, Delete, Body, Param, UseGuards, Request } from '@nestjs/common';
+import { GraphsService } from './graphs.service';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
+import { CreateGraphDto, UpdateGraphDto } from './dto/graphs.dto';
+
+@ApiTags('Graphs')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard)
+@Controller('graphs')
+export class GraphsController {
+  constructor(private readonly graphsService: GraphsService) {}
+
+  @Post()
+  @ApiOperation({ summary: 'Create a new graph' })
+  create(@Request() req, @Body() body: CreateGraphDto) {
+    return this.graphsService.create(req.user.id, body.title, body.description);
+  }
+
+  @Get()
+  @ApiOperation({ summary: 'Get all graphs for current user' })
+  findAll(@Request() req) {
+    return this.graphsService.findAllForUser(req.user.id);
+  }
+
+  @Get(':id')
+  @ApiOperation({ summary: 'Get a specific graph with nodes and edges' })
+  findOne(@Request() req, @Param('id') id: string) {
+    return this.graphsService.findOne(id, req.user.id);
+  }
+
+  @Put(':id')
+  @ApiOperation({ summary: 'Update graph nodes and edges (Auto-save)' })
+  update(@Request() req, @Param('id') id: string, @Body() body: UpdateGraphDto) {
+    console.log('UpdateGraphDto body:', JSON.stringify(body, null, 2));
+    return this.graphsService.update(id, req.user.id, body.nodes, body.edges);
+  }
+
+  @Delete(':id')
+  @ApiOperation({ summary: 'Delete a graph' })
+  remove(@Request() req, @Param('id') id: string) {
+    return this.graphsService.remove(id, req.user.id);
+  }
+}
+```
+
+
+## backend\src\graphs\graphs.module.ts
+
+```ts
+import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { GraphsController } from './graphs.controller';
+import { GraphsService } from './graphs.service';
+import { Graph } from '../database/entities/graph.entity';
+import { SimNodeEntity } from '../database/entities/sim-node.entity';
+import { SimEdgeEntity } from '../database/entities/sim-edge.entity';
+
+@Module({
+  imports: [TypeOrmModule.forFeature([Graph, SimNodeEntity, SimEdgeEntity])],
+  controllers: [GraphsController],
+  providers: [GraphsService],
+})
+export class GraphsModule {}
+```
+
+
+## backend\src\graphs\graphs.service.ts
+
+```ts
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { Graph } from '../database/entities/graph.entity';
+import { SimNodeEntity } from '../database/entities/sim-node.entity';
+import { SimEdgeEntity } from '../database/entities/sim-edge.entity';
+
+@Injectable()
+export class GraphsService {
+  constructor(
+    @InjectRepository(Graph) private readonly graphRepo: Repository<Graph>,
+    @InjectRepository(SimNodeEntity) private readonly nodeRepo: Repository<SimNodeEntity>,
+    @InjectRepository(SimEdgeEntity) private readonly edgeRepo: Repository<SimEdgeEntity>,
+  ) {}
+
+  async create(userId: string, title?: string, description?: string): Promise<Graph> {
+    const graph = this.graphRepo.create({
+      title: title || 'Untitled Graph',
+      description,
+      user: { id: userId },
+    });
+    return this.graphRepo.save(graph);
+  }
+
+  async findAllForUser(userId: string): Promise<Graph[]> {
+    return this.graphRepo.find({
+      where: { user: { id: userId } },
+      order: { updatedAt: 'DESC' },
+    });
+  }
+
+  async findOne(id: string, userId: string): Promise<Graph> {
+    const graph = await this.graphRepo.findOne({
+      where: { id, user: { id: userId } },
+      relations: { nodes: true, edges: true },
+    });
+    if (!graph) throw new NotFoundException('Graph not found');
+    return graph;
+  }
+
+  async update(id: string, userId: string, nodesData: any[], edgesData: any[]): Promise<Graph> {
+    const graph = await this.findOne(id, userId);
+    
+    // Clear old nodes and edges
+    // A more efficient way is to diff, but for simplicity we replace all
+    await this.nodeRepo.delete({ graph: { id } });
+    await this.edgeRepo.delete({ graph: { id } });
+
+    const newNodes = nodesData.map(n => this.nodeRepo.create({
+      nodeId: n.id,
+      type: n.type,
+      data: n.data || {},
+      graph: { id },
+    }));
+
+    const newEdges = edgesData.map(e => this.edgeRepo.create({
+      edgeId: e.id,
+      sourceNodeId: e.source,
+      targetNodeId: e.target,
+      data: e.data || {},
+      graph: { id },
+    }));
+
+    await this.nodeRepo.save(newNodes);
+    await this.edgeRepo.save(newEdges);
+
+    // Update graph timestamp without cascading old relations
+    await this.graphRepo.update(id, { updatedAt: new Date() });
+    
+    return this.findOne(id, userId);
+  }
+
+  async remove(id: string, userId: string): Promise<void> {
+    const graph = await this.findOne(id, userId);
+    await this.graphRepo.remove(graph);
+  }
 }
 ```
 
@@ -5697,6 +6210,77 @@ export class SimulationService {
 ```
 
 
+## backend\src\users\users.module.ts
+
+```ts
+import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { User } from '../database/entities/user.entity';
+import { UsersService } from './users.service';
+
+@Module({
+  imports: [TypeOrmModule.forFeature([User])],
+  providers: [UsersService],
+  exports: [UsersService],
+})
+export class UsersModule {}
+```
+
+
+## backend\src\users\users.service.ts
+
+```ts
+import { Injectable, ConflictException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { User } from '../database/entities/user.entity';
+import { Repository } from 'typeorm';
+import * as bcrypt from 'bcrypt';
+
+@Injectable()
+export class UsersService {
+  constructor(
+    @InjectRepository(User)
+    private readonly userRepository: Repository<User>,
+  ) {}
+
+  async findByEmail(email: string): Promise<User | undefined> {
+    const user = await this.userRepository.findOne({
+      where: { email },
+      select: { id: true, email: true, password: true, name: true },
+    });
+    return user || undefined;
+  }
+
+  async findById(id: string): Promise<User | undefined> {
+    const user = await this.userRepository.findOne({ where: { id } });
+    return user || undefined;
+  }
+
+  async create(email: string, pass: string, name?: string): Promise<User> {
+    const existing = await this.userRepository.findOne({ where: { email } });
+    if (existing) {
+      throw new ConflictException('User with this email already exists');
+    }
+
+    const salt = await bcrypt.genSalt(10);
+    const hashedPassword = await bcrypt.hash(pass, salt);
+
+    const user = this.userRepository.create({
+      email,
+      password: hashedPassword,
+      name,
+    });
+
+    await this.userRepository.save(user);
+
+    // Return user without password
+    const { password, ...result } = user;
+    return result as User;
+  }
+}
+```
+
+
 ## backend\src\verify\verify.controller.ts
 
 ```ts
@@ -6070,6 +6654,8 @@ import { BalanceModule } from './balance/balance.module';
 import { AuthModule } from './auth/auth.module';
 import { HealthModule } from './health/health.module';
 import { MetricsModule } from './metrics/metrics.module';
+import { DatabaseModule } from './database/database.module';
+import { GraphsModule } from './graphs/graphs.module';
 
 @Module({
   imports: [
@@ -6077,12 +6663,14 @@ import { MetricsModule } from './metrics/metrics.module';
       ttl: 60000,
       limit: 100,
     }]),
+    DatabaseModule,
     SimulationModule,
     VerifyModule,
     BalanceModule,
     AuthModule,
     HealthModule,
     MetricsModule,
+    GraphsModule,
   ],
   providers: [
     {
@@ -6111,7 +6699,7 @@ async function bootstrap() {
     logger: new PinoLoggerService(),
   });
   app.enableCors({
-    origin: '*',
+    origin: process.env.NODE_ENV === 'production' ? process.env.FRONTEND_URL || 'http://localhost:3000' : 'http://localhost:3000',
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
     credentials: true,
   });
@@ -6325,6 +6913,32 @@ export async function POST(req: NextRequest) {
 ```
 
 
+## frontend\app\api\auth\register\route.ts
+
+```ts
+import { NextRequest, NextResponse } from "next/server";
+
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.json().catch(() => ({}));
+    const backendUrl = process.env.BACKEND_URL || "http://localhost:5000";
+    const res = await fetch(`${backendUrl}/auth/register`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      return NextResponse.json(data);
+    }
+    return NextResponse.json({ error: "Failed to register on backend" }, { status: res.status });
+  } catch (err: any) {
+    return NextResponse.json({ error: err.message }, { status: 500 });
+  }
+}
+```
+
+
 ## frontend\app\api\balance\abort\[jobId]\route.ts
 
 ```ts
@@ -6468,6 +7082,71 @@ export async function POST(req: NextRequest) {
       { status: 500 }
     );
   }
+}
+```
+
+
+## frontend\app\api\graphs\[id]\route.ts
+
+```ts
+import { NextRequest } from "next/server";
+import { getProxyHeaders, handleProxyResponse } from "../../proxy-helper";
+
+const BACKEND_URL = process.env.BACKEND_URL || "http://localhost:5000";
+
+export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const backendRes = await fetch(`${BACKEND_URL}/graphs/${id}`, {
+    headers: getProxyHeaders(req),
+  });
+  return handleProxyResponse(backendRes);
+}
+
+export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const body = await req.text();
+  const backendRes = await fetch(`${BACKEND_URL}/graphs/${id}`, {
+    method: "PUT",
+    headers: getProxyHeaders(req),
+    body,
+  });
+  return handleProxyResponse(backendRes);
+}
+
+export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const backendRes = await fetch(`${BACKEND_URL}/graphs/${id}`, {
+    method: "DELETE",
+    headers: getProxyHeaders(req),
+  });
+  return handleProxyResponse(backendRes);
+}
+```
+
+
+## frontend\app\api\graphs\route.ts
+
+```ts
+import { NextRequest } from "next/server";
+import { getProxyHeaders, handleProxyResponse } from "../proxy-helper";
+
+const BACKEND_URL = process.env.BACKEND_URL || "http://localhost:5000";
+
+export async function GET(req: NextRequest) {
+  const backendRes = await fetch(`${BACKEND_URL}/graphs`, {
+    headers: getProxyHeaders(req),
+  });
+  return handleProxyResponse(backendRes);
+}
+
+export async function POST(req: NextRequest) {
+  const body = await req.text();
+  const backendRes = await fetch(`${BACKEND_URL}/graphs`, {
+    method: "POST",
+    headers: getProxyHeaders(req),
+    body,
+  });
+  return handleProxyResponse(backendRes);
 }
 ```
 
@@ -11357,6 +12036,8 @@ import {
 import "@xyflow/react/dist/style.css";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { ArrowLeft } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Eraser } from "./components/eraser";
 import { Toolbar } from "./components/toolbar";
 import { useStore } from "@store/store";
@@ -11368,6 +12049,7 @@ import { NodeLibraryPanel } from "./components/node-library-panel";
 import { nodeConfig } from "@shared-config/node-config";
 import { UnifiedCanvasHud } from "./components/unified-canvas-hud";
 import { RightSidebarTrigger } from "./components/right-sidebar-trigger";
+import { authenticatedFetch } from "@/lib/api-client";
 
 import { NodeDetailsModal } from "../node-details/node-details-modal";
 import {
@@ -11403,7 +12085,7 @@ const nodeColor = (node: Node) => {
   return "#ff0072";
 };
 
-function Flow() {
+function Flow({ onBack }: { onBack?: () => void }) {
   const {
     nodes,
     edges,
@@ -11484,7 +12166,11 @@ function Flow() {
                   <div className="flex items-center gap-2">
                     <SidebarTrigger className="hover:bg-neutral-100 rounded-md" />
                     <div className="h-4 w-px bg-neutral-200 mx-1" />
-                    <div className="font-semibold text-sm tracking-tight text-neutral-800">Tula Platform</div>
+                    {onBack && (
+                      <Button variant="ghost" size="sm" className="h-8 px-2 text-neutral-600 hover:text-neutral-900 mr-2" onClick={onBack}>
+                        <ArrowLeft className="w-4 h-4 mr-1.5" /> Dashboard
+                      </Button>
+                    )}
                   </div>
                   <div className="flex items-center gap-3">
                     <div className={cn(
@@ -11556,10 +12242,83 @@ function Flow() {
 }
 
 // Wrap the component before exporting
-export default function FlowWrapper() {
+export default function FlowWrapper({ graphId, onBack }: { graphId?: string | null, onBack?: () => void }) {
+  const setNodes = useStore((s) => s.setNodes);
+  const setEdges = useStore((s) => s.setEdges);
+  const nodes = useStore((s) => s.nodes);
+  const edges = useStore((s) => s.edges);
+  const [loading, setLoading] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'error' | ''>('');
+
+  useEffect(() => {
+    if (!graphId) return;
+    const loadGraph = async () => {
+      setLoading(true);
+      try {
+        const res = await authenticatedFetch(`/api/graphs/${graphId}`);
+        if (res.ok) {
+          const data = await res.json();
+          // Transform DB entities to React Flow nodes/edges
+          const mappedNodes = data.nodes?.map((n: any) => ({
+            id: n.nodeId,
+            type: n.type,
+            data: n.data || {},
+            position: n.data?.position || { x: 0, y: 0 }
+          })) || [];
+          
+          const mappedEdges = data.edges?.map((e: any) => ({
+            id: e.edgeId,
+            source: e.sourceNodeId,
+            target: e.targetNodeId,
+            data: e.data || {}
+          })) || [];
+
+          setNodes(mappedNodes);
+          setEdges(mappedEdges);
+        }
+      } catch (e) {
+        console.error(e);
+      }
+      setLoading(false);
+    };
+    loadGraph();
+  }, [graphId, setNodes, setEdges]);
+
+  // Auto-save logic
+  useEffect(() => {
+    if (!graphId || loading) return;
+
+    const timeout = setTimeout(async () => {
+      setSaveStatus('saving');
+      try {
+        const mappedNodes = nodes.map(n => ({ id: n.id, type: n.type, data: { ...n.data, position: n.position } }));
+        const mappedEdges = edges.map(e => ({ id: e.id, source: e.source, target: e.target, data: e.data }));
+        const res = await authenticatedFetch(`/api/graphs/${graphId}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ nodes: mappedNodes, edges: mappedEdges })
+        });
+        if (res.ok) {
+          setSaveStatus('saved');
+        } else {
+          setSaveStatus('error');
+        }
+      } catch (e) {
+        setSaveStatus('error');
+      }
+    }, 1500);
+
+    return () => clearTimeout(timeout);
+  }, [nodes, edges, graphId, loading]);
+
   return (
     <ReactFlowProvider>
-      <Flow />
+      {saveStatus && (
+        <div className="absolute top-2 right-2 z-50 text-xs px-2 py-1 bg-white rounded-md shadow-sm border text-gray-500">
+          {saveStatus === 'saving' ? 'Saving...' : saveStatus === 'error' ? 'Save error' : 'Saved'}
+        </div>
+      )}
+      {!loading && <Flow onBack={onBack} />}
     </ReactFlowProvider>
   );
 }
@@ -20233,32 +20992,51 @@ export default function RootLayout({
 
 ```tsx
 "use client"
-import Image from "next/image";
+import { useState, useEffect } from "react";
 import FlowWrapper from "./features/canvas/flow";
-import { SidebarTrigger } from "@/components/ui/sidebar";
-import { Panel, Position } from "@xyflow/react";
-import { Toolbar } from "./features/canvas/components/toolbar";
-import { useEffect } from "react";
-import { useStore } from "./store/store";
+import { AuthDialog } from "@/components/auth/AuthDialog";
+import { Dashboard } from "@/components/dashboard/Dashboard";
+import { Button } from "@/components/ui/button";
+import { ArrowLeft } from "lucide-react";
 
 export default function Home() {
-  // const {
-  //     selectedTab,
-  //     simulationScreenToFlowPosition,
-  //     simulationAddNode,
-  //     templateScreenToFlowPosition,
-  //     templateAddNode,
-  //   } = useStore();
-  // useEffect(() => {
-  //   console.log(selectedTab);
-  //   console.log(simulationScreenToFlowPosition);
-  //   console.log(simulationAddNode);
-  //   console.log(templateScreenToFlowPosition);
-  //   console.log(templateAddNode);
-  // })
+  const [selectedGraphId, setSelectedGraphId] = useState<string | null>(null);
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && localStorage.getItem('tula_jwt_token')) {
+      setIsAuthenticated(true);
+    }
+
+    const handleAuth = () => setIsAuthenticated(true);
+    const handleUnauth = () => setIsAuthenticated(false);
+
+    window.addEventListener('authenticated', handleAuth);
+    window.addEventListener('unauthorized', handleUnauth);
+
+    return () => {
+      window.removeEventListener('authenticated', handleAuth);
+      window.removeEventListener('unauthorized', handleUnauth);
+    };
+  }, []);
+
   return (
-    <main className="h-full w-full relative bg-neutral-100 touch-none">
-      <FlowWrapper />
+    <main className="h-full w-full relative bg-neutral-100 touch-none flex flex-col items-center justify-center">
+      <AuthDialog />
+      
+      {isAuthenticated ? (
+        !selectedGraphId ? (
+          <div className="flex-1 w-full overflow-auto bg-slate-50">
+            <Dashboard onSelectGraph={setSelectedGraphId} />
+          </div>
+        ) : (
+          <>
+            <div className="flex-1 w-full">
+              <FlowWrapper graphId={selectedGraphId} onBack={() => setSelectedGraphId(null)} />
+            </div>
+          </>
+        )
+      ) : null}
     </main>
   );
 }
@@ -20536,6 +21314,346 @@ export default function Home() {
   margin-top: 10px;
   margin-bottom: 3px;
   display: inline-block;
+}
+```
+
+
+## frontend\components\auth\AuthDialog.tsx
+
+```tsx
+'use client';
+
+import { useState, useEffect } from 'react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../ui/dialog';
+import { Input } from '../ui/input';
+import { Button } from '../ui/button';
+import { Label } from '../ui/label';
+import { setAuthToken } from '@/lib/api-client';
+import { cn } from '@/lib/utils';
+import { Loader2 } from 'lucide-react';
+
+export function AuthDialog() {
+  const [open, setOpen] = useState(false);
+  const [isLogin, setIsLogin] = useState(true);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [name, setName] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    const handleUnauthorized = () => {
+      setOpen(true);
+    };
+
+    // If no token exists initially, open the dialog
+    if (typeof window !== 'undefined' && !localStorage.getItem('tula_jwt_token')) {
+      setOpen(true);
+    }
+
+    window.addEventListener('unauthorized', handleUnauthorized);
+    return () => window.removeEventListener('unauthorized', handleUnauthorized);
+  }, []);
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError('');
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setAuthToken(data.access_token);
+        setOpen(false);
+        // Dispatch custom event to let the rest of the app know we authenticated
+        window.dispatchEvent(new Event('authenticated'));
+      } else {
+        setError('Invalid credentials');
+      }
+    } catch (err) {
+      setError('An error occurred');
+    }
+    setLoading(false);
+  };
+
+  const handleRegister = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError('');
+    try {
+      const res = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password, name })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setAuthToken(data.access_token);
+        setOpen(false);
+        window.dispatchEvent(new Event('authenticated'));
+      } else {
+        setError('Registration failed. Email might be in use.');
+      }
+    } catch (err) {
+      setError('An error occurred');
+    }
+    setLoading(false);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={(val) => {
+      if (typeof window !== 'undefined' && localStorage.getItem('tula_jwt_token')) {
+        setOpen(val);
+      }
+    }}>
+      <DialogContent className="p-0 overflow-hidden bg-white shadow-2xl border-0 rounded-2xl sm:max-w-[900px] w-[95vw] h-[600px] flex animate-in zoom-in-95 duration-500">
+        <DialogHeader className="sr-only">
+          <DialogTitle>Authentication</DialogTitle>
+        </DialogHeader>
+
+        {/* Sign In Form */}
+        <div className={cn(
+          "absolute top-0 left-0 w-full md:w-1/2 h-full p-8 md:p-14 flex flex-col justify-center transition-all duration-700 ease-in-out bg-white",
+          isLogin ? "md:translate-x-full translate-x-0 opacity-100 z-20" : "opacity-0 z-10 md:translate-x-[150%] translate-x-full pointer-events-none"
+        )}>
+          <h2 className="text-4xl font-extrabold text-slate-800 mb-8 text-center tracking-tight">Sign In</h2>
+          <form onSubmit={handleLogin} className="space-y-6">
+            <div className="space-y-2 group">
+              <Label htmlFor="email" className="text-slate-600 font-medium group-focus-within:text-indigo-600 transition-colors">Email Address</Label>
+              <Input id="email" type="email" placeholder="john@example.com" value={email} onChange={e => setEmail(e.target.value)} required className="h-14 bg-slate-50 transition-all duration-200 focus-visible:ring-indigo-500 focus-visible:ring-offset-0 focus-visible:border-indigo-500" />
+            </div>
+            <div className="space-y-2 group">
+              <Label htmlFor="password" className="text-slate-600 font-medium group-focus-within:text-indigo-600 transition-colors">Password</Label>
+              <Input id="password" type="password" placeholder="••••••••" value={password} onChange={e => setPassword(e.target.value)} required className="h-14 bg-slate-50 transition-all duration-200 focus-visible:ring-indigo-500 focus-visible:ring-offset-0 focus-visible:border-indigo-500" />
+            </div>
+            {error && <p className="text-rose-500 text-sm font-medium animate-in fade-in slide-in-from-top-1">{error}</p>}
+            <Button type="submit" className="w-full h-14 text-lg font-bold bg-indigo-600 hover:bg-indigo-700 hover:shadow-lg hover:shadow-indigo-500/30 transition-all duration-300 active:scale-[0.98] rounded-xl mt-4" disabled={loading}>
+              {loading ? <Loader2 className="w-6 h-6 animate-spin" /> : 'Sign In'}
+            </Button>
+          </form>
+          <div className="md:hidden mt-8 text-center">
+            <p className="text-slate-600">Don't have an account? <button type="button" onClick={() => { setIsLogin(false); setError(''); }} className="text-indigo-600 font-bold hover:underline">Sign Up</button></p>
+          </div>
+        </div>
+
+        {/* Sign Up Form */}
+        <div className={cn(
+          "absolute top-0 left-0 w-full md:w-1/2 h-full p-8 md:p-14 flex flex-col justify-center transition-all duration-700 ease-in-out bg-white",
+          !isLogin ? "translate-x-0 opacity-100 z-20" : "opacity-0 z-10 md:-translate-x-1/2 -translate-x-full pointer-events-none"
+        )}>
+          <h2 className="text-4xl font-extrabold text-slate-800 mb-8 text-center tracking-tight">Create Account</h2>
+          <form onSubmit={handleRegister} className="space-y-6">
+            <div className="space-y-2 group">
+              <Label htmlFor="reg-name" className="text-slate-600 font-medium group-focus-within:text-indigo-600 transition-colors">Full Name <span className="text-slate-400 font-normal">(optional)</span></Label>
+              <Input id="reg-name" placeholder="John Doe" value={name} onChange={e => setName(e.target.value)} className="h-14 bg-slate-50 transition-all duration-200 focus-visible:ring-indigo-500 focus-visible:ring-offset-0 focus-visible:border-indigo-500" />
+            </div>
+            <div className="space-y-2 group">
+              <Label htmlFor="reg-email" className="text-slate-600 font-medium group-focus-within:text-indigo-600 transition-colors">Email Address</Label>
+              <Input id="reg-email" type="email" placeholder="john@example.com" value={email} onChange={e => setEmail(e.target.value)} required className="h-14 bg-slate-50 transition-all duration-200 focus-visible:ring-indigo-500 focus-visible:ring-offset-0 focus-visible:border-indigo-500" />
+            </div>
+            <div className="space-y-2 group">
+              <Label htmlFor="reg-password" className="text-slate-600 font-medium group-focus-within:text-indigo-600 transition-colors">Create Password</Label>
+              <Input id="reg-password" type="password" placeholder="••••••••" value={password} onChange={e => setPassword(e.target.value)} required className="h-14 bg-slate-50 transition-all duration-200 focus-visible:ring-indigo-500 focus-visible:ring-offset-0 focus-visible:border-indigo-500" />
+            </div>
+            {error && <p className="text-rose-500 text-sm font-medium animate-in fade-in slide-in-from-top-1">{error}</p>}
+            <Button type="submit" className="w-full h-14 text-lg font-bold bg-indigo-600 hover:bg-indigo-700 hover:shadow-lg hover:shadow-indigo-500/30 transition-all duration-300 active:scale-[0.98] rounded-xl mt-4" disabled={loading}>
+              {loading ? <Loader2 className="w-6 h-6 animate-spin" /> : 'Create Account'}
+            </Button>
+          </form>
+          <div className="md:hidden mt-8 text-center">
+            <p className="text-slate-600">Already have an account? <button type="button" onClick={() => { setIsLogin(true); setError(''); }} className="text-indigo-600 font-bold hover:underline">Sign In</button></p>
+          </div>
+        </div>
+
+        {/* Overlay Container */}
+        <div className={cn(
+          "hidden md:block absolute top-0 left-0 w-1/2 h-full overflow-hidden transition-transform duration-700 ease-in-out z-30",
+          !isLogin ? "translate-x-full" : "translate-x-0"
+        )}>
+          {/* Overlay Background */}
+          <div className={cn(
+            "bg-gradient-to-br from-indigo-600 via-blue-600 to-cyan-500 text-white relative w-[200%] h-full transition-transform duration-700 ease-in-out",
+            !isLogin ? "-translate-x-1/2" : "translate-x-0"
+          )}>
+            <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] opacity-10 mix-blend-overlay"></div>
+
+            {/* Left Overlay Content (Appears when Login is active) */}
+            <div className={cn(
+              "absolute top-0 left-0 w-1/2 h-full flex flex-col items-center justify-center p-14 text-center transition-transform duration-700 ease-in-out",
+              isLogin ? "translate-x-0 opacity-100" : "-translate-x-[20%] opacity-0"
+            )}>
+              <h2 className="text-5xl font-extrabold mb-6 tracking-tight">Hello, Friend!</h2>
+              <p className="mb-10 text-indigo-100 text-xl leading-relaxed">Enter your personal details and start your simulation journey with us</p>
+              <Button variant="outline" className="rounded-full px-12 py-7 text-xl font-bold border-2 border-white text-white bg-transparent hover:bg-white hover:text-indigo-600 transition-all duration-300" onClick={() => { setIsLogin(false); setError(''); }}>Sign Up</Button>
+            </div>
+
+            {/* Right Overlay Content (Appears when Register is active) */}
+            <div className={cn(
+              "absolute top-0 right-0 w-1/2 h-full flex flex-col items-center justify-center p-14 text-center transition-transform duration-700 ease-in-out",
+              !isLogin ? "translate-x-0 opacity-100" : "translate-x-[20%] opacity-0"
+            )}>
+              <h2 className="text-5xl font-extrabold mb-6 tracking-tight">Welcome Back!</h2>
+              <p className="mb-10 text-indigo-100 text-xl leading-relaxed">To keep connected with us please login with your personal info</p>
+              <Button variant="outline" className="rounded-full px-12 py-7 text-xl font-bold border-2 border-white text-white bg-transparent hover:bg-white hover:text-indigo-600 transition-all duration-300" onClick={() => { setIsLogin(true); setError(''); }}>Sign In</Button>
+            </div>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+```
+
+
+## frontend\components\dashboard\Dashboard.tsx
+
+```tsx
+'use client';
+
+import { useEffect, useState } from 'react';
+import { authenticatedFetch } from '@/lib/api-client';
+import { Button } from '@/components/ui/button';
+import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
+import { Loader2, Plus, Trash2 } from 'lucide-react';
+
+interface GraphMeta {
+  id: string;
+  title: string;
+  description: string;
+  updatedAt: string;
+}
+
+interface DashboardProps {
+  onSelectGraph: (id: string) => void;
+}
+
+export function Dashboard({ onSelectGraph }: DashboardProps) {
+  const [graphs, setGraphs] = useState<GraphMeta[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [userEmail, setUserEmail] = useState<string | null>(null);
+
+  const loadGraphs = async () => {
+    setLoading(true);
+    try {
+      const res = await authenticatedFetch('/api/graphs');
+      if (res.ok) {
+        setGraphs(await res.json());
+      }
+    } catch (e) {
+      console.error(e);
+    }
+    setLoading(false);
+  };
+
+  useEffect(() => {
+    const token = localStorage.getItem('tula_jwt_token');
+    if (token) {
+      try {
+        const payload = JSON.parse(atob(token.split('.')[1]));
+        if (payload.username) {
+          setUserEmail(payload.username);
+        }
+      } catch (e) {
+        // ignore parsing errors
+      }
+    }
+
+    loadGraphs();
+    
+    const handleAuth = () => loadGraphs();
+    window.addEventListener('authenticated', handleAuth);
+    return () => window.removeEventListener('authenticated', handleAuth);
+  }, []);
+
+  const handleLogout = () => {
+    localStorage.removeItem('tula_jwt_token');
+    window.dispatchEvent(new Event('unauthorized'));
+  };
+
+  const handleCreate = async () => {
+    try {
+      const res = await authenticatedFetch('/api/graphs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: 'New Simulation Graph' }),
+      });
+      if (res.ok) {
+        const newGraph = await res.json();
+        onSelectGraph(newGraph.id);
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  const handleDelete = async (e: React.MouseEvent, id: string) => {
+    e.stopPropagation();
+    if (!confirm('Are you sure you want to delete this graph?')) return;
+    try {
+      const res = await authenticatedFetch(`/api/graphs/${id}`, { method: 'DELETE' });
+      if (res.ok) {
+        setGraphs(prev => prev.filter(g => g.id !== id));
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  if (loading) {
+    return <div className="flex items-center justify-center h-full"><Loader2 className="animate-spin" /></div>;
+  }
+
+  return (
+    <div className="container mx-auto p-8 max-w-5xl">
+      <div className="flex justify-between items-center mb-8">
+        <h1 className="text-3xl font-bold text-slate-800">My Simulations</h1>
+        <div className="flex items-center gap-4">
+          {userEmail && (
+            <div className="flex items-center gap-2 text-sm text-neutral-600 bg-white px-3 py-1.5 rounded-full border shadow-sm">
+              <span className="font-medium text-slate-700">{userEmail}</span>
+              <div className="h-3 w-px bg-neutral-300 mx-1" />
+              <button onClick={handleLogout} className="text-red-500 hover:text-red-600 font-semibold transition-colors">Logout</button>
+            </div>
+          )}
+          <Button onClick={handleCreate}><Plus className="w-4 h-4 mr-2" /> New Graph</Button>
+        </div>
+      </div>
+
+      {graphs.length === 0 ? (
+        <div className="text-center p-12 bg-white rounded-lg border border-dashed border-gray-300">
+          <p className="text-gray-500 mb-4">You don't have any simulation graphs yet.</p>
+          <Button onClick={handleCreate} variant="outline">Create your first graph</Button>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {graphs.map(graph => (
+            <Card key={graph.id} className="cursor-pointer hover:shadow-md transition-shadow group" onClick={() => onSelectGraph(graph.id)}>
+              <CardHeader>
+                <CardTitle className="flex justify-between items-start">
+                  <span className="truncate pr-2">{graph.title}</span>
+                  <Button variant="ghost" size="icon" className="h-8 w-8 text-gray-400 opacity-0 group-hover:opacity-100 transition-opacity hover:text-red-500" onClick={(e) => handleDelete(e, graph.id)}>
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </CardTitle>
+                <CardDescription>
+                  Last updated: {new Date(graph.updatedAt).toLocaleDateString()}
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm text-gray-600 line-clamp-2">
+                  {graph.description || 'No description provided.'}
+                </p>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
 ```
 
@@ -24525,62 +25643,41 @@ export const useActiveCanvas = () => {
 ```ts
 let cachedToken: string | null = null;
 
-/**
- * Retrieves the cached JWT token, or logs in as guest to fetch a new token
- * and stores it in localStorage.
- */
-async function getAuthToken(): Promise<string> {
+export function getAuthToken(): string | null {
   if (cachedToken) return cachedToken;
-
   const localToken = typeof window !== 'undefined' ? localStorage.getItem('tula_jwt_token') : null;
   if (localToken) {
     cachedToken = localToken;
-    return localToken;
   }
+  return cachedToken;
+}
 
-  try {
-    const res = await fetch('/api/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: 'guest' }),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      if (data.access_token) {
-        cachedToken = data.access_token;
-        if (typeof window !== 'undefined') {
-          localStorage.setItem('tula_jwt_token', data.access_token);
-        }
-        return data.access_token;
-      }
+export function setAuthToken(token: string | null) {
+  cachedToken = token;
+  if (typeof window !== 'undefined') {
+    if (token) {
+      localStorage.setItem('tula_jwt_token', token);
+    } else {
+      localStorage.removeItem('tula_jwt_token');
     }
-  } catch (err) {
-    console.error('Authentication token exchange failed:', err);
   }
-
-  return '';
 }
 
 export async function authenticatedFetch(url: string, options: RequestInit = {}): Promise<Response> {
-  let token = await getAuthToken();
-  let headers = new Headers(options.headers || {});
+  const token = getAuthToken();
+  const headers = new Headers(options.headers || {});
+  
   if (token) {
     headers.set('Authorization', `Bearer ${token}`);
   }
-  let res = await fetch(url, { ...options, headers });
 
-  // If token is invalid or expired (401), clear the cache and local token and login again
+  const res = await fetch(url, { ...options, headers });
+
   if (res.status === 401) {
-    cachedToken = null;
+    setAuthToken(null);
     if (typeof window !== 'undefined') {
-      localStorage.removeItem('tula_jwt_token');
+      window.dispatchEvent(new Event('unauthorized'));
     }
-    token = await getAuthToken();
-    headers = new Headers(options.headers || {});
-    if (token) {
-      headers.set('Authorization', `Bearer ${token}`);
-    }
-    res = await fetch(url, { ...options, headers });
   }
 
   return res;
@@ -25247,6 +26344,20 @@ export function resolveEdgeValue(
 ```
 
 
+## .dockerignore
+
+```
+node_modules
+*/node_modules
+*/*/node_modules
+dist
+.next
+.git
+.env
+.pnpm-store
+```
+
+
 ## .prettierrc
 
 ```
@@ -25266,6 +26377,18 @@ export function resolveEdgeValue(
 version: '3.8'
 
 services:
+  db:
+    image: mirror.gcr.io/library/postgres:15-alpine
+    environment:
+      POSTGRES_USER: tula_user
+      POSTGRES_PASSWORD: tula_password
+      POSTGRES_DB: tula_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    restart: always
+
   backend:
     build:
       context: .
@@ -25274,7 +26397,14 @@ services:
       - "5000:5000"
     environment:
       - PORT=5000
-      - NODE_ENV=production
+      - NODE_ENV=development
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_USER=tula_user
+      - DB_PASSWORD=tula_password
+      - DB_NAME=tula_db
+    depends_on:
+      - db
     restart: always
 
   frontend:
@@ -25285,11 +26415,14 @@ services:
       - "3000:3000"
     environment:
       - PORT=3000
-      - NODE_ENV=production
+      - NODE_ENV=development
       - BACKEND_URL=http://backend:5000
     depends_on:
       - backend
     restart: always
+
+volumes:
+  pgdata:
 ```
 
 
@@ -25297,30 +26430,21 @@ services:
 
 ```backend
 # Dockerfile.backend
-FROM node:20-alpine AS base
-
-# Install dependencies only when needed
-FROM base AS deps
-WORKDIR /app
-
-# Copy root package files and lockfile
-COPY package.json package-lock.json ./
-# Copy package.json of all packages
-COPY backend/package.json ./backend/
-COPY shared/package.json ./shared/
-
-# Install dependencies (workspaces support)
-RUN npm ci --legacy-peer-deps
+FROM mirror.gcr.io/library/node:20-alpine AS base
+RUN npm install -g pnpm@9
 
 FROM base AS builder
 WORKDIR /app
-COPY --from=deps /app/node_modules ./node_modules
-COPY package.json package-lock.json ./
-COPY shared ./shared
-COPY backend ./backend
 
-# Build the backend
-RUN npm run build -w backend
+# Copy all files
+COPY . .
+
+# Install dependencies
+RUN pnpm install
+
+# Build the backend and its dependencies
+RUN pnpm --filter shared run build
+RUN pnpm --filter tula-backend run build
 
 FROM base AS runner
 WORKDIR /app
@@ -25331,13 +26455,15 @@ ENV PORT=5000
 # Copy necessary files
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/package.json ./package.json
+COPY --from=builder /app/pnpm-workspace.yaml ./pnpm-workspace.yaml
 COPY --from=builder /app/shared ./shared
 COPY --from=builder /app/backend/package.json ./backend/package.json
+COPY --from=builder /app/backend/node_modules ./backend/node_modules
 COPY --from=builder /app/backend/dist ./backend/dist
 
 EXPOSE 5000
 
-CMD ["npm", "run", "start", "-w", "backend"]
+CMD ["pnpm", "--filter", "tula-backend", "run", "start"]
 ```
 
 
@@ -25345,33 +26471,24 @@ CMD ["npm", "run", "start", "-w", "backend"]
 
 ```frontend
 # Dockerfile.frontend
-FROM node:20-alpine AS base
-
-# Install dependencies only when needed
-FROM base AS deps
-WORKDIR /app
-
-# Copy root package files and lockfile
-COPY package.json package-lock.json ./
-# Copy package.json of all packages
-COPY frontend/package.json ./frontend/
-COPY shared/package.json ./shared/
-
-# Install dependencies (workspaces support)
-RUN npm ci --legacy-peer-deps
+FROM mirror.gcr.io/library/node:20-alpine AS base
+RUN npm install -g pnpm@9
 
 FROM base AS builder
 WORKDIR /app
-COPY --from=deps /app/node_modules ./node_modules
-COPY package.json package-lock.json ./
-COPY shared ./shared
-COPY frontend ./frontend
+
+# Copy all files
+COPY . .
+
+# Install dependencies
+RUN pnpm install
 
 # Disable Next.js telemetry
 ENV NEXT_TELEMETRY_DISABLED=1
 
-# Build the frontend
-RUN npm run build -w frontend
+# Build the frontend and its dependencies
+RUN pnpm --filter shared run build
+RUN pnpm --filter tula-platform run build
 
 FROM base AS runner
 WORKDIR /app
@@ -25383,12 +26500,13 @@ ENV NEXT_TELEMETRY_DISABLED=1
 # Copy necessary files
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/package.json ./package.json
+COPY --from=builder /app/pnpm-workspace.yaml ./pnpm-workspace.yaml
 COPY --from=builder /app/shared ./shared
 COPY --from=builder /app/frontend ./frontend
 
 EXPOSE 3000
 
-CMD ["npm", "run", "start", "-w", "frontend"]
+CMD ["pnpm", "--filter", "tula-platform", "run", "start"]
 ```
 
 
@@ -25449,10 +26567,13 @@ importers:
         version: 7.4.2(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@10.4.22)(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)
       '@nestjs/terminus':
         specifier: ^10.2.0
-        version: 10.3.0(@grpc/grpc-js@1.14.4)(@grpc/proto-loader@0.8.1)(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@10.4.22)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+        version: 10.3.0(@grpc/grpc-js@1.14.4)(@grpc/proto-loader@0.8.1)(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@10.4.22)(@nestjs/typeorm@11.0.2(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@10.4.22)(reflect-metadata@0.2.2)(rxjs@7.8.2)(typeorm@1.0.0(pg@8.22.0)(ts-node@10.9.2(@types/node@20.19.43)(typescript@5.9.3))))(reflect-metadata@0.2.2)(rxjs@7.8.2)(typeorm@1.0.0(pg@8.22.0)(ts-node@10.9.2(@types/node@20.19.43)(typescript@5.9.3)))
       '@nestjs/throttler':
         specifier: ^6.5.0
         version: 6.5.0(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@10.4.22)(reflect-metadata@0.2.2)
+      '@nestjs/typeorm':
+        specifier: ^11.0.2
+        version: 11.0.2(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@10.4.22)(reflect-metadata@0.2.2)(rxjs@7.8.2)(typeorm@1.0.0(pg@8.22.0)(ts-node@10.9.2(@types/node@20.19.43)(typescript@5.9.3)))
       '@nestjs/websockets':
         specifier: ^11.1.27
         version: 11.1.27(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@10.4.22)(@nestjs/platform-socket.io@11.1.27)(reflect-metadata@0.2.2)(rxjs@7.8.2)
@@ -25462,6 +26583,9 @@ importers:
       '@opentelemetry/sdk-node':
         specifier: ^0.219.0
         version: 0.219.0(@opentelemetry/api@1.9.1)
+      bcrypt:
+        specifier: ^6.0.0
+        version: 6.0.0
       class-transformer:
         specifier: ^0.5.1
         version: 0.5.1
@@ -25483,6 +26607,9 @@ importers:
       peggy:
         specifier: ^4.0.2
         version: 4.2.0
+      pg:
+        specifier: ^8.22.0
+        version: 8.22.0
       pino:
         specifier: ^9.0.0
         version: 9.14.0
@@ -25510,10 +26637,16 @@ importers:
       tsconfig-paths:
         specifier: ^4.2.0
         version: 4.2.0
+      typeorm:
+        specifier: ^1.0.0
+        version: 1.0.0(pg@8.22.0)(ts-node@10.9.2(@types/node@20.19.43)(typescript@5.9.3))
     devDependencies:
       '@nestjs/testing':
         specifier: ^11.1.27
         version: 11.1.27(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@10.4.22)(@nestjs/platform-express@10.4.22)
+      '@types/bcrypt':
+        specifier: ^6.0.0
+        version: 6.0.0
       '@types/cors':
         specifier: ^2.8.17
         version: 2.8.19
@@ -25681,7 +26814,11 @@ importers:
         specifier: ^5.7.2
         version: 5.9.3
 
-  shared: {}
+  shared:
+    devDependencies:
+      typescript:
+        specifier: ^5.0.0
+        version: 5.9.3
 
 packages:
 
@@ -26543,6 +27680,15 @@ packages:
       '@nestjs/common': ^7.0.0 || ^8.0.0 || ^9.0.0 || ^10.0.0 || ^11.0.0
       '@nestjs/core': ^7.0.0 || ^8.0.0 || ^9.0.0 || ^10.0.0 || ^11.0.0
       reflect-metadata: ^0.1.13 || ^0.2.0
+
+  '@nestjs/typeorm@11.0.2':
+    resolution: {integrity: sha512-KQsmOKqIbfq+I1fe88rDq8QNfTU3C4b8MA2qOImhvIbIDOStcC+m+z2itf7vnWGQK0LZBFjWlYdRBID12qgZeg==}
+    peerDependencies:
+      '@nestjs/common': ^10.0.0 || ^11.0.0
+      '@nestjs/core': ^10.0.0 || ^11.0.0
+      reflect-metadata: ^0.1.13 || ^0.2.0
+      rxjs: ^7.2.0
+      typeorm: ^0.3.0 || ^1.0.0-dev
 
   '@nestjs/websockets@11.1.27':
     resolution: {integrity: sha512-X3OgJt9KgYTvt9D7sNz9SOj3A1daAHy7DZrYhM1pky8Fh+erlKQH5IQ/tKm+GaJKA5M0srBUr1CMqjak/qNxOw==}
@@ -27845,6 +28991,9 @@ packages:
   '@socket.io/component-emitter@3.1.2':
     resolution: {integrity: sha512-9BCxFwvbGg/RsZK9tjXd8s4UcwR0MWeFQ1XEKIQVVvAGJyINdrqKMcTRyLoK8Rse1GjzLV9cwjWV1olXRWEXVA==}
 
+  '@sqltools/formatter@1.2.5':
+    resolution: {integrity: sha512-Uy0+khmZqUrUGm5dmMqVlnvufZRSK0FbYzVgp0UMstm+F5+W2/jnEEQyc9vo1ZR/E5ZI/B1WjjoTqBqwJL6Krw==}
+
   '@swc/helpers@0.5.15':
     resolution: {integrity: sha512-JQ5TuMi45Owi4/BIMAJBoSQoOJu12oOk/gADqlcUL9JEdHB8vyjUSsxqeNXnmXHjYKMi2WcYtezGEEhqUI/E2g==}
 
@@ -27976,6 +29125,9 @@ packages:
 
   '@types/babel__traverse@7.28.0':
     resolution: {integrity: sha512-8PvcXf70gTDZBgt9ptxJ8elBeBjcLOAcOtoO/mPJjtji1+CdGbHgm77om1GrsPxsiE+uXIpNSK64UYaIwQXd4Q==}
+
+  '@types/bcrypt@6.0.0':
+    resolution: {integrity: sha512-/oJGukuH3D2+D+3H4JWLaAsJ/ji86dhRidzZ/Od7H/i8g+aCmvkeCc6Ni/f9uxGLSQVCRZkX2/lqEFG2BvWtlQ==}
 
   '@types/body-parser@1.19.6':
     resolution: {integrity: sha512-HLFeCYgz89uk22N5Qg3dvGvsv46B8GLvKKo1zKG4NybA8U2DiEO3w9lqGg29t/tfLRJpJ6iQxnVw4OnB7MoM9g==}
@@ -28403,6 +29555,10 @@ packages:
     resolution: {integrity: sha512-4Dj6M28JB+oAH8kFkTLUo+a2jwOFkuqb3yucU0CANcRRUbxS0cP0nZYCGjcc3BNXwRIsUVmDGgzawme7zvJHvg==}
     engines: {node: '>=12'}
 
+  ansis@4.3.1:
+    resolution: {integrity: sha512-BJ8/l4R5LRE7hW9WdSuGYrLSHi2ynxeFpDFbH0K/CgNeY/tyhk+vO6TYxXC5r5CpUhNVX310xzPsN/H9lCdfOA==}
+    engines: {node: '>=14'}
+
   anymatch@3.1.3:
     resolution: {integrity: sha512-KMReFUr0B4t+D+OBkjR3KYqvocp2XaSzO55UcB6mgQMd3KbcE+mWTyvVV7D/zsdEbNnV6acZUutkiHQXvTr1Rw==}
     engines: {node: '>= 8'}
@@ -28486,6 +29642,10 @@ packages:
     resolution: {integrity: sha512-31/02mVB4yuQU6adKk5SlY6m+mxDwUq5KZkyYgnLrrKl7TEm1+3PyDtDBz2kOv/wxZz41GHsvV1A/u6RmiyBvw==}
     engines: {node: '>=6.0.0'}
     hasBin: true
+
+  bcrypt@6.0.0:
+    resolution: {integrity: sha512-cU8v/EGSrnH+HnxV2z0J7/blxH8gq7Xh2JFT6Aroax7UohdmiJJlxApMxtKfuI7z68NvvVcmR78k2LbT6efhRg==}
+    engines: {node: '>= 18'}
 
   bignumber.js@9.3.1:
     resolution: {integrity: sha512-Ko0uX15oIUS7wJ3Rb30Fs6SkVbLmPBAKdlm7q9+ak9bbIeFf0MwuBsQV6z7+X768/cHsfg+WlysDWJcmthjsjQ==}
@@ -28608,6 +29768,10 @@ packages:
   cliui@8.0.1:
     resolution: {integrity: sha512-BSeNnyus75C4//NQ9gQt1/csTXyo/8Sb+afLAkzAptFuMsod9HFokGNudZpi/oQV73hnVK+sR+5PVRMd+Dr7YQ==}
     engines: {node: '>=12'}
+
+  cliui@9.0.1:
+    resolution: {integrity: sha512-k7ndgKhwoQveBL+/1tqGJYNz097I7WOvwbmmU2AR5+magtbjPWQTS1C5vzGkBC8Ym8UWRzfKUzUUqFLypY4Q+w==}
+    engines: {node: '>=20'}
 
   clsx@2.1.1:
     resolution: {integrity: sha512-eYm0QWBtUrBWZWG0d386OGAw16Z995PiOVo2B7bjWSbHedGl5e0ZWaq65kOGgUSNesEIDkB9ISbTg/JK9dhCZA==}
@@ -28776,6 +29940,9 @@ packages:
   dateformat@4.6.3:
     resolution: {integrity: sha512-2P0p0pFGzHS5EMnhdxQi7aJN+iMheud0UhG4dlE1DLAlvL8JHjJJTX/CSm4JXwV0Ka5nGk3zC5mcb5bUQUxxMA==}
 
+  dayjs@1.11.21:
+    resolution: {integrity: sha512-98IT+HOahAisibz/yjKbzuOBwYcjJ7BCLPzARyHiyEBmRz4fatF+KPJszEHXsGYjUG234aH/cOjW1wwTbKUZlA==}
+
   debug@2.6.9:
     resolution: {integrity: sha512-bC7ElrdJaJnPbAP+1EotYvqZsb3ecl5wi6Bfi6BJTUcNowp6cvspg0jXznRTKDjm/E7AdgFBVeAPVMNcKGsHMA==}
     peerDependencies:
@@ -28863,6 +30030,9 @@ packages:
   emittery@0.13.1:
     resolution: {integrity: sha512-DeWwawk6r5yR9jFgnDKYt4sLS0LmHJJi3ZOnb5/JdbYwj3nW+FxQnHIjhBKz8YLC7oRNPVM9NQ47I3CVx34eqQ==}
     engines: {node: '>=12'}
+
+  emoji-regex@10.6.0:
+    resolution: {integrity: sha512-toUI84YS5YmxW219erniWD0CIVOo46xGKColeNQRgOzDorgBi1v4D71/OFzgD9GO2UGKIv1C3Sp8DAn0+j5w7A==}
 
   emoji-regex@8.0.0:
     resolution: {integrity: sha512-MSjYzcWNOA0ewAHpz0MxpYFvwg6yjy1NG3xteoqz644VCo/RPgnr1/GGt+ic3iJTzQ8Eu3TdM14SawnVUmGE6A==}
@@ -29138,6 +30308,10 @@ packages:
   get-caller-file@2.0.5:
     resolution: {integrity: sha512-DyFP3BM/3YHTQOCUL/w0OZHR0lpKeGrxotcHWcqNEdnltqFwXVfhEBQ94eIo34AfQpo0rGki4cyIiftY06h2Fg==}
     engines: {node: 6.* || 8.* || >= 10.*}
+
+  get-east-asian-width@1.6.0:
+    resolution: {integrity: sha512-QRbvDIbx6YklUe6RxeTeleMR0yv3cYH6PsPZHcnVn7xv7zO1BHN8r0XETu8n6Ye3Q+ahtSarc3WgtNWmehIBfA==}
+    engines: {node: '>=18'}
 
   get-intrinsic@1.3.0:
     resolution: {integrity: sha512-9fSjSaos/fRIVIp+xSJlE6lfwhES7LNtKaCBIamHsjr2na1BiABJPo0mOjjz8GJDURarmCPGqaiVg5mfjb98CQ==}
@@ -29794,6 +30968,10 @@ packages:
       sass:
         optional: true
 
+  node-addon-api@8.8.0:
+    resolution: {integrity: sha512-c5Ko1fZJIJmzhFIkhRN76WTq+fC6tWnGy9CXA0fA+XygsWZmEwG8vmbkNqxMyoaa0Tin4djul49NzdVcJJcjeA==}
+    engines: {node: ^18 || ^20 || >= 21}
+
   node-domexception@1.0.0:
     resolution: {integrity: sha512-/jKZoMpw0F8GRwl4/eLROPA3cfcXtLApP0QzLmUT/HuPCZWyB7IY9ZrMeKw2O/nFIqPQB3PVM9aYm0F312AXDQ==}
     engines: {node: '>=10.5.0'}
@@ -29811,6 +30989,10 @@ packages:
   node-fetch@3.3.2:
     resolution: {integrity: sha512-dRB78srN/l6gqWulah9SrxeYnxeddIG30+GOqK/9OlLVyLg3HPnr6SqOWTWOXKRwC2eGYCkZ59NNuSgvSrpgOA==}
     engines: {node: ^12.20.0 || ^14.13.1 || >=16.0.0}
+
+  node-gyp-build@4.8.4:
+    resolution: {integrity: sha512-LA4ZjwlnUblHVgq0oBF3Jl/6h/Nvs5fzBLwdEF4nuxnFdsfajde4WfxtJr3CaiH+F6ewcIB/q4jQ4UzPyid+CQ==}
+    hasBin: true
 
   node-int64@0.4.0:
     resolution: {integrity: sha512-O5lz91xSOeoXP6DulyHfllpq+Eg00MWitZIbtPfoSEvqIHdl5gfcY6hYzDWnj0qD5tz52PI08u9qUvSVeUBeHw==}
@@ -29933,9 +31115,20 @@ packages:
   perfect-freehand@1.2.3:
     resolution: {integrity: sha512-bHZSfqDHGNlPpgH2yxXgPHlQSPpEbo+qg7li0M78J9vNAi2yjwLeA4x79BEQhX44lEWpCLSFCeRZwpw0niiXPA==}
 
+  pg-cloudflare@1.4.0:
+    resolution: {integrity: sha512-Vo7z/6rrQYxpNRylp4Tlob2elzbh+N/MOQbxFVWCxS7oEx6jF53GTJFxK2WWpKuBRkmiin4Mt+xofFDjx09R0A==}
+
+  pg-connection-string@2.14.0:
+    resolution: {integrity: sha512-XwWDGcLRGCXAR8F/AM5bG7Q+A3Wm2s6QeEjlOKZLlH3UYcguiqCWKyWXVag5TLTIjR7oOJUY8kcADaZgWPyLeg==}
+
   pg-int8@1.0.1:
     resolution: {integrity: sha512-WCtabS6t3c8SkpDBUlb1kjOs7l66xsGdKpIPZsg4wR+B3+u9UAum2odSsF9tnvxg80h4ZxLWMy4pRjOsFIqQpw==}
     engines: {node: '>=4.0.0'}
+
+  pg-pool@3.14.0:
+    resolution: {integrity: sha512-gKtPkFdQPU3DksooVLi9LsjZxrsBUZIpa+7aVx+LV5pNh0KzP4Zleud2po+ConrxbuXGBJ6Hfer6hdgpIBpBaw==}
+    peerDependencies:
+      pg: '>=8.0'
 
   pg-protocol@1.15.0:
     resolution: {integrity: sha512-cq9sECI5s0+uPUXjbz8ioyPJni6RzsRib0US67i5IoTZKw8fNeYlVE7u8F4dG7vEJJtc5wdD1K189lCCUwqWTQ==}
@@ -29943,6 +31136,18 @@ packages:
   pg-types@2.2.0:
     resolution: {integrity: sha512-qTAAlrEsl8s4OiEQY69wDvcMIdQN6wdz5ojQiOy6YRMuynxenON0O5oCpJI6lshc6scgAY8qvJ2On/p+CXY0GA==}
     engines: {node: '>=4'}
+
+  pg@8.22.0:
+    resolution: {integrity: sha512-8wih1vVIBMxoUM2oB4soJsD9tDnDpLv4OXBJ+EJzFsvycD+lfyIreC2gGHq78f8jbLLt+bvlPTFdFZfJkOuzAA==}
+    engines: {node: '>= 16.0.0'}
+    peerDependencies:
+      pg-native: '>=3.0.1'
+    peerDependenciesMeta:
+      pg-native:
+        optional: true
+
+  pgpass@1.0.5:
+    resolution: {integrity: sha512-FdW9r/jQZhSeohs1Z3sI1yxFQNFvMcnmfuj4WBMUTxOrAyLMaTcE1aAMBiTlbMNaXvBCQuVi0R7hd8udDSP7ug==}
 
   picocolors@1.1.1:
     resolution: {integrity: sha512-xceH2snhtb5M9liqDsmEw56le376mTZkEX/jEb/RxNFyegNul7eNslCXP9FDj/Lcu0X8KEyMceP2ntpaHrDEVA==}
@@ -30333,6 +31538,10 @@ packages:
   sprintf-js@1.0.3:
     resolution: {integrity: sha512-D9cPgkvLlV3t3IzL0D0YLvGA9Ahk4PcvVwUbN0dSGr1aP0Nrt4AEnTUbuGvquEC0mA64Gqt1fzirlRs5ibXx8g==}
 
+  sql-highlight@6.1.0:
+    resolution: {integrity: sha512-ed7OK4e9ywpE7pgRMkMQmZDPKSVdm0oX5IEtZiKnFucSF0zu6c80GZBe38UqHuVhTWJ9xsKgSMjCG2bml86KvA==}
+    engines: {node: '>=14'}
+
   stack-utils@2.0.6:
     resolution: {integrity: sha512-XlkWvfIm6RmsWtNJx+uqtKLS8eqFbxUg0ZzLXqY0caEy9l7hruX8IpiDnjsLavoBgqCCR71TqWO8MaXYheJ3RQ==}
     engines: {node: '>=10'}
@@ -30356,6 +31565,10 @@ packages:
   string-width@5.1.2:
     resolution: {integrity: sha512-HnLOCR3vjcY8beoNLtcjZ5/nxn2afmME6lhrDrebokqMap+XbeW8n9TXpPDOqdGK5qcI3oT0GKTW6wC7EMiVqA==}
     engines: {node: '>=12'}
+
+  string-width@7.2.0:
+    resolution: {integrity: sha512-tsaTIkKW9b4N+AEj+SVA+WhJzV7/zMhcSu78mLKWSk7cXMOSHsBKFWUs0fWwq8QyK3MgJBQRX6Gbi4kYbdvGkQ==}
+    engines: {node: '>=18'}
 
   string_decoder@1.3.0:
     resolution: {integrity: sha512-hkRX8U1WjJFd8LsDJ2yQ/wWWxaopEsABU1XfkM8A+j0+85JAGppt16cr1Whg6KIbb4okU6Mql6BOj+uup/wKeA==}
@@ -30573,6 +31786,58 @@ packages:
   typedarray@0.0.6:
     resolution: {integrity: sha512-/aCDEGatGvZ2BIk+HmLf4ifCJFwvKFNb9/JeZPMulfgFracn9QFcAf5GO8B/mweUjSoblS5In0cWhqpfs/5PQA==}
 
+  typeorm@1.0.0:
+    resolution: {integrity: sha512-2mSKNqucP8vo+xQLP59xlHUcqLvG6qajxA7q7tnhJgeZjTrA6lK/Ar7LRyiAxdXhyXmGbIPsArPmcUB9Xg+M7w==}
+    engines: {node: ^20.19.0 || ^22.13.0 || >=24.11.0}
+    hasBin: true
+    peerDependencies:
+      '@google-cloud/spanner': ^8.0.0
+      '@sap/hana-client': ^2.14.22
+      better-sqlite3: ^12.0.0
+      ioredis: ^5.0.4
+      mongodb: ^7.0.0
+      mssql: ^12.0.0
+      mysql2: ^3.15.3
+      oracledb: ^6.3.0
+      pg: ^8.5.1
+      pg-native: ^3.0.0
+      pg-query-stream: ^4.0.0
+      redis: ^5.0.0
+      sql.js: ^1.4.0
+      ts-node: ^10.9.2
+      typeorm-aurora-data-api-driver: ^3.0.0
+    peerDependenciesMeta:
+      '@google-cloud/spanner':
+        optional: true
+      '@sap/hana-client':
+        optional: true
+      better-sqlite3:
+        optional: true
+      ioredis:
+        optional: true
+      mongodb:
+        optional: true
+      mssql:
+        optional: true
+      mysql2:
+        optional: true
+      oracledb:
+        optional: true
+      pg:
+        optional: true
+      pg-native:
+        optional: true
+      pg-query-stream:
+        optional: true
+      redis:
+        optional: true
+      sql.js:
+        optional: true
+      ts-node:
+        optional: true
+      typeorm-aurora-data-api-driver:
+        optional: true
+
   typescript@5.9.3:
     resolution: {integrity: sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw==}
     engines: {node: '>=14.17'}
@@ -30697,6 +31962,10 @@ packages:
     resolution: {integrity: sha512-si7QWI6zUMq56bESFvagtmzMdGOtoxfR+Sez11Mobfc7tm+VkUckk9bW2UeffTGVUbOksxmSw0AA2gs8g71NCQ==}
     engines: {node: '>=12'}
 
+  wrap-ansi@9.0.2:
+    resolution: {integrity: sha512-42AtmgqjV+X1VpdOfyTGOYRi0/zsoLqtXQckTmqTeybT+BDIbM/Guxo7x3pE2vtpr1ok6xRqM9OpBe+Jyoqyww==}
+    engines: {node: '>=18'}
+
   wrappy@1.0.2:
     resolution: {integrity: sha512-l4Sp/DRseor9wL6EvV2+TuQn63dMkPjZ/sp9XkghTEbV9KlPS1xUsZ3u7/IQO4wxtcFB4bgpQPRcR3QCvezPcQ==}
 
@@ -30740,9 +32009,17 @@ packages:
     resolution: {integrity: sha512-tVpsJW7DdjecAiFpbIB1e3qxIQsE6NoPc5/eTdrbbIC4h0LVsWhnoa3g+m2HclBIujHzsxZ4VJVA+GUuc2/LBw==}
     engines: {node: '>=12'}
 
+  yargs-parser@22.0.0:
+    resolution: {integrity: sha512-rwu/ClNdSMpkSrUb+d6BRsSkLUq1fmfsY6TOpYzTwvwkg1/NRG85KBy3kq++A8LKQwX6lsu+aWad+2khvuXrqw==}
+    engines: {node: ^20.19.0 || ^22.12.0 || >=23}
+
   yargs@17.7.3:
     resolution: {integrity: sha512-GZtjxm/J/4TSxuL3FNYjCmLktBTnIw/rVmKSIyKeYAZpmJB2ig9VauCC5xsa82GNKVKDAqpOn3KVzNt0zmrU0g==}
     engines: {node: '>=12'}
+
+  yargs@18.0.0:
+    resolution: {integrity: sha512-4UEqdc2RYGHZc7Doyqkrqiln3p9X2DZVxaGbwhn2pi7MrRagKaOcIKe8L3OxYcbhXLgLFUS3zAYuQjKBQgmuNg==}
+    engines: {node: ^20.19.0 || ^22.12.0 || >=23}
 
   yn@3.1.1:
     resolution: {integrity: sha512-Ux4ygGWsu2c7isFWe8Yu1YluJmqVhxqK2cLXNQA5AcC3QfbGNpM7fu0Y8b/z16pXLnFxZYvWhd3fhBY9DLmC6Q==}
@@ -31585,7 +32862,7 @@ snapshots:
       class-transformer: 0.5.1
       class-validator: 0.15.1
 
-  '@nestjs/terminus@10.3.0(@grpc/grpc-js@1.14.4)(@grpc/proto-loader@0.8.1)(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@10.4.22)(reflect-metadata@0.2.2)(rxjs@7.8.2)':
+  '@nestjs/terminus@10.3.0(@grpc/grpc-js@1.14.4)(@grpc/proto-loader@0.8.1)(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@10.4.22)(@nestjs/typeorm@11.0.2(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@10.4.22)(reflect-metadata@0.2.2)(rxjs@7.8.2)(typeorm@1.0.0(pg@8.22.0)(ts-node@10.9.2(@types/node@20.19.43)(typescript@5.9.3))))(reflect-metadata@0.2.2)(rxjs@7.8.2)(typeorm@1.0.0(pg@8.22.0)(ts-node@10.9.2(@types/node@20.19.43)(typescript@5.9.3)))':
     dependencies:
       '@nestjs/common': 10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)
       '@nestjs/core': 10.4.22(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/platform-express@10.4.22)(@nestjs/websockets@11.1.27)(reflect-metadata@0.2.2)(rxjs@7.8.2)
@@ -31596,6 +32873,8 @@ snapshots:
     optionalDependencies:
       '@grpc/grpc-js': 1.14.4
       '@grpc/proto-loader': 0.8.1
+      '@nestjs/typeorm': 11.0.2(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@10.4.22)(reflect-metadata@0.2.2)(rxjs@7.8.2)(typeorm@1.0.0(pg@8.22.0)(ts-node@10.9.2(@types/node@20.19.43)(typescript@5.9.3)))
+      typeorm: 1.0.0(pg@8.22.0)(ts-node@10.9.2(@types/node@20.19.43)(typescript@5.9.3))
 
   '@nestjs/testing@11.1.27(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@10.4.22)(@nestjs/platform-express@10.4.22)':
     dependencies:
@@ -31610,6 +32889,14 @@ snapshots:
       '@nestjs/common': 10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)
       '@nestjs/core': 10.4.22(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/platform-express@10.4.22)(@nestjs/websockets@11.1.27)(reflect-metadata@0.2.2)(rxjs@7.8.2)
       reflect-metadata: 0.2.2
+
+  '@nestjs/typeorm@11.0.2(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@10.4.22)(reflect-metadata@0.2.2)(rxjs@7.8.2)(typeorm@1.0.0(pg@8.22.0)(ts-node@10.9.2(@types/node@20.19.43)(typescript@5.9.3)))':
+    dependencies:
+      '@nestjs/common': 10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@nestjs/core': 10.4.22(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/platform-express@10.4.22)(@nestjs/websockets@11.1.27)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      reflect-metadata: 0.2.2
+      rxjs: 7.8.2
+      typeorm: 1.0.0(pg@8.22.0)(ts-node@10.9.2(@types/node@20.19.43)(typescript@5.9.3))
 
   '@nestjs/websockets@11.1.27(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@10.4.22)(@nestjs/platform-socket.io@11.1.27)(reflect-metadata@0.2.2)(rxjs@7.8.2)':
     dependencies:
@@ -33149,6 +34436,8 @@ snapshots:
 
   '@socket.io/component-emitter@3.1.2': {}
 
+  '@sqltools/formatter@1.2.5': {}
+
   '@swc/helpers@0.5.15':
     dependencies:
       tslib: 2.8.1
@@ -33267,6 +34556,10 @@ snapshots:
   '@types/babel__traverse@7.28.0':
     dependencies:
       '@babel/types': 7.29.7
+
+  '@types/bcrypt@6.0.0':
+    dependencies:
+      '@types/node': 20.19.43
 
   '@types/body-parser@1.19.6':
     dependencies:
@@ -33706,6 +34999,8 @@ snapshots:
 
   ansi-styles@6.2.3: {}
 
+  ansis@4.3.1: {}
+
   anymatch@3.1.3:
     dependencies:
       normalize-path: 3.0.0
@@ -33803,6 +35098,11 @@ snapshots:
   base64id@2.0.0: {}
 
   baseline-browser-mapping@2.10.38: {}
+
+  bcrypt@6.0.0:
+    dependencies:
+      node-addon-api: 8.8.0
+      node-gyp-build: 4.8.4
 
   bignumber.js@9.3.1: {}
 
@@ -33951,6 +35251,12 @@ snapshots:
       string-width: 4.2.3
       strip-ansi: 6.0.1
       wrap-ansi: 7.0.0
+
+  cliui@9.0.1:
+    dependencies:
+      string-width: 7.2.0
+      strip-ansi: 7.2.0
+      wrap-ansi: 9.0.2
 
   clsx@2.1.1: {}
 
@@ -34105,6 +35411,8 @@ snapshots:
 
   dateformat@4.6.3: {}
 
+  dayjs@1.11.21: {}
+
   debug@2.6.9:
     dependencies:
       ms: 2.0.0
@@ -34162,6 +35470,8 @@ snapshots:
   electron-to-chromium@1.5.377: {}
 
   emittery@0.13.1: {}
+
+  emoji-regex@10.6.0: {}
 
   emoji-regex@8.0.0: {}
 
@@ -34532,6 +35842,8 @@ snapshots:
   gensync@1.0.0-beta.2: {}
 
   get-caller-file@2.0.5: {}
+
+  get-east-asian-width@1.6.0: {}
 
   get-intrinsic@1.3.0:
     dependencies:
@@ -35327,6 +36639,8 @@ snapshots:
       - '@babel/core'
       - babel-plugin-macros
 
+  node-addon-api@8.8.0: {}
+
   node-domexception@1.0.0: {}
 
   node-fetch@2.7.0:
@@ -35338,6 +36652,8 @@ snapshots:
       data-uri-to-buffer: 4.0.1
       fetch-blob: 3.2.0
       formdata-polyfill: 4.0.10
+
+  node-gyp-build@4.8.4: {}
 
   node-int64@0.4.0: {}
 
@@ -35445,7 +36761,16 @@ snapshots:
 
   perfect-freehand@1.2.3: {}
 
+  pg-cloudflare@1.4.0:
+    optional: true
+
+  pg-connection-string@2.14.0: {}
+
   pg-int8@1.0.1: {}
+
+  pg-pool@3.14.0(pg@8.22.0):
+    dependencies:
+      pg: 8.22.0
 
   pg-protocol@1.15.0: {}
 
@@ -35456,6 +36781,20 @@ snapshots:
       postgres-bytea: 1.0.1
       postgres-date: 1.0.7
       postgres-interval: 1.2.0
+
+  pg@8.22.0:
+    dependencies:
+      pg-connection-string: 2.14.0
+      pg-pool: 3.14.0(pg@8.22.0)
+      pg-protocol: 1.15.0
+      pg-types: 2.2.0
+      pgpass: 1.0.5
+    optionalDependencies:
+      pg-cloudflare: 1.4.0
+
+  pgpass@1.0.5:
+    dependencies:
+      split2: 4.2.0
 
   picocolors@1.1.1: {}
 
@@ -35975,6 +37314,8 @@ snapshots:
 
   sprintf-js@1.0.3: {}
 
+  sql-highlight@6.1.0: {}
+
   stack-utils@2.0.6:
     dependencies:
       escape-string-regexp: 2.0.0
@@ -35998,6 +37339,12 @@ snapshots:
     dependencies:
       eastasianwidth: 0.2.0
       emoji-regex: 9.2.2
+      strip-ansi: 7.2.0
+
+  string-width@7.2.0:
+    dependencies:
+      emoji-regex: 10.6.0
+      get-east-asian-width: 1.6.0
       strip-ansi: 7.2.0
 
   string_decoder@1.3.0:
@@ -36194,6 +37541,25 @@ snapshots:
 
   typedarray@0.0.6: {}
 
+  typeorm@1.0.0(pg@8.22.0)(ts-node@10.9.2(@types/node@20.19.43)(typescript@5.9.3)):
+    dependencies:
+      '@sqltools/formatter': 1.2.5
+      ansis: 4.3.1
+      dayjs: 1.11.21
+      debug: 4.4.3
+      dedent: 1.7.2
+      reflect-metadata: 0.2.2
+      sql-highlight: 6.1.0
+      tinyglobby: 0.2.17
+      tslib: 2.8.1
+      yargs: 18.0.0
+    optionalDependencies:
+      pg: 8.22.0
+      ts-node: 10.9.2(@types/node@20.19.43)(typescript@5.9.3)
+    transitivePeerDependencies:
+      - babel-plugin-macros
+      - supports-color
+
   typescript@5.9.3: {}
 
   uglify-js@3.19.3:
@@ -36335,6 +37701,12 @@ snapshots:
       string-width: 5.1.2
       strip-ansi: 7.2.0
 
+  wrap-ansi@9.0.2:
+    dependencies:
+      ansi-styles: 6.2.3
+      string-width: 7.2.0
+      strip-ansi: 7.2.0
+
   wrappy@1.0.2: {}
 
   write-file-atomic@5.0.1:
@@ -36356,6 +37728,8 @@ snapshots:
 
   yargs-parser@21.1.1: {}
 
+  yargs-parser@22.0.0: {}
+
   yargs@17.7.3:
     dependencies:
       cliui: 8.0.1
@@ -36365,6 +37739,15 @@ snapshots:
       string-width: 4.2.3
       y18n: 5.0.8
       yargs-parser: 21.1.1
+
+  yargs@18.0.0:
+    dependencies:
+      cliui: 9.0.1
+      escalade: 3.2.0
+      get-caller-file: 2.0.5
+      string-width: 7.2.0
+      y18n: 5.0.8
+      yargs-parser: 22.0.0
 
   yn@3.1.1: {}
 
@@ -36402,5 +37785,6 @@ allowBuilds:
   sharp: true
   unrs-resolver: true
   protobufjs: true
+  bcrypt: set this to true or false
 ```
 

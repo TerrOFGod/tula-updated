@@ -38,6 +38,17 @@ export class GraphsService {
     return graph;
   }
 
+  async updateMeta(id: string, userId: string, dto: { title?: string; description?: string; icon?: string }): Promise<Graph> {
+    const graph = await this.findOne(id, userId);
+    if (dto.title !== undefined) graph.title = dto.title;
+    if (dto.description !== undefined) graph.description = dto.description;
+    if (dto.icon !== undefined) graph.icon = dto.icon;
+    
+    // We only want to update the metadata fields, not rewrite nodes/edges,
+    // so we update the fields directly on the entity and save.
+    return this.graphRepo.save(graph);
+  }
+
   async update(id: string, userId: string, nodesData: any[], edgesData: any[]): Promise<Graph> {
     const graph = await this.findOne(id, userId);
     
@@ -64,9 +75,10 @@ export class GraphsService {
     await this.nodeRepo.save(newNodes);
     await this.edgeRepo.save(newEdges);
 
-    // Update graph timestamp
-    graph.updatedAt = new Date();
-    return this.graphRepo.save(graph);
+    // Update graph timestamp without cascading old relations
+    await this.graphRepo.update(id, { updatedAt: new Date() });
+    
+    return this.findOne(id, userId);
   }
 
   async remove(id: string, userId: string): Promise<void> {

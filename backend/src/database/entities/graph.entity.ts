@@ -14,6 +14,9 @@ export class Graph {
   @Column({ type: 'text', nullable: true })
   description: string;
 
+  @Column({ type: 'text', nullable: true })
+  icon: string;
+
   @ManyToOne(() => User, user => user.graphs, { onDelete: 'CASCADE', nullable: true })
   user: User;
 

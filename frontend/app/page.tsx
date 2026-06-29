@@ -1,5 +1,5 @@
 "use client"
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import FlowWrapper from "./features/canvas/flow";
 import { AuthDialog } from "@/components/auth/AuthDialog";
 import { Dashboard } from "@/components/dashboard/Dashboard";
@@ -8,25 +8,42 @@ import { ArrowLeft } from "lucide-react";
 
 export default function Home() {
   const [selectedGraphId, setSelectedGraphId] = useState<string | null>(null);
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && localStorage.getItem('tula_jwt_token')) {
+      setIsAuthenticated(true);
+    }
+
+    const handleAuth = () => setIsAuthenticated(true);
+    const handleUnauth = () => setIsAuthenticated(false);
+
+    window.addEventListener('authenticated', handleAuth);
+    window.addEventListener('unauthorized', handleUnauth);
+
+    return () => {
+      window.removeEventListener('authenticated', handleAuth);
+      window.removeEventListener('unauthorized', handleUnauth);
+    };
+  }, []);
 
   return (
-    <main className="h-full w-full relative bg-neutral-100 touch-none flex flex-col">
+    <main className="h-full w-full relative bg-neutral-100 touch-none flex flex-col items-center justify-center">
       <AuthDialog />
       
-      {!selectedGraphId ? (
-        <div className="flex-1 overflow-auto bg-slate-50">
-          <Dashboard onSelectGraph={setSelectedGraphId} />
-        </div>
-      ) : (
-        <>
-          <div className="absolute top-4 left-4 z-50">
-            <Button variant="secondary" className="shadow-md" onClick={() => setSelectedGraphId(null)}>
-              <ArrowLeft className="w-4 h-4 mr-2" /> Back to Dashboard
-            </Button>
+      {isAuthenticated ? (
+        !selectedGraphId ? (
+          <div className="flex-1 w-full overflow-auto bg-slate-50">
+            <Dashboard onSelectGraph={setSelectedGraphId} />
           </div>
-          <FlowWrapper graphId={selectedGraphId} />
-        </>
-      )}
+        ) : (
+          <>
+            <div className="flex-1 w-full">
+              <FlowWrapper graphId={selectedGraphId} onBack={() => setSelectedGraphId(null)} />
+            </div>
+          </>
+        )
+      ) : null}
     </main>
   );
 }

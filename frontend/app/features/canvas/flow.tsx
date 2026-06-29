@@ -13,6 +13,8 @@ import {
 import "@xyflow/react/dist/style.css";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { ArrowLeft } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Eraser } from "./components/eraser";
 import { Toolbar } from "./components/toolbar";
 import { useStore } from "@store/store";
@@ -60,7 +62,7 @@ const nodeColor = (node: Node) => {
   return "#ff0072";
 };
 
-function Flow() {
+function Flow({ onBack }: { onBack?: () => void }) {
   const {
     nodes,
     edges,
@@ -141,7 +143,11 @@ function Flow() {
                   <div className="flex items-center gap-2">
                     <SidebarTrigger className="hover:bg-neutral-100 rounded-md" />
                     <div className="h-4 w-px bg-neutral-200 mx-1" />
-                    <div className="font-semibold text-sm tracking-tight text-neutral-800">Tula Platform</div>
+                    {onBack && (
+                      <Button variant="ghost" size="sm" className="h-8 px-2 text-neutral-600 hover:text-neutral-900 mr-2" onClick={onBack}>
+                        <ArrowLeft className="w-4 h-4 mr-1.5" /> Dashboard
+                      </Button>
+                    )}
                   </div>
                   <div className="flex items-center gap-3">
                     <div className={cn(
@@ -213,7 +219,7 @@ function Flow() {
 }
 
 // Wrap the component before exporting
-export default function FlowWrapper({ graphId }: { graphId?: string | null }) {
+export default function FlowWrapper({ graphId, onBack }: { graphId?: string | null, onBack?: () => void }) {
   const setNodes = useStore((s) => s.setNodes);
   const setEdges = useStore((s) => s.setEdges);
   const nodes = useStore((s) => s.nodes);
@@ -289,7 +295,7 @@ export default function FlowWrapper({ graphId }: { graphId?: string | null }) {
           {saveStatus === 'saving' ? 'Saving...' : saveStatus === 'error' ? 'Save error' : 'Saved'}
         </div>
       )}
-      {!loading && <Flow />}
+      {!loading && <Flow onBack={onBack} />}
     </ReactFlowProvider>
   );
 }

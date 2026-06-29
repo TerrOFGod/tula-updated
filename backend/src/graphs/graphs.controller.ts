@@ -1,8 +1,8 @@
-import { Controller, Get, Post, Put, Delete, Body, Param, UseGuards, Request } from '@nestjs/common';
+import { Controller, Get, Post, Put, Delete, Body, Param, UseGuards, Request, Patch } from '@nestjs/common';
 import { GraphsService } from './graphs.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
-import { CreateGraphDto, UpdateGraphDto } from './dto/graphs.dto';
+import { CreateGraphDto, UpdateGraphDto, UpdateGraphMetaDto } from './dto/graphs.dto';
 
 @ApiTags('Graphs')
 @ApiBearerAuth()
@@ -29,9 +29,16 @@ export class GraphsController {
     return this.graphsService.findOne(id, req.user.id);
   }
 
+  @Patch(':id/meta')
+  @ApiOperation({ summary: 'Update graph metadata (title, description, icon)' })
+  updateMeta(@Request() req, @Param('id') id: string, @Body() body: UpdateGraphMetaDto) {
+    return this.graphsService.updateMeta(id, req.user.id, body);
+  }
+
   @Put(':id')
   @ApiOperation({ summary: 'Update graph nodes and edges (Auto-save)' })
   update(@Request() req, @Param('id') id: string, @Body() body: UpdateGraphDto) {
+    console.log('UpdateGraphDto body:', JSON.stringify(body, null, 2));
     return this.graphsService.update(id, req.user.id, body.nodes, body.edges);
   }
 
