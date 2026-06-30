@@ -78,9 +78,46 @@ export const createNodeSlice: StateCreator<NodeSlice> = (set, get, api) => ({
     }))},
 
   onNodesChange: (changes) =>
-    set((state) => ({
-      nodes: applyNodeChanges(changes, state.nodes)
-    })),
+    set((state) => {
+      const newNodes = applyNodeChanges(changes, state.nodes);
+      const positionChanged = changes.some(c => c.type === 'position' && c.position);
+      
+      if (positionChanged) {
+        let edgesUpdated = false;
+        const newEdges = state.edges.map(edge => {
+          const sourceNode = newNodes.find(n => n.id === edge.source);
+          const targetNode = newNodes.find(n => n.id === edge.target);
+          
+          if (sourceNode && targetNode) {
+            const dx = (targetNode.position.x) - (sourceNode.position.x);
+            const dy = (targetNode.position.y) - (sourceNode.position.y);
+            
+            let sourceHandle = edge.sourceHandle;
+            let targetHandle = edge.targetHandle;
+            
+            if (Math.abs(dx) > Math.abs(dy)) {
+              sourceHandle = dx > 0 ? 'right' : 'left';
+              targetHandle = dx > 0 ? 'left' : 'right';
+            } else {
+              sourceHandle = dy > 0 ? 'bottom' : 'top';
+              targetHandle = dy > 0 ? 'top' : 'bottom';
+            }
+            
+            if (edge.sourceHandle !== sourceHandle || edge.targetHandle !== targetHandle) {
+              edgesUpdated = true;
+              return { ...edge, sourceHandle, targetHandle };
+            }
+          }
+          return edge;
+        });
+        
+        if (edgesUpdated) {
+          return { nodes: newNodes, edges: newEdges };
+        }
+      }
+
+      return { nodes: newNodes };
+    }),
 
   deleteNode: (id) => {
     set((state) => ({

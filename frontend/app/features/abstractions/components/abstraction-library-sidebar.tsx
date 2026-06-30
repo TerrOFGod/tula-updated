@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { Plus, Library, Trash2, Copy, Edit } from "lucide-react";
+import { Plus, Library, Trash2, Copy, Edit, GitBranch } from "lucide-react";
 import { useStore } from "@/app/store/store";
 import { useRightSidebar } from "@/components/ui/right-sidebar-provider";
 import {
@@ -22,9 +22,10 @@ import { isInsideFlow } from "@shared-utils/flow-position";
 import { useReactFlow } from "@xyflow/react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AnalyticsSidebar } from "@/app/features/canvas/components/analytics-sidebar";
+import { VcsSidebar } from "@/app/features/canvas/components/vcs-sidebar";
 import { useLocale } from "@/lib/i18n/locale-context";
 
-export const AbstractionLibrarySidebar = () => {
+export const AbstractionLibrarySidebar = ({ graphId }: { graphId?: string | null }) => {
   const { t } = useLocale();
   const abstractions = useStore((state) => state.abstractions);
   const removeAbstraction = useStore((state) => state.removeAbstraction);
@@ -54,9 +55,10 @@ export const AbstractionLibrarySidebar = () => {
       >
         <div className="w-96 h-full flex flex-col">
           <Tabs defaultValue="abstractions" className="flex-1 flex flex-col overflow-hidden">
-            <TabsList className="grid grid-cols-2 p-1 bg-neutral-50/70 rounded-none border-b border-neutral-200/60 sticky top-0 z-40">
+            <TabsList className="grid grid-cols-3 p-1 bg-neutral-50/70 rounded-none border-b border-neutral-200/60 sticky top-0 z-40">
               <TabsTrigger value="abstractions" className="text-xs py-2 font-medium tracking-wide transition-all data-[state=active]:bg-white data-[state=active]:shadow-sm">{t("sidebarLib")}</TabsTrigger>
               <TabsTrigger value="analytics" className="text-xs py-2 font-medium tracking-wide transition-all data-[state=active]:bg-white data-[state=active]:shadow-sm">{t("sidebarAnal")}</TabsTrigger>
+              <TabsTrigger value="vcs" className="text-xs py-2 font-medium tracking-wide transition-all data-[state=active]:bg-white data-[state=active]:shadow-sm flex items-center gap-1.5"><GitBranch className="h-3 w-3" />VCS</TabsTrigger>
             </TabsList>
             
             <TabsContent value="abstractions" className="flex-1 flex flex-col overflow-hidden m-0">
@@ -153,6 +155,10 @@ export const AbstractionLibrarySidebar = () => {
 
             <TabsContent value="analytics" className="flex-1 flex flex-col overflow-hidden m-0">
               <AnalyticsSidebar />
+            </TabsContent>
+
+            <TabsContent value="vcs" className="flex-1 flex flex-col overflow-hidden m-0">
+              <VcsSidebar graphId={graphId} />
             </TabsContent>
           </Tabs>
         </div>

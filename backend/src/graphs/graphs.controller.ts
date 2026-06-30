@@ -47,4 +47,30 @@ export class GraphsController {
   remove(@Request() req, @Param('id') id: string) {
     return this.graphsService.remove(id, req.user.id);
   }
+
+  @Post(':id/commits')
+  @ApiOperation({ summary: 'Create a new graph commit' })
+  commitVersion(
+    @Request() req,
+    @Param('id') id: string,
+    @Body() body: { message: string; nodes: any[]; edges: any[] },
+  ) {
+    return this.graphsService.commitVersion(id, req.user.id, body.message, body.nodes, body.edges);
+  }
+
+  @Get(':id/commits')
+  @ApiOperation({ summary: 'Get commit history for a graph' })
+  getHistory(@Request() req, @Param('id') id: string) {
+    return this.graphsService.getHistory(id, req.user.id);
+  }
+
+  @Post(':id/commits/:commitId/revert')
+  @ApiOperation({ summary: 'Revert graph to a specific commit' })
+  revertToCommit(
+    @Request() req,
+    @Param('id') id: string,
+    @Param('commitId') commitId: string,
+  ) {
+    return this.graphsService.revertToCommit(id, commitId, req.user.id);
+  }
 }

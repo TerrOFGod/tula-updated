@@ -9,6 +9,7 @@ import {
   useReactFlow,
   ReactFlowProvider,
   XYPosition,
+  ConnectionMode,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 
@@ -46,6 +47,7 @@ const defaultEdgeOptions = {
   type: "positionable-edge",
   style: { stroke: "#000", strokeWidth: 2 },
   markerEnd: { ...markerEnd },
+  reconnectable: true,
   data: {
     type: "bezier", // default path style
     positionHandlers: [], // empty list for handlers
@@ -62,7 +64,7 @@ const nodeColor = (node: Node) => {
   return "#ff0072";
 };
 
-function Flow({ onBack }: { onBack?: () => void }) {
+function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | null }) {
   const {
     nodes,
     edges,
@@ -70,6 +72,7 @@ function Flow({ onBack }: { onBack?: () => void }) {
     onNodesChange,
     onConnect,
     onEdgesChange,
+    onReconnect,
     setSimulationScreenToFlowPosition,
     setSimulationAddNode,
   } = useStore();
@@ -163,7 +166,7 @@ function Flow({ onBack }: { onBack?: () => void }) {
                 </header>
                 <div className="flex-1 min-h-0">
                   <div className="relative h-[calc(100vh-3.5rem)] w-full">
-                    <ReactFlow
+                      <ReactFlow
                       nodes={visibleNodes}
                       nodeTypes={nodeTypes}
                       edges={edges}
@@ -171,6 +174,8 @@ function Flow({ onBack }: { onBack?: () => void }) {
                       onNodesChange={onNodesChange}
                       onEdgesChange={onEdgesChange}
                       onConnect={onConnect}
+                      onReconnect={onReconnect}
+                      connectionMode={ConnectionMode.Loose}
                       defaultEdgeOptions={defaultEdgeOptions}
                       onNodeDoubleClick={handleNodeDoubleClick}
                       onDragOver={(event) => event.preventDefault()}
@@ -209,7 +214,7 @@ function Flow({ onBack }: { onBack?: () => void }) {
                 </div>
               </div>
             </SidebarInset>
-            <AbstractionLibrarySidebar />
+            <AbstractionLibrarySidebar graphId={graphId} />
           </RightSidebarProvider>
         </div>
       </div>
@@ -295,7 +300,7 @@ export default function FlowWrapper({ graphId, onBack }: { graphId?: string | nu
           {saveStatus === 'saving' ? 'Saving...' : saveStatus === 'error' ? 'Save error' : 'Saved'}
         </div>
       )}
-      {!loading && <Flow onBack={onBack} />}
+      {!loading && <Flow onBack={onBack} graphId={graphId} />}
     </ReactFlowProvider>
   );
 }
