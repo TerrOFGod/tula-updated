@@ -23,9 +23,9 @@ describe('SimulationService', () => {
   });
 
   describe('detectDeadlocks', () => {
-    it('should detect deadlock cycles or components in a graph', () => {
+    it('should detect deadlock cycles or components in a graph', async () => {
       const { nodes, edges } = createMockReactGraph();
-      const result = service.detectDeadlocks(nodes, edges);
+      const result = await service.detectDeadlocks(nodes, edges);
 
       expect(result).toBeDefined();
       expect(result).toHaveProperty('deadlockedNodeIds');
@@ -34,9 +34,9 @@ describe('SimulationService', () => {
   });
 
   describe('computeModularity', () => {
-    it('should calculate communities via Louvain clustering', () => {
+    it('should calculate communities via Louvain clustering', async () => {
       const { nodes, edges } = createMockReactGraph();
-      const result = service.computeModularity(nodes, edges);
+      const result = await service.computeModularity(nodes, edges);
 
       expect(result).toBeDefined();
       expect(result.clusters).toBeDefined();
@@ -45,11 +45,11 @@ describe('SimulationService', () => {
   });
 
   describe('analyzeScenario', () => {
-    it('should parse scenario DSL and return reachability report', () => {
+    it('should parse scenario DSL and return reachability report', async () => {
       const { nodes, edges } = createMockReactGraph();
       const scenarioDsl = createScenarioDSL();
 
-      const result = service.analyzeScenario(nodes, edges, scenarioDsl);
+      const result = await service.analyzeScenario(nodes, edges, scenarioDsl);
 
       expect(result).toBeDefined();
       expect(result.reachableStates).toContain('Start');

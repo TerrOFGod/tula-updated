@@ -27,7 +27,8 @@ type PoolNode = Node<
 export const NodeLibraryPanel = () => {
   const nodes = useStore((state) => state.nodes);
   const { screenToFlowPosition } = useReactFlow();
-  const { addNodes, getNode } = useStore();
+  const addNodes = useStore((state) => state.addNodes);
+  const getNode = useStore((state) => state.getNode);
 
   const pools = nodes.filter(
     (n): n is PoolNode => n.type === "poolNode" && !n.data?.hidden,

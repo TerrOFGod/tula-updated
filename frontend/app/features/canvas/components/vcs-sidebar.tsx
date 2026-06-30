@@ -20,7 +20,8 @@ interface CommitHistory {
 
 export const VcsSidebar = ({ graphId }: { graphId?: string | null }) => {
   const { t } = useLocale();
-  const { nodes, edges, setNodes, setEdges } = useStore();
+  const setNodes = useStore((state) => state.setNodes);
+  const setEdges = useStore((state) => state.setEdges);
   const [commits, setCommits] = useState<CommitHistory[]>([]);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
@@ -52,6 +53,7 @@ export const VcsSidebar = ({ graphId }: { graphId?: string | null }) => {
     }
     setLoading(true);
     try {
+      const { nodes, edges } = useStore.getState();
       const res = await authenticatedFetch(`/api/graphs/${graphId}/commits`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },

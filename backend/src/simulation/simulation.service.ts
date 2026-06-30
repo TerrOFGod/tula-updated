@@ -12,6 +12,8 @@ import { parseScenario } from '../core/scenario/parser';
 import { analyzeReachability } from '../core/scenario/reachability';
 
 import { Node, Edge } from '@xyflow/react';
+import * as path from 'path';
+const Piscina = require('piscina');
 
 @Injectable()
 export class SimulationService {
@@ -96,43 +98,38 @@ export class SimulationService {
     };
   }
 
+  private piscina: any;
+
+  constructor() {
+    const isTsNode = process.execArgv.some((arg) => arg.includes('ts-node')) || process.env.NODE_ENV === 'test';
+    const workerExt = isTsNode ? '.ts' : '.js';
+    const workerPath = path.resolve(__dirname, `simulation.worker${workerExt}`);
+
+    this.piscina = new Piscina({
+      filename: workerPath,
+      execArgv: isTsNode ? ['-r', 'ts-node/register', '-r', 'tsconfig-paths/register'] : undefined,
+    });
+  }
+
   /**
    * Identifies potential deadlocks (strongly connected components) in the graph structure.
-   *
-   * @param nodes React canvas nodes
-   * @param edges React canvas edges
    */
-  detectDeadlocks(nodes: Node[], edges: Edge[]) {
-    const result = detectDeadlocks(nodes, edges);
-    return {
-      cycles: result.cycles,
-      deadlockedNodeIds: Array.from(result.deadlockedNodeIds),
-      deadlockedEdgeIds: Array.from(result.deadlockedEdgeIds),
-    };
+  async detectDeadlocks(nodes: Node[], edges: Edge[]) {
+    return this.piscina.run({ nodes, edges }, { name: 'detectDeadlocks' });
   }
 
   /**
    * Detects communities/clusters of closely related nodes using the Louvain algorithm.
-   *
-   * @param nodes React canvas nodes
-   * @param edges React canvas edges
    */
-  computeModularity(nodes: Node[], edges: Edge[]) {
-    const clusters = runCommunityDetection(nodes, edges);
-    return { clusters };
+  async computeModularity(nodes: Node[], edges: Edge[]) {
+    return this.piscina.run({ nodes, edges }, { name: 'computeModularity' });
   }
 
   /**
    * Parses the scenario script DSL and analyzes state reachability.
-   *
-   * @param nodes React canvas nodes
-   * @param edges React canvas edges
-   * @param scenarioScript Scenario DSL code
    */
-  analyzeScenario(nodes: Node[], edges: Edge[], scenarioScript: string) {
-    const graph = parseScenario(scenarioScript);
-    const results = analyzeReachability(graph);
-    return results;
+  async analyzeScenario(nodes: Node[], edges: Edge[], scenarioScript: string) {
+    return this.piscina.run({ nodes, edges, scenarioScript }, { name: 'analyzeScenario' });
   }
 
   /**
