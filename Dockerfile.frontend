@@ -14,8 +14,8 @@ RUN pnpm install
 # Disable Next.js telemetry
 ENV NEXT_TELEMETRY_DISABLED=1
 
-# Build the frontend and its dependencies
-RUN pnpm --filter shared run build
+# Build internal packages and frontend
+RUN pnpm --filter "@tula/*" run build
 RUN pnpm --filter tula-platform run build
 
 FROM base AS runner
@@ -29,8 +29,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/package.json ./package.json
 COPY --from=builder /app/pnpm-workspace.yaml ./pnpm-workspace.yaml
-COPY --from=builder /app/shared ./shared
-COPY --from=builder /app/frontend ./frontend
+COPY --from=builder /app/packages ./packages
 
 EXPOSE 3000
 

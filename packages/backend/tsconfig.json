@@ -1,0 +1,36 @@
+{
+  "compilerOptions": {
+    "module": "commonjs",
+    "declaration": true,
+    "removeComments": true,
+    "emitDecoratorMetadata": true,
+    "experimentalDecorators": true,
+    "allowSyntheticDefaultImports": true,
+    "target": "ES2022",
+    "sourceMap": true,
+    "outDir": "./dist",
+    "baseUrl": ".",
+    "jsx": "react-jsx",
+    "paths": {
+      "@/lib/*": ["src/core/*"],
+      "@/*": ["../frontend/*"],
+      "@store/*": ["../frontend/app/store/*"],
+      "@shared-config/*": ["../frontend/app/shared/config/*"],
+      "@shared-types/*": ["../frontend/app/shared/types/*"],
+      "@shared-utils/*": ["../frontend/app/shared/utils/*"],
+      "@shared-adapters/*": ["../frontend/app/shared/adapters/*"],
+      "@shared-hooks/*": ["../frontend/app/shared/hooks/*"],
+      "@schema/*": ["../frontend/lib/schema-form/*"],
+      "@tula/*": ["../*/src"]
+    },
+    "incremental": true,
+    "skipLibCheck": true,
+    "strictNullChecks": false,
+    "noImplicitAny": false,
+    "strictBindCallApply": false,
+    "forceConsistentCasingInFileNames": false,
+    "noFallthroughCasesInSwitch": false
+  },
+  "include": ["src/**/*.ts"],
+  "exclude": ["node_modules", "dist"]
+}

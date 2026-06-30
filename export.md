@@ -91,6 +91,7 @@ backend/
         registry.ts
     database/
       entities/
+        graph-commit.entity.ts
         graph.entity.ts
         sim-edge.entity.ts
         sim-node.entity.ts
@@ -121,6 +122,7 @@ backend/
       simulation.module.ts
       simulation.service.spec.ts
       simulation.service.ts
+      simulation.worker.ts
     users/
       users.module.ts
       users.service.ts
@@ -155,6 +157,13 @@ frontend/
         route.ts
       graphs/
         [id]/
+          commits/
+            [commitId]/
+              revert/
+                route.ts
+            route.ts
+          meta/
+            route.ts
           route.ts
         route.ts
       simulation/
@@ -205,11 +214,13 @@ frontend/
           right-sidebar-trigger.tsx
           toolbar.tsx
           unified-canvas-hud.tsx
+          vcs-sidebar.tsx
         hooks/
           eraser/
             use-eraser-intersections.ts
             use-eraser-renderer.ts
             use-eraser.ts
+          use-auto-layout.ts
         flow.tsx
       edges/
         components/
@@ -338,6 +349,7 @@ frontend/
         edge-slice.ts
         node-slice.ts
         template-slice.ts
+      helpers.ts
       store.ts
     globals.css
     layout.tsx
@@ -5018,6 +5030,32 @@ export class VerificationRegistry {
 ```
 
 
+## backend\src\database\entities\graph-commit.entity.ts
+
+```ts
+import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, ManyToOne } from 'typeorm';
+import { Graph } from './graph.entity';
+
+@Entity('graph_commits')
+export class GraphCommitEntity {
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
+
+  @ManyToOne(() => Graph, graph => graph.id, { onDelete: 'CASCADE' })
+  graph: Graph;
+
+  @Column({ length: 255 })
+  message: string;
+
+  @Column({ type: 'jsonb' })
+  payload: any;
+
+  @CreateDateColumn()
+  createdAt: Date;
+}
+```
+
+
 ## backend\src\database\entities\graph.entity.ts
 
 ```ts
@@ -5036,6 +5074,9 @@ export class Graph {
 
   @Column({ type: 'text', nullable: true })
   description: string;
+
+  @Column({ type: 'text', nullable: true })
+  icon: string;
 
   @ManyToOne(() => User, user => user.graphs, { onDelete: 'CASCADE', nullable: true })
   user: User;
@@ -5166,6 +5207,7 @@ import { User } from './entities/user.entity';
 import { Graph } from './entities/graph.entity';
 import { SimNodeEntity } from './entities/sim-node.entity';
 import { SimEdgeEntity } from './entities/sim-edge.entity';
+import { GraphCommitEntity } from './entities/graph-commit.entity';
 
 @Module({
   imports: [
@@ -5176,11 +5218,11 @@ import { SimEdgeEntity } from './entities/sim-edge.entity';
       username: process.env.DB_USER || 'tula_user',
       password: process.env.DB_PASSWORD || 'tula_password',
       database: process.env.DB_NAME || 'tula_db',
-      entities: [User, Graph, SimNodeEntity, SimEdgeEntity],
+      entities: [User, Graph, SimNodeEntity, SimEdgeEntity, GraphCommitEntity],
       synchronize: process.env.NODE_ENV !== 'production', // Use carefully in prod
       autoLoadEntities: true,
     }),
-    TypeOrmModule.forFeature([User, Graph, SimNodeEntity, SimEdgeEntity]),
+    TypeOrmModule.forFeature([User, Graph, SimNodeEntity, SimEdgeEntity, GraphCommitEntity]),
   ],
   exports: [TypeOrmModule],
 })
@@ -5411,6 +5453,23 @@ export class CreateGraphDto {
   description?: string;
 }
 
+export class UpdateGraphMetaDto {
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  title?: string;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  description?: string;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  icon?: string;
+}
+
 export class GraphNodeDto {
   @IsString()
   id: string;
@@ -5457,11 +5516,11 @@ export class UpdateGraphDto {
 ## backend\src\graphs\graphs.controller.ts
 
 ```ts
-import { Controller, Get, Post, Put, Delete, Body, Param, UseGuards, Request } from '@nestjs/common';
+import { Controller, Get, Post, Put, Delete, Body, Param, UseGuards, Request, Patch } from '@nestjs/common';
 import { GraphsService } from './graphs.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
-import { CreateGraphDto, UpdateGraphDto } from './dto/graphs.dto';
+import { CreateGraphDto, UpdateGraphDto, UpdateGraphMetaDto } from './dto/graphs.dto';
 
 @ApiTags('Graphs')
 @ApiBearerAuth()
@@ -5488,6 +5547,12 @@ export class GraphsController {
     return this.graphsService.findOne(id, req.user.id);
   }
 
+  @Patch(':id/meta')
+  @ApiOperation({ summary: 'Update graph metadata (title, description, icon)' })
+  updateMeta(@Request() req, @Param('id') id: string, @Body() body: UpdateGraphMetaDto) {
+    return this.graphsService.updateMeta(id, req.user.id, body);
+  }
+
   @Put(':id')
   @ApiOperation({ summary: 'Update graph nodes and edges (Auto-save)' })
   update(@Request() req, @Param('id') id: string, @Body() body: UpdateGraphDto) {
@@ -5499,6 +5564,32 @@ export class GraphsController {
   @ApiOperation({ summary: 'Delete a graph' })
   remove(@Request() req, @Param('id') id: string) {
     return this.graphsService.remove(id, req.user.id);
+  }
+
+  @Post(':id/commits')
+  @ApiOperation({ summary: 'Create a new graph commit' })
+  commitVersion(
+    @Request() req,
+    @Param('id') id: string,
+    @Body() body: { message: string; nodes: any[]; edges: any[] },
+  ) {
+    return this.graphsService.commitVersion(id, req.user.id, body.message, body.nodes, body.edges);
+  }
+
+  @Get(':id/commits')
+  @ApiOperation({ summary: 'Get commit history for a graph' })
+  getHistory(@Request() req, @Param('id') id: string) {
+    return this.graphsService.getHistory(id, req.user.id);
+  }
+
+  @Post(':id/commits/:commitId/revert')
+  @ApiOperation({ summary: 'Revert graph to a specific commit' })
+  revertToCommit(
+    @Request() req,
+    @Param('id') id: string,
+    @Param('commitId') commitId: string,
+  ) {
+    return this.graphsService.revertToCommit(id, commitId, req.user.id);
   }
 }
 ```
@@ -5514,11 +5605,13 @@ import { GraphsService } from './graphs.service';
 import { Graph } from '../database/entities/graph.entity';
 import { SimNodeEntity } from '../database/entities/sim-node.entity';
 import { SimEdgeEntity } from '../database/entities/sim-edge.entity';
+import { GraphCommitEntity } from '../database/entities/graph-commit.entity';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Graph, SimNodeEntity, SimEdgeEntity])],
+  imports: [TypeOrmModule.forFeature([Graph, SimNodeEntity, SimEdgeEntity, GraphCommitEntity])],
   controllers: [GraphsController],
   providers: [GraphsService],
+  exports: [GraphsService],
 })
 export class GraphsModule {}
 ```
@@ -5533,6 +5626,7 @@ import { Repository } from 'typeorm';
 import { Graph } from '../database/entities/graph.entity';
 import { SimNodeEntity } from '../database/entities/sim-node.entity';
 import { SimEdgeEntity } from '../database/entities/sim-edge.entity';
+import { GraphCommitEntity } from '../database/entities/graph-commit.entity';
 
 @Injectable()
 export class GraphsService {
@@ -5540,6 +5634,7 @@ export class GraphsService {
     @InjectRepository(Graph) private readonly graphRepo: Repository<Graph>,
     @InjectRepository(SimNodeEntity) private readonly nodeRepo: Repository<SimNodeEntity>,
     @InjectRepository(SimEdgeEntity) private readonly edgeRepo: Repository<SimEdgeEntity>,
+    @InjectRepository(GraphCommitEntity) private readonly commitRepo: Repository<GraphCommitEntity>,
   ) {}
 
   async create(userId: string, title?: string, description?: string): Promise<Graph> {
@@ -5567,33 +5662,52 @@ export class GraphsService {
     return graph;
   }
 
+  async updateMeta(id: string, userId: string, dto: { title?: string; description?: string; icon?: string }): Promise<Graph> {
+    const graph = await this.findOne(id, userId);
+    if (dto.title !== undefined) graph.title = dto.title;
+    if (dto.description !== undefined) graph.description = dto.description;
+    if (dto.icon !== undefined) graph.icon = dto.icon;
+    
+    return this.graphRepo.save(graph);
+  }
+
   async update(id: string, userId: string, nodesData: any[], edgesData: any[]): Promise<Graph> {
     const graph = await this.findOne(id, userId);
     
-    // Clear old nodes and edges
-    // A more efficient way is to diff, but for simplicity we replace all
-    await this.nodeRepo.delete({ graph: { id } });
-    await this.edgeRepo.delete({ graph: { id } });
+    // Explicitly delete all nodes and edges for this graph using query builder
+    await this.nodeRepo.createQueryBuilder()
+      .delete()
+      .where("graphId = :id", { id })
+      .execute();
+      
+    await this.edgeRepo.createQueryBuilder()
+      .delete()
+      .where("graphId = :id", { id })
+      .execute();
 
-    const newNodes = nodesData.map(n => this.nodeRepo.create({
-      nodeId: n.id,
-      type: n.type,
-      data: n.data || {},
-      graph: { id },
-    }));
+    const newNodes = nodesData.map(n => {
+      // Inject position into data so it's persisted in JSON column
+      const nodeData = n.data || {};
+      nodeData.position = n.position;
+      
+      return this.nodeRepo.create({
+        nodeId: n.id || n.nodeId,
+        type: n.type,
+        data: nodeData,
+        graph: { id },
+      });
+    });
 
     const newEdges = edgesData.map(e => this.edgeRepo.create({
-      edgeId: e.id,
-      sourceNodeId: e.source,
-      targetNodeId: e.target,
+      edgeId: e.id || e.edgeId,
+      sourceNodeId: e.source || e.sourceNodeId,
+      targetNodeId: e.target || e.targetNodeId,
       data: e.data || {},
       graph: { id },
     }));
 
     await this.nodeRepo.save(newNodes);
     await this.edgeRepo.save(newEdges);
-
-    // Update graph timestamp without cascading old relations
     await this.graphRepo.update(id, { updatedAt: new Date() });
     
     return this.findOne(id, userId);
@@ -5602,6 +5716,38 @@ export class GraphsService {
   async remove(id: string, userId: string): Promise<void> {
     const graph = await this.findOne(id, userId);
     await this.graphRepo.remove(graph);
+  }
+
+  async commitVersion(graphId: string, userId: string, message: string, nodesData: any[], edgesData: any[]): Promise<GraphCommitEntity> {
+    const graph = await this.findOne(graphId, userId); // verify ownership
+    
+    // Auto-save graph before committing
+    await this.update(graphId, userId, nodesData, edgesData);
+
+    const commit = this.commitRepo.create({
+      message,
+      payload: { nodes: nodesData, edges: edgesData },
+      graph: { id: graphId },
+    });
+    
+    return this.commitRepo.save(commit);
+  }
+
+  async getHistory(graphId: string, userId: string): Promise<GraphCommitEntity[]> {
+    await this.findOne(graphId, userId); // verify ownership
+    return this.commitRepo.find({
+      where: { graph: { id: graphId } },
+      order: { createdAt: 'DESC' },
+    });
+  }
+
+  async revertToCommit(graphId: string, commitId: string, userId: string): Promise<Graph> {
+    const graph = await this.findOne(graphId, userId);
+    const commit = await this.commitRepo.findOne({ where: { id: commitId, graph: { id: graphId } } });
+    if (!commit) throw new NotFoundException('Commit not found');
+
+    const { nodes, edges } = commit.payload;
+    return this.update(graphId, userId, nodes || [], edges || []);
   }
 }
 ```
@@ -5980,9 +6126,9 @@ describe('SimulationService', () => {
   });
 
   describe('detectDeadlocks', () => {
-    it('should detect deadlock cycles or components in a graph', () => {
+    it('should detect deadlock cycles or components in a graph', async () => {
       const { nodes, edges } = createMockReactGraph();
-      const result = service.detectDeadlocks(nodes, edges);
+      const result = await service.detectDeadlocks(nodes, edges);
 
       expect(result).toBeDefined();
       expect(result).toHaveProperty('deadlockedNodeIds');
@@ -5991,9 +6137,9 @@ describe('SimulationService', () => {
   });
 
   describe('computeModularity', () => {
-    it('should calculate communities via Louvain clustering', () => {
+    it('should calculate communities via Louvain clustering', async () => {
       const { nodes, edges } = createMockReactGraph();
-      const result = service.computeModularity(nodes, edges);
+      const result = await service.computeModularity(nodes, edges);
 
       expect(result).toBeDefined();
       expect(result.clusters).toBeDefined();
@@ -6002,11 +6148,11 @@ describe('SimulationService', () => {
   });
 
   describe('analyzeScenario', () => {
-    it('should parse scenario DSL and return reachability report', () => {
+    it('should parse scenario DSL and return reachability report', async () => {
       const { nodes, edges } = createMockReactGraph();
       const scenarioDsl = createScenarioDSL();
 
-      const result = service.analyzeScenario(nodes, edges, scenarioDsl);
+      const result = await service.analyzeScenario(nodes, edges, scenarioDsl);
 
       expect(result).toBeDefined();
       expect(result.reachableStates).toContain('Start');
@@ -6049,6 +6195,8 @@ import { parseScenario } from '../core/scenario/parser';
 import { analyzeReachability } from '../core/scenario/reachability';
 
 import { Node, Edge } from '@xyflow/react';
+import * as path from 'path';
+const Piscina = require('piscina');
 
 @Injectable()
 export class SimulationService {
@@ -6133,43 +6281,38 @@ export class SimulationService {
     };
   }
 
+  private piscina: any;
+
+  constructor() {
+    const isTsNode = process.execArgv.some((arg) => arg.includes('ts-node')) || process.env.NODE_ENV === 'test';
+    const workerExt = isTsNode ? '.ts' : '.js';
+    const workerPath = path.resolve(__dirname, `simulation.worker${workerExt}`);
+
+    this.piscina = new Piscina({
+      filename: workerPath,
+      execArgv: isTsNode ? ['-r', 'ts-node/register', '-r', 'tsconfig-paths/register'] : undefined,
+    });
+  }
+
   /**
    * Identifies potential deadlocks (strongly connected components) in the graph structure.
-   *
-   * @param nodes React canvas nodes
-   * @param edges React canvas edges
    */
-  detectDeadlocks(nodes: Node[], edges: Edge[]) {
-    const result = detectDeadlocks(nodes, edges);
-    return {
-      cycles: result.cycles,
-      deadlockedNodeIds: Array.from(result.deadlockedNodeIds),
-      deadlockedEdgeIds: Array.from(result.deadlockedEdgeIds),
-    };
+  async detectDeadlocks(nodes: Node[], edges: Edge[]) {
+    return this.piscina.run({ nodes, edges }, { name: 'detectDeadlocks' });
   }
 
   /**
    * Detects communities/clusters of closely related nodes using the Louvain algorithm.
-   *
-   * @param nodes React canvas nodes
-   * @param edges React canvas edges
    */
-  computeModularity(nodes: Node[], edges: Edge[]) {
-    const clusters = runCommunityDetection(nodes, edges);
-    return { clusters };
+  async computeModularity(nodes: Node[], edges: Edge[]) {
+    return this.piscina.run({ nodes, edges }, { name: 'computeModularity' });
   }
 
   /**
    * Parses the scenario script DSL and analyzes state reachability.
-   *
-   * @param nodes React canvas nodes
-   * @param edges React canvas edges
-   * @param scenarioScript Scenario DSL code
    */
-  analyzeScenario(nodes: Node[], edges: Edge[], scenarioScript: string) {
-    const graph = parseScenario(scenarioScript);
-    const results = analyzeReachability(graph);
-    return results;
+  async analyzeScenario(nodes: Node[], edges: Edge[], scenarioScript: string) {
+    return this.piscina.run({ nodes, edges, scenarioScript }, { name: 'analyzeScenario' });
   }
 
   /**
@@ -6206,6 +6349,37 @@ export class SimulationService {
     }
     return { data };
   }
+}
+```
+
+
+## backend\src\simulation\simulation.worker.ts
+
+```ts
+import { detectDeadlocks as runDeadlockDetection } from '../core/deadlock/graph';
+import { runCommunityDetection } from '../core/clustering/louvain';
+import { parseScenario } from '../core/scenario/parser';
+import { analyzeReachability } from '../core/scenario/reachability';
+
+// These functions will be executed in a separate Worker Thread by Piscina.
+
+export function detectDeadlocks({ nodes, edges }: { nodes: any[]; edges: any[] }) {
+  const result = runDeadlockDetection(nodes, edges);
+  return {
+    cycles: result.cycles,
+    deadlockedNodeIds: Array.from(result.deadlockedNodeIds),
+    deadlockedEdgeIds: Array.from(result.deadlockedEdgeIds),
+  };
+}
+
+export function computeModularity({ nodes, edges }: { nodes: any[]; edges: any[] }) {
+  const clusters = runCommunityDetection(nodes, edges);
+  return { clusters };
+}
+
+export function analyzeScenario({ nodes, edges, scenarioScript }: { nodes: any[]; edges: any[]; scenarioScript: string }) {
+  const graph = parseScenario(scenarioScript);
+  return analyzeReachability(graph);
 }
 ```
 
@@ -6693,6 +6867,7 @@ import { AppModule } from './app.module';
 import { ValidationPipe } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { PinoLoggerService } from './logger/pino-logger.service';
+import { json, urlencoded } from 'express';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
@@ -6709,6 +6884,10 @@ async function bootstrap() {
       whitelist: true,
     }),
   );
+
+  // Increase payload limits for Base64 image uploads
+  app.use(json({ limit: '10mb' }));
+  app.use(urlencoded({ extended: true, limit: '10mb' }));
 
   const config = new DocumentBuilder()
     .setTitle('Tula Simulation API')
@@ -7082,6 +7261,75 @@ export async function POST(req: NextRequest) {
       { status: 500 }
     );
   }
+}
+```
+
+
+## frontend\app\api\graphs\[id]\commits\[commitId]\revert\route.ts
+
+```ts
+import { NextRequest } from "next/server";
+import { getProxyHeaders, handleProxyResponse } from "../../../../../proxy-helper";
+
+const BACKEND_URL = process.env.BACKEND_URL || "http://localhost:5000";
+
+export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string, commitId: string }> }) {
+  const { id, commitId } = await params;
+  const backendRes = await fetch(`${BACKEND_URL}/graphs/${id}/commits/${commitId}/revert`, {
+    method: "POST",
+    headers: getProxyHeaders(req),
+  });
+  return handleProxyResponse(backendRes);
+}
+```
+
+
+## frontend\app\api\graphs\[id]\commits\route.ts
+
+```ts
+import { NextRequest } from "next/server";
+import { getProxyHeaders, handleProxyResponse } from "../../../proxy-helper";
+
+const BACKEND_URL = process.env.BACKEND_URL || "http://localhost:5000";
+
+export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const backendRes = await fetch(`${BACKEND_URL}/graphs/${id}/commits`, {
+    headers: getProxyHeaders(req),
+  });
+  return handleProxyResponse(backendRes);
+}
+
+export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const body = await req.text();
+  const backendRes = await fetch(`${BACKEND_URL}/graphs/${id}/commits`, {
+    method: "POST",
+    headers: getProxyHeaders(req),
+    body,
+  });
+  return handleProxyResponse(backendRes);
+}
+```
+
+
+## frontend\app\api\graphs\[id]\meta\route.ts
+
+```ts
+import { NextRequest } from "next/server";
+import { getProxyHeaders, handleProxyResponse } from "../../../proxy-helper";
+
+const BACKEND_URL = process.env.BACKEND_URL || "http://localhost:5000";
+
+export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const body = await req.text();
+  const backendRes = await fetch(`${BACKEND_URL}/graphs/${id}/meta`, {
+    method: "PATCH",
+    headers: getProxyHeaders(req),
+    body,
+  });
+  return handleProxyResponse(backendRes);
 }
 ```
 
@@ -8042,7 +8290,7 @@ export const AbstractionForm: React.FC<AbstractionFormProps> = ({
 "use client";
 
 import { useCallback, useState } from "react";
-import { Plus, Library, Trash2, Copy, Edit } from "lucide-react";
+import { Plus, Library, Trash2, Copy, Edit, GitBranch } from "lucide-react";
 import { useStore } from "@/app/store/store";
 import { useRightSidebar } from "@/components/ui/right-sidebar-provider";
 import {
@@ -8063,9 +8311,10 @@ import { isInsideFlow } from "@shared-utils/flow-position";
 import { useReactFlow } from "@xyflow/react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AnalyticsSidebar } from "@/app/features/canvas/components/analytics-sidebar";
+import { VcsSidebar } from "@/app/features/canvas/components/vcs-sidebar";
 import { useLocale } from "@/lib/i18n/locale-context";
 
-export const AbstractionLibrarySidebar = () => {
+export const AbstractionLibrarySidebar = ({ graphId }: { graphId?: string | null }) => {
   const { t } = useLocale();
   const abstractions = useStore((state) => state.abstractions);
   const removeAbstraction = useStore((state) => state.removeAbstraction);
@@ -8095,9 +8344,10 @@ export const AbstractionLibrarySidebar = () => {
       >
         <div className="w-96 h-full flex flex-col">
           <Tabs defaultValue="abstractions" className="flex-1 flex flex-col overflow-hidden">
-            <TabsList className="grid grid-cols-2 p-1 bg-neutral-50/70 rounded-none border-b border-neutral-200/60 sticky top-0 z-40">
+            <TabsList className="grid grid-cols-3 p-1 bg-neutral-50/70 rounded-none border-b border-neutral-200/60 sticky top-0 z-40">
               <TabsTrigger value="abstractions" className="text-xs py-2 font-medium tracking-wide transition-all data-[state=active]:bg-white data-[state=active]:shadow-sm">{t("sidebarLib")}</TabsTrigger>
               <TabsTrigger value="analytics" className="text-xs py-2 font-medium tracking-wide transition-all data-[state=active]:bg-white data-[state=active]:shadow-sm">{t("sidebarAnal")}</TabsTrigger>
+              <TabsTrigger value="vcs" className="text-xs py-2 font-medium tracking-wide transition-all data-[state=active]:bg-white data-[state=active]:shadow-sm flex items-center gap-1.5"><GitBranch className="h-3 w-3" />VCS</TabsTrigger>
             </TabsList>
             
             <TabsContent value="abstractions" className="flex-1 flex flex-col overflow-hidden m-0">
@@ -8194,6 +8444,10 @@ export const AbstractionLibrarySidebar = () => {
 
             <TabsContent value="analytics" className="flex-1 flex flex-col overflow-hidden m-0">
               <AnalyticsSidebar />
+            </TabsContent>
+
+            <TabsContent value="vcs" className="flex-1 flex flex-col overflow-hidden m-0">
+              <VcsSidebar graphId={graphId} />
             </TabsContent>
           </Tabs>
         </div>
@@ -10748,11 +11002,10 @@ export const AnalyticsSidebar: React.FC = () => {
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col overflow-hidden">
-        <TabsList className="grid grid-cols-5 p-1 bg-neutral-100/60 mx-4 mt-3 rounded-lg border">
+        <TabsList className="grid grid-cols-4 p-1 bg-neutral-100/60 mx-4 mt-3 rounded-lg border">
           <TabsTrigger value="deadlocks" className="text-xs py-1.5 transition-all">{t("tabCycles")}</TabsTrigger>
           <TabsTrigger value="verify" className="text-xs py-1.5 transition-all">{t("tabVerify")}</TabsTrigger>
           <TabsTrigger value="balance" className="text-xs py-1.5 transition-all">{t("tabBalance")}</TabsTrigger>
-          <TabsTrigger value="scenario" className="text-xs py-1.5 transition-all">{t("tabScenes")}</TabsTrigger>
           <TabsTrigger value="forecast" className="text-xs py-1.5 transition-all">{t("tabForecast")}</TabsTrigger>
         </TabsList>
 
@@ -10973,80 +11226,6 @@ export const AnalyticsSidebar: React.FC = () => {
             </Card>
           </TabsContent>
 
-          {/* TAB 4: Scenario DSL */}
-          <TabsContent value="scenario" className="space-y-4 m-0">
-            <Card className="shadow-sm">
-              <CardHeader className="p-4">
-                <CardTitle className="text-sm font-semibold flex items-center gap-2">
-                  <GitBranch className="h-4 w-4 text-cyan-600" />
-                  {t("nonlinearScenarios")}
-                </CardTitle>
-                <CardDescription className="text-xs">
-                  {t("nonlinearScenariosDesc")}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="p-4 pt-0 space-y-3">
-                <div className="space-y-2">
-                  <Label className="text-xs">{t("scenarioDsl")}</Label>
-                  <Textarea
-                    value={scenarioDsl}
-                    onChange={(e) => setScenarioDsl(e.target.value)}
-                    rows={8}
-                    className="font-mono text-xs leading-relaxed"
-                  />
-                </div>
-                <Button onClick={runScenarioAnalysis} size="sm" className="w-full">
-                  {t("analyzeReachability")}
-                </Button>
-
-                {scenarioReport && (
-                  <div className="space-y-3 pt-2 text-xs">
-                    <div>
-                      <span className="font-semibold text-neutral-600">{t("reachableStates")} ({scenarioReport.reachableStates.length}):</span>
-                      <div className="flex flex-wrap gap-1 mt-1">
-                        {scenarioReport.reachableStates.map((s: string) => (
-                          <span key={s} className="px-1.5 py-0.5 bg-emerald-50 text-emerald-800 rounded border border-emerald-100 text-[10px] font-mono">
-                            {s}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div>
-                      <span className="font-semibold text-neutral-600">{t("unreachableStates")} ({scenarioReport.unreachableStates.length}):</span>
-                      {scenarioReport.unreachableStates.length === 0 ? (
-                        <div className="text-[10px] text-neutral-400 mt-1">{t("noUnreachableStates")}</div>
-                      ) : (
-                        <div className="flex flex-wrap gap-1 mt-1">
-                          {scenarioReport.unreachableStates.map((s: string) => (
-                            <span key={s} className="px-1.5 py-0.5 bg-red-50 text-red-800 rounded border border-red-100 text-[10px] font-mono">
-                              {s}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-
-                    <div>
-                      <span className="font-semibold text-neutral-600">{t("traps")} ({scenarioReport.traps.length}):</span>
-                      {scenarioReport.traps.length === 0 ? (
-                        <div className="text-[10px] text-neutral-400 mt-1">{t("noTraps")}</div>
-                      ) : (
-                        <div className="flex flex-wrap gap-1 mt-1">
-                          {scenarioReport.traps.map((s: string) => (
-                            <span key={s} className="px-1.5 py-0.5 bg-amber-50 text-amber-800 rounded border border-amber-100 text-[10px] font-mono flex items-center gap-1">
-                              <AlertTriangle className="h-3 w-3 text-amber-600" />
-                              {s}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          </TabsContent>
 
           {/* TAB 5: ARIMA Forecast */}
           <TabsContent value="forecast" className="space-y-4 m-0">
@@ -11228,7 +11407,8 @@ type PoolNode = Node<
 export const NodeLibraryPanel = () => {
   const nodes = useStore((state) => state.nodes);
   const { screenToFlowPosition } = useReactFlow();
-  const { addNodes, getNode } = useStore();
+  const addNodes = useStore((state) => state.addNodes);
+  const getNode = useStore((state) => state.getNode);
 
   const pools = nodes.filter(
     (n): n is PoolNode => n.type === "poolNode" && !n.data?.hidden,
@@ -11485,6 +11665,7 @@ export function Toolbar() {
 
 import { Panel } from "@xyflow/react";
 import { useSimulation } from "@/lib/simulation/tree/hooks/use-simulation";
+import { useAutoLayout } from "../hooks/use-auto-layout";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
@@ -11494,7 +11675,8 @@ import {
   SkipForward, 
   Eraser, 
   MousePointerClick,
-  RotateCcw
+  RotateCcw,
+  Wand2
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -11518,17 +11700,36 @@ export const UnifiedCanvasHud = ({
 }: UnifiedCanvasHudProps) => {
   const { start, stop, step, reset, isRunning, isAnimating } = useSimulation();
   const { locale, setLocale, t } = useLocale();
+  const { applyLayout } = useAutoLayout();
 
   return (
     <Panel position="top-left" className={cn("z-50 animate-scale-in", className)}>
       <div className="flex items-center gap-4 rounded-full border border-neutral-200/80 bg-white/75 px-4 py-2 shadow-[0_8px_30px_rgb(0,0,0,0.06)] backdrop-blur-md transition-all duration-300 hover:bg-white/90">
         
-        {/* SECTION 1: Canvas Mode Toggle */}
+        {/* SECTION 1: Canvas Mode Toggle & Layout */}
         <div className="flex items-center gap-2 border-r border-neutral-200/80 pr-4">
           <TooltipProvider delayDuration={150}>
+            {/* Auto-Layout Button */}
             <Tooltip>
               <TooltipTrigger asChild>
-                <div className="flex items-center gap-2">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => applyLayout("LR")}
+                  className="h-8 w-8 rounded-full hover:bg-indigo-50 hover:text-indigo-600"
+                >
+                  <Wand2 className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom" className="text-xs">
+                <span>Auto-Layout (Magic)</span>
+              </TooltipContent>
+            </Tooltip>
+
+            {/* Canvas Mode Toggle */}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <div className="flex items-center gap-2 ml-1">
                   <Switch
                     id="hud-canvas-mode"
                     checked={isEraserActive}
@@ -11662,6 +11863,219 @@ export const UnifiedCanvasHud = ({
 
       </div>
     </Panel>
+  );
+};
+```
+
+
+## frontend\app\features\canvas\components\vcs-sidebar.tsx
+
+```tsx
+"use client";
+
+import React, { useState, useEffect } from "react";
+import { useStore } from "@/app/store/store";
+import { useLocale } from "@/lib/i18n/locale-context";
+import { authenticatedFetch } from "@/lib/api-client";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { GitCommit, GitBranch, RotateCcw, Clock, AlertTriangle } from "lucide-react";
+
+interface CommitHistory {
+  id: string;
+  message: string;
+  createdAt: string;
+  payload: any;
+}
+
+export const VcsSidebar = ({ graphId }: { graphId?: string | null }) => {
+  const { t } = useLocale();
+  const setNodes = useStore((state) => state.setNodes);
+  const setEdges = useStore((state) => state.setEdges);
+  const [commits, setCommits] = useState<CommitHistory[]>([]);
+  const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [revertingId, setRevertingId] = useState<string | null>(null);
+
+  const fetchCommits = async () => {
+    if (!graphId) return;
+    try {
+      const res = await authenticatedFetch(`/api/graphs/${graphId}/commits`);
+      if (res.ok) {
+        const data = await res.json();
+        setCommits(data);
+      }
+    } catch (e) {
+      console.error(e);
+      toast.error("Failed to load history");
+    }
+  };
+
+  useEffect(() => {
+    fetchCommits();
+  }, [graphId]);
+
+  const handleCommit = async () => {
+    if (!graphId) return;
+    if (!message.trim()) {
+      toast.error("Please enter a commit message");
+      return;
+    }
+    setLoading(true);
+    try {
+      const { nodes, edges } = useStore.getState();
+      const res = await authenticatedFetch(`/api/graphs/${graphId}/commits`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message, nodes, edges }),
+      });
+      if (res.ok) {
+        toast.success("Graph version committed successfully!");
+        setMessage("");
+        fetchCommits();
+      } else {
+        toast.error("Failed to commit graph");
+      }
+    } catch (e) {
+      console.error(e);
+      toast.error("Connection error");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleRevert = async (commitId: string) => {
+    if (!graphId) return;
+    
+    // Check if there are unsaved changes. 
+    // Actually, warning is requested by user.
+    if (!confirm("Внимание! При откате к старой версии текущее состояние графа будет утеряно, если вы его не закоммитили. Продолжить?")) {
+      return;
+    }
+
+    setRevertingId(commitId);
+    try {
+      const res = await authenticatedFetch(`/api/graphs/${graphId}/commits/${commitId}/revert`, {
+        method: "POST",
+      });
+      if (res.ok) {
+        const data = await res.json();
+        // Assume data returns the updated graph structure (nodes/edges).
+        // Since graph auto-sync happens in FlowWrapper on load, we could just reload the window or manually set nodes.
+        // Let's manually set nodes to avoid refresh
+        const revertedNodes = data.nodes?.map((n: any) => ({
+          id: n.nodeId,
+          type: n.type,
+          data: n.data || {},
+          position: n.data?.position || { x: 0, y: 0 }
+        })) || [];
+        
+        const revertedEdges = data.edges?.map((e: any) => ({
+          id: e.edgeId,
+          source: e.sourceNodeId,
+          target: e.targetNodeId,
+          data: e.data || {},
+        })) || [];
+        
+        setNodes(revertedNodes);
+        setEdges(revertedEdges);
+        toast.success("Graph reverted successfully!");
+        fetchCommits();
+      } else {
+        toast.error("Failed to revert graph");
+      }
+    } catch (e) {
+      console.error(e);
+      toast.error("Connection error");
+    } finally {
+      setRevertingId(null);
+    }
+  };
+
+  if (!graphId) {
+    return <div className="p-4 text-xs text-neutral-500 text-center">Save graph to enable version control.</div>;
+  }
+
+  return (
+    <div className="flex flex-col h-full overflow-hidden bg-neutral-50/20">
+      <div className="p-4 border-b flex items-center justify-between bg-white sticky top-0 z-10 shadow-sm">
+        <div className="flex items-center gap-2">
+          <GitBranch className="h-4 w-4 text-indigo-600" />
+          <h2 className="font-semibold text-sm text-neutral-800">Version Control</h2>
+        </div>
+      </div>
+
+      <div className="p-4 border-b bg-white">
+        <div className="space-y-3">
+          <Textarea 
+            placeholder="Commit message (e.g. Added login flow)..." 
+            value={message}
+            onChange={(e) => setMessage(e.target.value)}
+            className="text-xs resize-none h-20"
+          />
+          <Button 
+            onClick={handleCommit} 
+            disabled={loading || !message.trim()} 
+            size="sm" 
+            className="w-full bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm gap-2"
+          >
+            <GitCommit className="h-4 w-4" />
+            {loading ? "Committing..." : "Commit Changes"}
+          </Button>
+        </div>
+      </div>
+
+      <ScrollArea className="flex-1 px-4 py-3">
+        <div className="space-y-4">
+          <div className="flex items-center gap-2 text-xs font-semibold text-neutral-500 uppercase tracking-wider mb-2">
+            <Clock className="h-3.5 w-3.5" />
+            History Timeline
+          </div>
+          
+          {commits.length === 0 ? (
+            <div className="p-4 bg-neutral-50 text-neutral-500 text-xs text-center border rounded-lg border-dashed">
+              No commits yet. Make your first commit above!
+            </div>
+          ) : (
+            <div className="relative before:absolute before:inset-0 before:ml-[15px] before:w-0.5 before:bg-indigo-100 before:-z-10">
+              {commits.map((commit, index) => (
+                <div key={commit.id} className="relative flex items-start gap-3 mb-6 animate-fade-in-up" style={{ animationDelay: `${index * 50}ms` }}>
+                  <div className="flex flex-col items-center mt-1.5">
+                    <div className="h-2 w-2 rounded-full bg-indigo-600 ring-4 ring-white shadow-sm shrink-0" />
+                  </div>
+                  
+                  <Card className="flex-1 shadow-sm border-neutral-200/60 hover:shadow-md transition-shadow">
+                    <CardContent className="p-3">
+                      <div className="flex justify-between items-start mb-2">
+                        <div className="text-xs text-neutral-500 font-medium">
+                          {new Date(commit.createdAt).toLocaleString()}
+                        </div>
+                        <Button 
+                          variant="outline" 
+                          size="sm" 
+                          className="h-6 text-[10px] px-2 py-0 border-amber-200 text-amber-700 hover:bg-amber-50 hover:text-amber-800 gap-1.5"
+                          onClick={() => handleRevert(commit.id)}
+                          disabled={revertingId === commit.id}
+                        >
+                          <RotateCcw className="h-3 w-3" />
+                          Revert
+                        </Button>
+                      </div>
+                      <div className="text-sm text-neutral-800 font-semibold leading-snug break-words">
+                        {commit.message}
+                      </div>
+                    </CardContent>
+                  </Card>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </ScrollArea>
+    </div>
   );
 };
 ```
@@ -12018,6 +12432,78 @@ export const useEraser = () => {
 ```
 
 
+## frontend\app\features\canvas\hooks\use-auto-layout.ts
+
+```ts
+import { useCallback } from "react";
+import dagre from "dagre";
+import { useStore } from "@/app/store/store";
+
+export const useAutoLayout = () => {
+  const nodes = useStore((state) => state.nodes);
+  const edges = useStore((state) => state.edges);
+  const updateNodes = useStore((state) => state.updateNodes);
+
+  const applyLayout = useCallback((direction: "TB" | "LR" = "LR") => {
+    const dagreGraph = new dagre.graphlib.Graph();
+    dagreGraph.setDefaultEdgeLabel(() => ({}));
+
+    // Configure the layout algorithm
+    dagreGraph.setGraph({ 
+      rankdir: direction,
+      nodesep: 50,
+      edgesep: 10,
+      ranksep: 100,
+    });
+
+    // We only layout top-level nodes (no parentId)
+    const topLevelNodes = nodes.filter(n => !n.parentId);
+
+    // Add nodes to dagre
+    topLevelNodes.forEach((node) => {
+      // Assuming a default width and height if not provided. React flow node width/height is usually dynamic, 
+      // but we can approximate it (150x80) for layouting purposes.
+      dagreGraph.setNode(node.id, { 
+        width: node.width ?? 180, 
+        height: node.height ?? 80 
+      });
+    });
+
+    // Add edges to dagre (only between top-level nodes)
+    const topLevelNodeIds = new Set(topLevelNodes.map(n => n.id));
+    edges.forEach((edge) => {
+      if (topLevelNodeIds.has(edge.source) && topLevelNodeIds.has(edge.target)) {
+        dagreGraph.setEdge(edge.source, edge.target);
+      }
+    });
+
+    // Calculate layout
+    dagre.layout(dagreGraph);
+
+    // Extract new positions
+    const updates = topLevelNodes.map((node) => {
+      const nodeWithPosition = dagreGraph.node(node.id);
+      
+      // Dagre returns the center point of the node. 
+      // React Flow expects the top-left coordinate.
+      return {
+        id: node.id,
+        position: {
+          x: nodeWithPosition.x - (node.width ?? 180) / 2,
+          y: nodeWithPosition.y - (node.height ?? 80) / 2,
+        }
+      };
+    });
+
+    // Update nodes in Zustand store
+    updateNodes(updates);
+  }, [nodes, edges, updateNodes]);
+
+  return { applyLayout };
+};
+```
+
+
 ## frontend\app\features\canvas\flow.tsx
 
 ```tsx
@@ -12032,6 +12518,7 @@ import {
   useReactFlow,
   ReactFlowProvider,
   XYPosition,
+  ConnectionMode,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 
@@ -12069,6 +12556,7 @@ const defaultEdgeOptions = {
   type: "positionable-edge",
   style: { stroke: "#000", strokeWidth: 2 },
   markerEnd: { ...markerEnd },
+  reconnectable: true,
   data: {
     type: "bezier", // default path style
     positionHandlers: [], // empty list for handlers
@@ -12085,7 +12573,7 @@ const nodeColor = (node: Node) => {
   return "#ff0072";
 };
 
-function Flow({ onBack }: { onBack?: () => void }) {
+function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | null }) {
   const {
     nodes,
     edges,
@@ -12093,6 +12581,7 @@ function Flow({ onBack }: { onBack?: () => void }) {
     onNodesChange,
     onConnect,
     onEdgesChange,
+    onReconnect,
     setSimulationScreenToFlowPosition,
     setSimulationAddNode,
   } = useStore();
@@ -12186,7 +12675,7 @@ function Flow({ onBack }: { onBack?: () => void }) {
                 </header>
                 <div className="flex-1 min-h-0">
                   <div className="relative h-[calc(100vh-3.5rem)] w-full">
-                    <ReactFlow
+                      <ReactFlow
                       nodes={visibleNodes}
                       nodeTypes={nodeTypes}
                       edges={edges}
@@ -12194,6 +12683,8 @@ function Flow({ onBack }: { onBack?: () => void }) {
                       onNodesChange={onNodesChange}
                       onEdgesChange={onEdgesChange}
                       onConnect={onConnect}
+                      onReconnect={onReconnect}
+                      connectionMode={ConnectionMode.Loose}
                       defaultEdgeOptions={defaultEdgeOptions}
                       onNodeDoubleClick={handleNodeDoubleClick}
                       onDragOver={(event) => event.preventDefault()}
@@ -12232,7 +12723,7 @@ function Flow({ onBack }: { onBack?: () => void }) {
                 </div>
               </div>
             </SidebarInset>
-            <AbstractionLibrarySidebar />
+            <AbstractionLibrarySidebar graphId={graphId} />
           </RightSidebarProvider>
         </div>
       </div>
@@ -12318,7 +12809,7 @@ export default function FlowWrapper({ graphId, onBack }: { graphId?: string | nu
           {saveStatus === 'saving' ? 'Saving...' : saveStatus === 'error' ? 'Save error' : 'Saved'}
         </div>
       )}
-      {!loading && <Flow onBack={onBack} />}
+      {!loading && <Flow onBack={onBack} graphId={graphId} />}
     </ReactFlowProvider>
   );
 }
@@ -12760,8 +13251,8 @@ export const EdgeValueInput: React.FC<EdgeValueInputProps> = ({
           min={1}
           value={String(data?.value ?? 1)}
           onChange={(e) => onUpdate({ value: parseFloat(e.target.value) || 1 })}
-          className="h-7 w-14 text-center border-slate-200 focus:border-blue-500 rounded font-semibold text-xs focus:ring-1 focus:ring-blue-500"
-          placeholder="Rate"
+          className="h-6 w-12 text-center bg-transparent border-transparent focus:border-transparent focus:ring-0 rounded-none font-bold text-sm shadow-none p-0 text-slate-800"
+          placeholder="1"
         />
       );
     } else {
@@ -12769,7 +13260,7 @@ export const EdgeValueInput: React.FC<EdgeValueInputProps> = ({
       return (
         <span
           title="Inherited rate"
-          className="flex h-7 items-center justify-center rounded bg-slate-50 border border-slate-200 px-2 text-xs font-semibold text-slate-600 shadow-sm"
+          className="flex h-6 items-center justify-center bg-transparent text-sm font-bold text-slate-800 shadow-none px-1"
         >
           {resolvedValue}
         </span>
@@ -12781,7 +13272,7 @@ export const EdgeValueInput: React.FC<EdgeValueInputProps> = ({
     if (subtype === EdgeSubtype.Probabilistic) {
       return (
         <div className="flex items-center gap-1">
-          <span className="text-[10px] font-medium text-slate-400">p:</span>
+          <span className="text-[10px] font-medium text-slate-500">p:</span>
           <Input
             type="number"
             min={0}
@@ -12789,7 +13280,7 @@ export const EdgeValueInput: React.FC<EdgeValueInputProps> = ({
             step={0.01}
             value={String(data?.probabilityValue ?? 0.5)}
             onChange={(e) => onUpdate({ probabilityValue: parseFloat(e.target.value) || 0 })}
-            className="h-7 w-14 text-center border-slate-200 rounded text-xs"
+            className="h-6 w-12 text-center bg-transparent border-transparent focus:border-transparent focus:ring-0 shadow-none rounded-none text-xs p-0 text-slate-800"
           />
         </div>
       );
@@ -12803,8 +13294,8 @@ export const EdgeValueInput: React.FC<EdgeValueInputProps> = ({
             <Input
               value={String(data?.conditionValue ?? "")}
               onChange={(e) => onUpdate({ conditionValue: e.target.value })}
-              placeholder="e.g., x > 5"
-              className="h-7 w-28 text-center border-slate-200 rounded text-xs"
+              placeholder="x > 5"
+              className="h-6 w-20 text-center bg-transparent border-transparent focus:border-transparent focus:ring-0 shadow-none rounded-none text-xs p-0 text-slate-800"
             />
           ) : (
             <div className="flex items-center">
@@ -12812,7 +13303,7 @@ export const EdgeValueInput: React.FC<EdgeValueInputProps> = ({
                 value={String(data?.conditionOperator ?? "==")}
                 onValueChange={(v: string) => onUpdate({ conditionOperator: v })}
               >
-                <SelectTrigger className="h-7 w-14 rounded-r-none border-slate-200 text-xs">
+                <SelectTrigger className="h-6 w-12 bg-transparent border-transparent focus:ring-0 shadow-none rounded-none text-xs p-0 text-slate-800 font-bold justify-center">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent className="min-w-[4rem]">
@@ -12826,14 +13317,14 @@ export const EdgeValueInput: React.FC<EdgeValueInputProps> = ({
               <Input
                 value={String(data?.conditionValue ?? "")}
                 onChange={(e) => onUpdate({ conditionValue: e.target.value })}
-                className="h-7 w-16 rounded-l-none border-l-0 border-slate-200 text-center text-xs"
+                className="h-6 w-12 text-center bg-transparent border-transparent focus:border-transparent focus:ring-0 shadow-none rounded-none text-xs p-0 text-slate-800"
               />
             </div>
           )}
           <Button
             size="sm"
             variant="ghost"
-            className="h-7 px-1.5 text-xs text-slate-400 hover:text-slate-600"
+            className="h-6 px-1 text-xs text-slate-400 hover:text-slate-600 hover:bg-transparent"
             onClick={() => onUpdate({ conditionMode: isCustom ? "default" : "custom" })}
           >
             {isCustom ? "↺" : "✏️"}
@@ -12849,11 +13340,11 @@ export const EdgeValueInput: React.FC<EdgeValueInputProps> = ({
       <div
         style={{
           position: "absolute",
-          transform: `translate(-50%, -50%) translate(${x}px,${y}px)`,
+          transform: `translate(-50%, -100%) translate(${x}px,${y}px)`, // Lifted slightly above (-100%)
           pointerEvents: "all",
           zIndex: 1001,
         }}
-        className="nodrag nopan flex items-center gap-1.5 bg-white/95 backdrop-blur-sm p-1 rounded-md border border-slate-200/90 shadow-sm shadow-slate-100/50"
+        className="nodrag nopan flex items-center justify-center gap-1 p-0.5 bg-transparent"
       >
         {renderValueField()}
         {renderSubtypeFields()}
@@ -16554,8 +17045,34 @@ export const NodeShell: React.FC<NodeShellProps> = ({
 }) => {
   return (
     <>
-      {showTarget && <Handle type="target" position={Position.Left} />}
-      {showSource && <Handle type="source" position={Position.Right} />}
+      {/* Top Handle */}
+      <Handle 
+        id="top"
+        type="source" 
+        position={Position.Top} 
+        className="w-3 h-3 bg-neutral-300 border-2 border-white transition-all opacity-0 group-hover:opacity-100 hover:!bg-blue-500 hover:scale-125"
+      />
+      {/* Bottom Handle */}
+      <Handle 
+        id="bottom"
+        type="source" 
+        position={Position.Bottom} 
+        className="w-3 h-3 bg-neutral-300 border-2 border-white transition-all opacity-0 group-hover:opacity-100 hover:!bg-blue-500 hover:scale-125"
+      />
+      {/* Left Handle */}
+      <Handle 
+        id="left"
+        type="source" 
+        position={Position.Left} 
+        className="w-3 h-3 bg-neutral-300 border-2 border-white transition-all opacity-0 group-hover:opacity-100 hover:!bg-blue-500 hover:scale-125"
+      />
+      {/* Right Handle */}
+      <Handle 
+        id="right"
+        type="source" 
+        position={Position.Right} 
+        className="w-3 h-3 bg-neutral-300 border-2 border-white transition-all opacity-0 group-hover:opacity-100 hover:!bg-blue-500 hover:scale-125"
+      />
       <div className={cn(styleClasses)} style={{ ...sizeStyle, ...modifierStyle }}>
         {children}
       </div>
@@ -19784,8 +20301,10 @@ import {
   OnEdgesChange,
   applyEdgeChanges,
   MarkerType,
+  reconnectEdge,
 } from "@xyflow/react";
 import { StateCreator } from "zustand";
+import { recalculateEdgesOptimalHandles } from "../helpers";
 
 export interface EdgeSlice {
   nodes: Node[];
@@ -19793,6 +20312,7 @@ export interface EdgeSlice {
   resolvedEdgeValues: Record<string, number>;
   setEdges: (payload: Edge[] | ((nodes: Edge[]) => Edge[])) => void;
   onConnect: (connection: Connection) => void;
+  onReconnect: (oldEdge: Edge, newConnection: Connection) => void;
   onEdgesChange: OnEdgesChange;
   addEdge: (edge: Edge) => void;
   removeEdgesById: (ids: string[]) => void;
@@ -19807,12 +20327,12 @@ export const createEdgeSlice: StateCreator<EdgeSlice> = (set, get) => ({
   setResolvedEdgeValues: (values) => set({ resolvedEdgeValues: values }),
 
   setEdges: (updater) =>
-    set((state) => ({
-      edges:
-        typeof updater === "function"
-          ? updater(state.edges)
-          : updater,
-    })),
+    set((state) => {
+      const newEdgesPayload = typeof updater === "function" ? updater(state.edges) : updater;
+      // Recalculate optimal handles for the incoming edges using the current nodes in state
+      const recalculatedEdges = recalculateEdgesOptimalHandles(get().nodes, newEdgesPayload);
+      return { edges: recalculatedEdges };
+    }),
 
   onEdgesChange: (changes) => 
     set( (state) => ({
@@ -19820,21 +20340,74 @@ export const createEdgeSlice: StateCreator<EdgeSlice> = (set, get) => ({
     })),
 
   onConnect: (connection) => {
+    // If we have access to nodes, we could calculate the optimal handles here,
+    // but without full node bounding boxes, we can rely on React Flow's default connection 
+    // or just let it use the handles the user actually dragged from/to. 
+    // Since the user asked for new edges to have minimal length, we will dynamically
+    // assign the closest handles if they didn't specify one, or always override it.
+    
+    // To accurately find optimal handles, we need the nodes.
+    const nodes = get().nodes;
+    const sourceNode = nodes.find(n => n.id === connection.source);
+    const targetNode = nodes.find(n => n.id === connection.target);
+    
+    let sourceHandle = connection.sourceHandle;
+    let targetHandle = connection.targetHandle;
+
+    if (sourceNode && targetNode) {
+      const dx = (targetNode.position.x) - (sourceNode.position.x);
+      const dy = (targetNode.position.y) - (sourceNode.position.y);
+      
+      if (Math.abs(dx) > Math.abs(dy)) {
+        sourceHandle = dx > 0 ? 'right' : 'left';
+        targetHandle = dx > 0 ? 'left' : 'right';
+      } else {
+        sourceHandle = dy > 0 ? 'bottom' : 'top';
+        targetHandle = dy > 0 ? 'top' : 'bottom';
+      }
+    }
+
     const newEdge: Edge = {
-      id: `${connection.source}-${connection.target}`, // consider using a more unique ID
-      markerEnd: { ...markerEnd }, // копируем, чтобы случайно не мутировать оригинал
+      id: `${connection.source}-${sourceHandle}-${connection.target}-${targetHandle}-${Date.now()}`,
+      markerEnd: { ...markerEnd },
       source: connection.source,
       target: connection.target,
-      type: "positionable-edge", // ← changed from 'erasable-edge'
+      sourceHandle,
+      targetHandle,
+      type: "positionable-edge",
       style: { stroke: "#000", strokeWidth: 2 },
       data: {
-        type: "bezier", // default path style
-        positionHandlers: [], // empty list for handlers
-        toBeDeleted: false, // flag for erasable effect
-        value: 1, // default value for the edge
+        type: "bezier",
+        positionHandlers: [],
+        toBeDeleted: false,
+        value: 1,
       },
     };
     set({ edges: addEdge(newEdge, get().edges) });
+  },
+
+  onReconnect: (oldEdge, newConnection) => {
+    const nodes = get().nodes;
+    const sourceNode = nodes.find(n => n.id === newConnection.source);
+    const targetNode = nodes.find(n => n.id === newConnection.target);
+    
+    let sourceHandle = newConnection.sourceHandle;
+    let targetHandle = newConnection.targetHandle;
+
+    if (sourceNode && targetNode) {
+      const dx = (targetNode.position.x) - (sourceNode.position.x);
+      const dy = (targetNode.position.y) - (sourceNode.position.y);
+      
+      if (Math.abs(dx) > Math.abs(dy)) {
+        sourceHandle = dx > 0 ? 'right' : 'left';
+        targetHandle = dx > 0 ? 'left' : 'right';
+      } else {
+        sourceHandle = dy > 0 ? 'bottom' : 'top';
+        targetHandle = dy > 0 ? 'top' : 'bottom';
+      }
+    }
+    
+    set({ edges: reconnectEdge(oldEdge, { ...newConnection, sourceHandle, targetHandle }, get().edges) });
   },
 
   addEdge: (edge: Edge) =>
@@ -19867,6 +20440,8 @@ import { nanoid } from "nanoid/non-secure";
 import { StateType } from "@shared-types/node-details-types";
 import { Operator, Scope, ValueMode } from "shared";
 import { NodeCreatorRegistry } from "../../features/nodes/factories/node-creator.registry";
+
+import { recalculateEdgesOptimalHandles } from "../helpers";
 
 export interface NodeSlice {
   nodes: Node[];
@@ -19928,14 +20503,33 @@ export const createNodeSlice: StateCreator<NodeSlice> = (set, get, api) => ({
   },
   setNodes: (updater) =>{
     console.log("🔴 GLOBAL setNodes called", updater);
-    set((state) => ({
-      nodes: typeof updater === "function" ? updater(state.nodes) : updater,
-    }))},
+    set((state) => {
+      const newNodes = typeof updater === "function" ? updater(state.nodes) : updater;
+      // When nodes are strictly set (e.g. loading from VCS), we should recalculate optimal edges 
+      // based on these new nodes and the *current* edges.
+      // But wait, what if the edges haven't been updated yet? 
+      // The edge-slice `setEdges` will ALSO recalculate!
+      return { 
+        nodes: newNodes, 
+        edges: recalculateEdgesOptimalHandles(newNodes, state.edges) 
+      };
+    });
+  },
 
   onNodesChange: (changes) =>
-    set((state) => ({
-      nodes: applyNodeChanges(changes, state.nodes)
-    })),
+    set((state) => {
+      const newNodes = applyNodeChanges(changes, state.nodes);
+      const positionChanged = changes.some(c => c.type === 'position' && c.position);
+      
+      if (positionChanged) {
+        const newEdges = recalculateEdgesOptimalHandles(newNodes, state.edges);
+        if (newEdges !== state.edges) {
+          return { nodes: newNodes, edges: newEdges };
+        }
+      }
+
+      return { nodes: newNodes };
+    }),
 
   deleteNode: (id) => {
     set((state) => ({
@@ -20348,8 +20942,8 @@ export const createNodeSlice: StateCreator<NodeSlice> = (set, get, api) => ({
   },
 
   updateNodes: (updates) => {
-    set((state) => ({
-      nodes: state.nodes.map((node) => {
+    set((state) => {
+      const newNodes = state.nodes.map((node) => {
         const update = updates.find((u) => u.id === node.id);
         if (update) {
           return {
@@ -20361,8 +20955,12 @@ export const createNodeSlice: StateCreator<NodeSlice> = (set, get, api) => ({
           };
         }
         return node;
-      }),
-    }));
+      });
+      return { 
+        nodes: newNodes,
+        edges: recalculateEdgesOptimalHandles(newNodes, state.edges)
+      };
+    });
   },
 
   applyDeadlockHighlight: (deadlockedNodeIds: string[], deadlockedEdgeIds: string[]) => {
@@ -20626,6 +21224,45 @@ export const createTemplateSlice: StateCreator<TemplateSlice> = (set, get) => ({
     }));
   },
 });
+```
+
+
+## frontend\app\store\helpers.ts
+
+```ts
+import { Node, Edge } from "@xyflow/react";
+
+export function recalculateEdgesOptimalHandles(nodes: Node[], edges: Edge[]): Edge[] {
+  let edgesUpdated = false;
+  const newEdges = edges.map(edge => {
+    const sourceNode = nodes.find(n => n.id === edge.source);
+    const targetNode = nodes.find(n => n.id === edge.target);
+    
+    if (sourceNode && targetNode) {
+      const dx = (targetNode.position.x) - (sourceNode.position.x);
+      const dy = (targetNode.position.y) - (sourceNode.position.y);
+      
+      let sourceHandle = edge.sourceHandle;
+      let targetHandle = edge.targetHandle;
+      
+      if (Math.abs(dx) > Math.abs(dy)) {
+        sourceHandle = dx > 0 ? 'right' : 'left';
+        targetHandle = dx > 0 ? 'left' : 'right';
+      } else {
+        sourceHandle = dy > 0 ? 'bottom' : 'top';
+        targetHandle = dy > 0 ? 'top' : 'bottom';
+      }
+      
+      if (edge.sourceHandle !== sourceHandle || edge.targetHandle !== targetHandle) {
+        edgesUpdated = true;
+        return { ...edge, sourceHandle, targetHandle };
+      }
+    }
+    return edge;
+  });
+  
+  return edgesUpdated ? newEdges : edges;
+}
 ```
 
 
@@ -20954,12 +21591,22 @@ import { cn } from "@/lib/utils";
 import { ReactFlowProvider } from "@xyflow/react";
 import { LocaleProvider } from "@/lib/i18n/locale-context";
 import { Toaster } from "@/components/ui/sonner";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useState } from "react";
 
 export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const [queryClient] = useState(() => new QueryClient({
+    defaultOptions: {
+      queries: {
+        refetchOnWindowFocus: false,
+      },
+    },
+  }));
+
   return (
     <html
       lang="en"
@@ -20970,17 +21617,19 @@ export default function RootLayout({
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
       </head>
       <body suppressHydrationWarning>
-        {/* ReactFlowProvider must wrap everything that uses useReactFlow */}
-        <ReactFlowProvider>
-          <LocaleProvider>
-            <div id="app">
-              <div className="max-w-full mx-auto h-full">
-                <div className="h-full">{children}</div>
+        <QueryClientProvider client={queryClient}>
+          {/* ReactFlowProvider must wrap everything that uses useReactFlow */}
+          <ReactFlowProvider>
+            <LocaleProvider>
+              <div id="app">
+                <div className="max-w-full mx-auto h-full">
+                  <div className="h-full">{children}</div>
+                </div>
               </div>
-            </div>
-            <Toaster richColors position="top-right" />
-          </LocaleProvider>
-        </ReactFlowProvider>
+              <Toaster richColors position="top-right" />
+            </LocaleProvider>
+          </ReactFlowProvider>
+        </QueryClientProvider>
       </body>
     </html>
   );
@@ -21514,16 +22163,23 @@ export function AuthDialog() {
 ```tsx
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { authenticatedFetch } from '@/lib/api-client';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
-import { Loader2, Plus, Trash2 } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { Loader2, Plus, Trash2, Edit2, Image as ImageIcon, Settings } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
 interface GraphMeta {
   id: string;
   title: string;
   description: string;
+  icon?: string;
+  createdAt: string;
   updatedAt: string;
 }
 
@@ -21535,6 +22191,14 @@ export function Dashboard({ onSelectGraph }: DashboardProps) {
   const [graphs, setGraphs] = useState<GraphMeta[]>([]);
   const [loading, setLoading] = useState(true);
   const [userEmail, setUserEmail] = useState<string | null>(null);
+
+  const [editGraph, setEditGraph] = useState<GraphMeta | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editDesc, setEditDesc] = useState('');
+  const [editIcon, setEditIcon] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
+  
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const loadGraphs = async () => {
     setLoading(true);
@@ -21557,9 +22221,7 @@ export function Dashboard({ onSelectGraph }: DashboardProps) {
         if (payload.username) {
           setUserEmail(payload.username);
         }
-      } catch (e) {
-        // ignore parsing errors
-      }
+      } catch (e) {}
     }
 
     loadGraphs();
@@ -21579,7 +22241,7 @@ export function Dashboard({ onSelectGraph }: DashboardProps) {
       const res = await authenticatedFetch('/api/graphs', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title: 'New Simulation Graph' }),
+        body: JSON.stringify({ title: 'New Simulation Graph', description: 'Describe your graph here.' }),
       });
       if (res.ok) {
         const newGraph = await res.json();
@@ -21592,7 +22254,7 @@ export function Dashboard({ onSelectGraph }: DashboardProps) {
 
   const handleDelete = async (e: React.MouseEvent, id: string) => {
     e.stopPropagation();
-    if (!confirm('Are you sure you want to delete this graph?')) return;
+    if (!confirm('Are you sure you want to delete this graph? This action cannot be undone.')) return;
     try {
       const res = await authenticatedFetch(`/api/graphs/${id}`, { method: 'DELETE' });
       if (res.ok) {
@@ -21603,55 +22265,195 @@ export function Dashboard({ onSelectGraph }: DashboardProps) {
     }
   };
 
+  const openEdit = (e: React.MouseEvent, graph: GraphMeta) => {
+    e.stopPropagation();
+    setEditGraph(graph);
+    setEditTitle(graph.title);
+    setEditDesc(graph.description || '');
+    setEditIcon(graph.icon || '');
+  };
+
+  const saveEdit = async () => {
+    if (!editGraph) return;
+    setIsSaving(true);
+    try {
+      const res = await authenticatedFetch(`/api/graphs/${editGraph.id}/meta`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: editTitle, description: editDesc, icon: editIcon })
+      });
+      if (res.ok) {
+        const updated = await res.json();
+        setGraphs(prev => prev.map(g => g.id === updated.id ? updated : g));
+        setEditGraph(null);
+      }
+    } catch (e) {
+      console.error(e);
+    }
+    setIsSaving(false);
+  };
+
+  const handleIconUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    
+    // Check file size (max 1MB to avoid huge database blobs)
+    if (file.size > 1024 * 1024) {
+      alert('Image is too large. Please select an image under 1MB.');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      if (event.target?.result) {
+        setEditIcon(event.target.result as string);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
   if (loading) {
-    return <div className="flex items-center justify-center h-full"><Loader2 className="animate-spin" /></div>;
+    return <div className="flex items-center justify-center h-full min-h-screen bg-slate-50"><Loader2 className="w-12 h-12 text-indigo-500 animate-spin" /></div>;
   }
 
   return (
-    <div className="container mx-auto p-8 max-w-5xl">
-      <div className="flex justify-between items-center mb-8">
-        <h1 className="text-3xl font-bold text-slate-800">My Simulations</h1>
-        <div className="flex items-center gap-4">
-          {userEmail && (
-            <div className="flex items-center gap-2 text-sm text-neutral-600 bg-white px-3 py-1.5 rounded-full border shadow-sm">
-              <span className="font-medium text-slate-700">{userEmail}</span>
-              <div className="h-3 w-px bg-neutral-300 mx-1" />
-              <button onClick={handleLogout} className="text-red-500 hover:text-red-600 font-semibold transition-colors">Logout</button>
-            </div>
-          )}
-          <Button onClick={handleCreate}><Plus className="w-4 h-4 mr-2" /> New Graph</Button>
-        </div>
-      </div>
+    <div className="min-h-screen bg-slate-50 relative">
+      {/* Premium background effects */}
+      <div className="absolute top-0 inset-x-0 h-[400px] bg-gradient-to-b from-indigo-100/60 to-transparent pointer-events-none" />
+      <div className="absolute -top-24 -right-24 w-96 h-96 bg-indigo-300/30 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute top-32 -left-24 w-72 h-72 bg-blue-300/30 rounded-full blur-3xl pointer-events-none" />
 
-      {graphs.length === 0 ? (
-        <div className="text-center p-12 bg-white rounded-lg border border-dashed border-gray-300">
-          <p className="text-gray-500 mb-4">You don't have any simulation graphs yet.</p>
-          <Button onClick={handleCreate} variant="outline">Create your first graph</Button>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {graphs.map(graph => (
-            <Card key={graph.id} className="cursor-pointer hover:shadow-md transition-shadow group" onClick={() => onSelectGraph(graph.id)}>
-              <CardHeader>
-                <CardTitle className="flex justify-between items-start">
-                  <span className="truncate pr-2">{graph.title}</span>
-                  <Button variant="ghost" size="icon" className="h-8 w-8 text-gray-400 opacity-0 group-hover:opacity-100 transition-opacity hover:text-red-500" onClick={(e) => handleDelete(e, graph.id)}>
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </CardTitle>
-                <CardDescription>
-                  Last updated: {new Date(graph.updatedAt).toLocaleDateString()}
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <p className="text-sm text-gray-600 line-clamp-2">
-                  {graph.description || 'No description provided.'}
-                </p>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      )}
+      <div className="container mx-auto p-8 max-w-6xl relative z-10">
+        <header className="flex flex-col md:flex-row justify-between items-start md:items-center mb-12 gap-6 bg-white/70 backdrop-blur-md p-6 rounded-2xl border border-white/50 shadow-sm">
+          <div>
+            <h1 className="text-4xl font-extrabold text-slate-800 tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-indigo-700 to-blue-600">My Simulations</h1>
+            <p className="text-slate-500 mt-2 font-medium">Manage and run your system graphs</p>
+          </div>
+          
+          <div className="flex items-center gap-4">
+            {userEmail && (
+              <div className="flex items-center gap-3 text-sm text-slate-600 bg-white/80 px-4 py-2 rounded-xl border shadow-sm backdrop-blur-md">
+                <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                <span className="font-semibold text-slate-700">{userEmail}</span>
+                <div className="h-4 w-px bg-slate-300 mx-1" />
+                <button onClick={handleLogout} className="text-rose-500 hover:text-rose-600 font-bold transition-colors">Logout</button>
+              </div>
+            )}
+            <Button onClick={handleCreate} className="rounded-xl px-6 py-6 font-bold shadow-lg shadow-indigo-200 hover:shadow-indigo-300 transition-all bg-indigo-600 hover:bg-indigo-700 hover:-translate-y-0.5">
+              <Plus className="w-5 h-5 mr-2" /> New Graph
+            </Button>
+          </div>
+        </header>
+
+        {graphs.length === 0 ? (
+          <div className="text-center py-24 px-12 bg-white/60 backdrop-blur-sm rounded-3xl border-2 border-dashed border-indigo-200 shadow-sm">
+            <div className="bg-indigo-100 w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6">
+              <Plus className="w-10 h-10 text-indigo-500" />
+            </div>
+            <h3 className="text-2xl font-bold text-slate-800 mb-2">No Graphs Yet</h3>
+            <p className="text-slate-500 mb-8 max-w-md mx-auto text-lg">Create your first simulation graph to start modeling your systems.</p>
+            <Button onClick={handleCreate} size="lg" className="rounded-xl font-bold px-8 shadow-lg shadow-indigo-200">Create Graph</Button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+            {graphs.map(graph => (
+              <div 
+                key={graph.id} 
+                onClick={() => onSelectGraph(graph.id)}
+                className="group relative bg-white/80 backdrop-blur-sm border border-slate-200/60 rounded-3xl p-6 cursor-pointer hover:bg-white hover:shadow-xl hover:shadow-indigo-100/50 transition-all duration-300 hover:-translate-y-1 flex flex-col h-[280px]"
+              >
+                {/* Icon & Actions Header */}
+                <div className="flex justify-between items-start mb-4">
+                  <div className="w-14 h-14 rounded-2xl bg-indigo-50 flex items-center justify-center border border-indigo-100/50 shadow-inner overflow-hidden shrink-0">
+                    {graph.icon ? (
+                      <img src={graph.icon} alt="Icon" className="w-full h-full object-cover" />
+                    ) : (
+                      <span className="text-2xl">📄</span>
+                    )}
+                  </div>
+                  
+                  <div className="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <Button variant="ghost" size="icon" className="h-9 w-9 bg-white shadow-sm hover:bg-indigo-50 hover:text-indigo-600 rounded-full border border-slate-100" onClick={(e) => openEdit(e, graph)}>
+                      <Settings className="h-4 w-4" />
+                    </Button>
+                    <Button variant="ghost" size="icon" className="h-9 w-9 bg-white shadow-sm hover:bg-rose-50 hover:text-rose-600 rounded-full border border-slate-100" onClick={(e) => handleDelete(e, graph.id)}>
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+
+                {/* Content */}
+                <div className="flex-grow">
+                  <h3 className="text-xl font-bold text-slate-800 mb-2 line-clamp-1 group-hover:text-indigo-700 transition-colors">{graph.title}</h3>
+                  <p className="text-slate-500 text-sm line-clamp-3 leading-relaxed">
+                    {graph.description || 'No description provided.'}
+                  </p>
+                </div>
+
+                {/* Footer / Dates */}
+                <div className="mt-4 pt-4 border-t border-slate-100 flex flex-col gap-1 text-xs font-medium text-slate-400">
+                  <div className="flex justify-between">
+                    <span>Created</span>
+                    <span className="text-slate-600">{new Date(graph.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Updated</span>
+                    <span className="text-slate-600">{new Date(graph.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</span>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Edit Metadata Dialog */}
+        <Dialog open={!!editGraph} onOpenChange={(val) => !val && setEditGraph(null)}>
+          <DialogContent className="sm:max-w-[500px] rounded-3xl p-0 overflow-hidden border-0 shadow-2xl">
+            <div className="bg-slate-50/50 p-8">
+              <DialogHeader className="mb-6">
+                <DialogTitle className="text-2xl font-bold">Edit Graph Details</DialogTitle>
+              </DialogHeader>
+              
+              <div className="space-y-6">
+                <div className="flex justify-center">
+                  <div className="relative group cursor-pointer" onClick={() => fileInputRef.current?.click()}>
+                    <div className="w-24 h-24 rounded-3xl bg-white border-2 border-dashed border-indigo-200 flex flex-col items-center justify-center shadow-sm overflow-hidden hover:border-indigo-400 transition-colors">
+                      {editIcon ? (
+                        <img src={editIcon} alt="Preview" className="w-full h-full object-cover group-hover:opacity-50 transition-opacity" />
+                      ) : (
+                        <ImageIcon className="w-8 h-8 text-indigo-300 mb-1" />
+                      )}
+                      <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                        <Edit2 className="w-6 h-6 text-white" />
+                      </div>
+                    </div>
+                    <input type="file" ref={fileInputRef} className="hidden" accept="image/*" onChange={handleIconUpload} />
+                    <p className="text-center text-xs text-indigo-500 font-medium mt-3">Click to upload icon</p>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="title" className="font-semibold text-slate-700">Graph Title</Label>
+                  <Input id="title" value={editTitle} onChange={(e) => setEditTitle(e.target.value)} className="h-12 rounded-xl bg-white focus-visible:ring-indigo-500" placeholder="e.g. Core Banking System" />
+                </div>
+                
+                <div className="space-y-2">
+                  <Label htmlFor="desc" className="font-semibold text-slate-700">Description</Label>
+                  <Textarea id="desc" value={editDesc} onChange={(e) => setEditDesc(e.target.value)} className="min-h-[100px] rounded-xl bg-white focus-visible:ring-indigo-500 resize-none" placeholder="What is this simulation about?" />
+                </div>
+              </div>
+
+              <DialogFooter className="mt-8 gap-3 sm:gap-0">
+                <Button variant="ghost" onClick={() => setEditGraph(null)} className="rounded-xl font-semibold hover:bg-slate-200">Cancel</Button>
+                <Button onClick={saveEdit} disabled={isSaving} className="rounded-xl font-bold px-6 bg-indigo-600 hover:bg-indigo-700 shadow-md">
+                  {isSaving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+                  {isSaving ? 'Saving...' : 'Save Changes'}
+                </Button>
+              </DialogFooter>
+            </div>
+          </DialogContent>
+        </Dialog>
+      </div>
     </div>
   );
 }
@@ -26430,7 +27232,7 @@ volumes:
 
 ```backend
 # Dockerfile.backend
-FROM mirror.gcr.io/library/node:20-alpine AS base
+FROM node:20-alpine@sha256:fb4cd12c85ee03686f6af5362a0b0d56d50c58a04632e6c0fb8363f609372293 AS base
 RUN npm install -g pnpm@9
 
 FROM base AS builder
@@ -26471,7 +27273,7 @@ CMD ["pnpm", "--filter", "tula-backend", "run", "start"]
 
 ```frontend
 # Dockerfile.frontend
-FROM mirror.gcr.io/library/node:20-alpine AS base
+FROM node:20-alpine@sha256:fb4cd12c85ee03686f6af5362a0b0d56d50c58a04632e6c0fb8363f609372293 AS base
 RUN npm install -g pnpm@9
 
 FROM base AS builder
@@ -26549,7 +27351,7 @@ importers:
         version: 10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)
       '@nestjs/core':
         specifier: ^10.4.15
-        version: 10.4.22(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/platform-express@10.4.22)(@nestjs/websockets@11.1.27)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+        version: 10.4.22(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/platform-express@10.4.22)(@nestjs/websockets@10.4.22)(reflect-metadata@0.2.2)(rxjs@7.8.2)
       '@nestjs/jwt':
         specifier: ^10.2.0
         version: 10.2.0(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))
@@ -26560,23 +27362,23 @@ importers:
         specifier: ^10.4.15
         version: 10.4.22(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@10.4.22)
       '@nestjs/platform-socket.io':
-        specifier: ^11.1.27
-        version: 11.1.27(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/websockets@11.1.27)(rxjs@7.8.2)
+        specifier: ^10.4.15
+        version: 10.4.22(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/websockets@10.4.22)(rxjs@7.8.2)
       '@nestjs/swagger':
         specifier: ^7.4.2
         version: 7.4.2(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@10.4.22)(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)
       '@nestjs/terminus':
         specifier: ^10.2.0
-        version: 10.3.0(@grpc/grpc-js@1.14.4)(@grpc/proto-loader@0.8.1)(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@10.4.22)(@nestjs/typeorm@11.0.2(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@10.4.22)(reflect-metadata@0.2.2)(rxjs@7.8.2)(typeorm@1.0.0(pg@8.22.0)(ts-node@10.9.2(@types/node@20.19.43)(typescript@5.9.3))))(reflect-metadata@0.2.2)(rxjs@7.8.2)(typeorm@1.0.0(pg@8.22.0)(ts-node@10.9.2(@types/node@20.19.43)(typescript@5.9.3)))
+        version: 10.3.0(@grpc/grpc-js@1.14.4)(@grpc/proto-loader@0.8.1)(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@10.4.22)(@nestjs/typeorm@11.0.3(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@10.4.22)(reflect-metadata@0.2.2)(rxjs@7.8.2)(typeorm@1.0.0(pg@8.22.0)(ts-node@10.9.2(@types/node@20.19.43)(typescript@5.9.3))))(reflect-metadata@0.2.2)(rxjs@7.8.2)(typeorm@1.0.0(pg@8.22.0)(ts-node@10.9.2(@types/node@20.19.43)(typescript@5.9.3)))
       '@nestjs/throttler':
         specifier: ^6.5.0
         version: 6.5.0(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@10.4.22)(reflect-metadata@0.2.2)
       '@nestjs/typeorm':
         specifier: ^11.0.2
-        version: 11.0.2(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@10.4.22)(reflect-metadata@0.2.2)(rxjs@7.8.2)(typeorm@1.0.0(pg@8.22.0)(ts-node@10.9.2(@types/node@20.19.43)(typescript@5.9.3)))
+        version: 11.0.3(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@10.4.22)(reflect-metadata@0.2.2)(rxjs@7.8.2)(typeorm@1.0.0(pg@8.22.0)(ts-node@10.9.2(@types/node@20.19.43)(typescript@5.9.3)))
       '@nestjs/websockets':
-        specifier: ^11.1.27
-        version: 11.1.27(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@10.4.22)(@nestjs/platform-socket.io@11.1.27)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+        specifier: ^10.4.15
+        version: 10.4.22(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@10.4.22)(@nestjs/platform-socket.io@10.4.22)(reflect-metadata@0.2.2)(rxjs@7.8.2)
       '@opentelemetry/auto-instrumentations-node':
         specifier: ^0.77.0
         version: 0.77.0(@opentelemetry/api@1.9.1)(@opentelemetry/core@2.8.0(@opentelemetry/api@1.9.1))
@@ -26595,6 +27397,9 @@ importers:
       cors:
         specifier: ^2.8.5
         version: 2.8.6
+      express:
+        specifier: ^4.21.2
+        version: 4.22.1
       nanoid:
         specifier: ^3.3.7
         version: 3.3.15
@@ -26613,6 +27418,9 @@ importers:
       pino:
         specifier: ^9.0.0
         version: 9.14.0
+      piscina:
+        specifier: ^5.2.0
+        version: 5.2.0
       prom-client:
         specifier: ^15.1.0
         version: 15.1.3
@@ -26642,8 +27450,8 @@ importers:
         version: 1.0.0(pg@8.22.0)(ts-node@10.9.2(@types/node@20.19.43)(typescript@5.9.3))
     devDependencies:
       '@nestjs/testing':
-        specifier: ^11.1.27
-        version: 11.1.27(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@10.4.22)(@nestjs/platform-express@10.4.22)
+        specifier: ^10.4.15
+        version: 10.4.22(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@10.4.22)(@nestjs/platform-express@10.4.22)
       '@types/bcrypt':
         specifier: ^6.0.0
         version: 6.0.0
@@ -26731,6 +27539,9 @@ importers:
       '@radix-ui/react-tooltip':
         specifier: ^1.1.6
         version: 1.2.10(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
+      '@tanstack/react-query':
+        specifier: ^5.101.2
+        version: 5.101.2(react@19.2.7)
       '@xyflow/react':
         specifier: ^12.4.2
         version: 12.11.1(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
@@ -26740,6 +27551,9 @@ importers:
       clsx:
         specifier: ^2.1.1
         version: 2.1.1
+      dagre:
+        specifier: ^0.8.5
+        version: 0.8.5
       lucide-react:
         specifier: ^0.469.0
         version: 0.469.0(react@19.2.7)
@@ -26792,6 +27606,9 @@ importers:
       '@tailwindcss/postcss':
         specifier: ^4.0.0
         version: 4.3.1
+      '@types/dagre':
+        specifier: ^0.7.52
+        version: 0.7.54
       '@types/node':
         specifier: ^20.17.9
         version: 20.19.43
@@ -27520,6 +28337,119 @@ packages:
   '@microsoft/tsdoc@0.15.1':
     resolution: {integrity: sha512-4aErSrCR/On/e5G2hDP0wjooqDdauzEbIq8hIkIe5pXV0rtWJZvdCEKL0ykZxex+IxIwBp0eGeV48hQN07dXtw==}
 
+  '@napi-rs/nice-android-arm-eabi@1.1.1':
+    resolution: {integrity: sha512-kjirL3N6TnRPv5iuHw36wnucNqXAO46dzK9oPb0wj076R5Xm8PfUVA9nAFB5ZNMmfJQJVKACAPd/Z2KYMppthw==}
+    engines: {node: '>= 10'}
+    cpu: [arm]
+    os: [android]
+
+  '@napi-rs/nice-android-arm64@1.1.1':
+    resolution: {integrity: sha512-blG0i7dXgbInN5urONoUCNf+DUEAavRffrO7fZSeoRMJc5qD+BJeNcpr54msPF6qfDD6kzs9AQJogZvT2KD5nw==}
+    engines: {node: '>= 10'}
+    cpu: [arm64]
+    os: [android]
+
+  '@napi-rs/nice-darwin-arm64@1.1.1':
+    resolution: {integrity: sha512-s/E7w45NaLqTGuOjC2p96pct4jRfo61xb9bU1unM/MJ/RFkKlJyJDx7OJI/O0ll/hrfpqKopuAFDV8yo0hfT7A==}
+    engines: {node: '>= 10'}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@napi-rs/nice-darwin-x64@1.1.1':
+    resolution: {integrity: sha512-dGoEBnVpsdcC+oHHmW1LRK5eiyzLwdgNQq3BmZIav+9/5WTZwBYX7r5ZkQC07Nxd3KHOCkgbHSh4wPkH1N1LiQ==}
+    engines: {node: '>= 10'}
+    cpu: [x64]
+    os: [darwin]
+
+  '@napi-rs/nice-freebsd-x64@1.1.1':
+    resolution: {integrity: sha512-kHv4kEHAylMYmlNwcQcDtXjklYp4FCf0b05E+0h6nDHsZ+F0bDe04U/tXNOqrx5CmIAth4vwfkjjUmp4c4JktQ==}
+    engines: {node: '>= 10'}
+    cpu: [x64]
+    os: [freebsd]
+
+  '@napi-rs/nice-linux-arm-gnueabihf@1.1.1':
+    resolution: {integrity: sha512-E1t7K0efyKXZDoZg1LzCOLxgolxV58HCkaEkEvIYQx12ht2pa8hoBo+4OB3qh7e+QiBlp1SRf+voWUZFxyhyqg==}
+    engines: {node: '>= 10'}
+    cpu: [arm]
+    os: [linux]
+
+  '@napi-rs/nice-linux-arm64-gnu@1.1.1':
+    resolution: {integrity: sha512-CIKLA12DTIZlmTaaKhQP88R3Xao+gyJxNWEn04wZwC2wmRapNnxCUZkVwggInMJvtVElA+D4ZzOU5sX4jV+SmQ==}
+    engines: {node: '>= 10'}
+    cpu: [arm64]
+    os: [linux]
+    libc: [glibc]
+
+  '@napi-rs/nice-linux-arm64-musl@1.1.1':
+    resolution: {integrity: sha512-+2Rzdb3nTIYZ0YJF43qf2twhqOCkiSrHx2Pg6DJaCPYhhaxbLcdlV8hCRMHghQ+EtZQWGNcS2xF4KxBhSGeutg==}
+    engines: {node: '>= 10'}
+    cpu: [arm64]
+    os: [linux]
+    libc: [musl]
+
+  '@napi-rs/nice-linux-ppc64-gnu@1.1.1':
+    resolution: {integrity: sha512-4FS8oc0GeHpwvv4tKciKkw3Y4jKsL7FRhaOeiPei0X9T4Jd619wHNe4xCLmN2EMgZoeGg+Q7GY7BsvwKpL22Tg==}
+    engines: {node: '>= 10'}
+    cpu: [ppc64]
+    os: [linux]
+    libc: [glibc]
+
+  '@napi-rs/nice-linux-riscv64-gnu@1.1.1':
+    resolution: {integrity: sha512-HU0nw9uD4FO/oGCCk409tCi5IzIZpH2agE6nN4fqpwVlCn5BOq0MS1dXGjXaG17JaAvrlpV5ZeyZwSon10XOXw==}
+    engines: {node: '>= 10'}
+    cpu: [riscv64]
+    os: [linux]
+    libc: [glibc]
+
+  '@napi-rs/nice-linux-s390x-gnu@1.1.1':
+    resolution: {integrity: sha512-2YqKJWWl24EwrX0DzCQgPLKQBxYDdBxOHot1KWEq7aY2uYeX+Uvtv4I8xFVVygJDgf6/92h9N3Y43WPx8+PAgQ==}
+    engines: {node: '>= 10'}
+    cpu: [s390x]
+    os: [linux]
+    libc: [glibc]
+
+  '@napi-rs/nice-linux-x64-gnu@1.1.1':
+    resolution: {integrity: sha512-/gaNz3R92t+dcrfCw/96pDopcmec7oCcAQ3l/M+Zxr82KT4DljD37CpgrnXV+pJC263JkW572pdbP3hP+KjcIg==}
+    engines: {node: '>= 10'}
+    cpu: [x64]
+    os: [linux]
+    libc: [glibc]
+
+  '@napi-rs/nice-linux-x64-musl@1.1.1':
+    resolution: {integrity: sha512-xScCGnyj/oppsNPMnevsBe3pvNaoK7FGvMjT35riz9YdhB2WtTG47ZlbxtOLpjeO9SqqQ2J2igCmz6IJOD5JYw==}
+    engines: {node: '>= 10'}
+    cpu: [x64]
+    os: [linux]
+    libc: [musl]
+
+  '@napi-rs/nice-openharmony-arm64@1.1.1':
+    resolution: {integrity: sha512-6uJPRVwVCLDeoOaNyeiW0gp2kFIM4r7PL2MczdZQHkFi9gVlgm+Vn+V6nTWRcu856mJ2WjYJiumEajfSm7arPQ==}
+    engines: {node: '>= 10'}
+    cpu: [arm64]
+    os: [openharmony]
+
+  '@napi-rs/nice-win32-arm64-msvc@1.1.1':
+    resolution: {integrity: sha512-uoTb4eAvM5B2aj/z8j+Nv8OttPf2m+HVx3UjA5jcFxASvNhQriyCQF1OB1lHL43ZhW+VwZlgvjmP5qF3+59atA==}
+    engines: {node: '>= 10'}
+    cpu: [arm64]
+    os: [win32]
+
+  '@napi-rs/nice-win32-ia32-msvc@1.1.1':
+    resolution: {integrity: sha512-CNQqlQT9MwuCsg1Vd/oKXiuH+TcsSPJmlAFc5frFyX/KkOh0UpBLEj7aoY656d5UKZQMQFP7vJNa1DNUNORvug==}
+    engines: {node: '>= 10'}
+    cpu: [ia32]
+    os: [win32]
+
+  '@napi-rs/nice-win32-x64-msvc@1.1.1':
+    resolution: {integrity: sha512-vB+4G/jBQCAh0jelMTY3+kgFy00Hlx2f2/1zjMoH821IbplbWZOkLiTYXQkygNTzQJTq5cvwBDgn2ppHD+bglQ==}
+    engines: {node: '>= 10'}
+    cpu: [x64]
+    os: [win32]
+
+  '@napi-rs/nice@1.1.1':
+    resolution: {integrity: sha512-xJIPs+bYuc9ASBl+cvGsKbGrJmS6fAKaSZCnT0lhahT5rhA2VVy9/EcIgd2JhtEuFOJNx7UHNn/qiTPTY4nrQw==}
+    engines: {node: '>= 10'}
+
   '@napi-rs/wasm-runtime@1.1.5':
     resolution: {integrity: sha512-AWPoBRJ9tsnVhor4sjO7rkni+7p+2IAEFj6cx06UgP10jkQHqay/36uRV/bFkgrh18D9vb4cr8Q0Pthskgzy+Q==}
     peerDependencies:
@@ -27589,11 +28519,11 @@ packages:
       '@nestjs/common': ^10.0.0
       '@nestjs/core': ^10.0.0
 
-  '@nestjs/platform-socket.io@11.1.27':
-    resolution: {integrity: sha512-xgpLzaIDGOCC6xOAtHnRAz8sqieFgGxxu3MN5ID026Jt6oeL3efp29N5QHhPr7UlqBfy/Jd02uj0POkZq6Au3Q==}
+  '@nestjs/platform-socket.io@10.4.22':
+    resolution: {integrity: sha512-xxGw3R0Ihr51/Omq23z3//bKmCXyVKaikxbH0/pkwqMsQrxkUv9NabNUZ22b4Jnlwwi02X+zlwo8GRa9u8oV9g==}
     peerDependencies:
-      '@nestjs/common': ^11.0.0
-      '@nestjs/websockets': ^11.0.0
+      '@nestjs/common': ^10.0.0
+      '@nestjs/websockets': ^10.0.0
       rxjs: ^7.1.0
 
   '@nestjs/swagger@7.4.2':
@@ -27661,13 +28591,13 @@ packages:
       typeorm:
         optional: true
 
-  '@nestjs/testing@11.1.27':
-    resolution: {integrity: sha512-I35po13UHZZeGenLWJ3QYwh77RsLau5RcFKWBZ4waVHeARpwjtC7v7n7lGh98swLQdGmZgTnbvKaZ0B5dsUIKA==}
+  '@nestjs/testing@10.4.22':
+    resolution: {integrity: sha512-HO9aPus3bAedAC+jKVAA8jTdaj4fs5M9fing4giHrcYV2txe9CvC1l1WAjwQ9RDhEHdugjY4y+FZA/U/YqPZrA==}
     peerDependencies:
-      '@nestjs/common': ^11.0.0
-      '@nestjs/core': ^11.0.0
-      '@nestjs/microservices': ^11.0.0
-      '@nestjs/platform-express': ^11.0.0
+      '@nestjs/common': ^10.0.0
+      '@nestjs/core': ^10.0.0
+      '@nestjs/microservices': ^10.0.0
+      '@nestjs/platform-express': ^10.0.0
     peerDependenciesMeta:
       '@nestjs/microservices':
         optional: true
@@ -27681,8 +28611,8 @@ packages:
       '@nestjs/core': ^7.0.0 || ^8.0.0 || ^9.0.0 || ^10.0.0 || ^11.0.0
       reflect-metadata: ^0.1.13 || ^0.2.0
 
-  '@nestjs/typeorm@11.0.2':
-    resolution: {integrity: sha512-KQsmOKqIbfq+I1fe88rDq8QNfTU3C4b8MA2qOImhvIbIDOStcC+m+z2itf7vnWGQK0LZBFjWlYdRBID12qgZeg==}
+  '@nestjs/typeorm@11.0.3':
+    resolution: {integrity: sha512-zJ+E5l7auVVA7c0PsvcMdyvRPKTUqU5s2ToYmOA2QEsXQ42qbUGtK4+1HlRfpHqBkCSXP+phiH4luvf9DyJNog==}
     peerDependencies:
       '@nestjs/common': ^10.0.0 || ^11.0.0
       '@nestjs/core': ^10.0.0 || ^11.0.0
@@ -27690,12 +28620,12 @@ packages:
       rxjs: ^7.2.0
       typeorm: ^0.3.0 || ^1.0.0-dev
 
-  '@nestjs/websockets@11.1.27':
-    resolution: {integrity: sha512-X3OgJt9KgYTvt9D7sNz9SOj3A1daAHy7DZrYhM1pky8Fh+erlKQH5IQ/tKm+GaJKA5M0srBUr1CMqjak/qNxOw==}
+  '@nestjs/websockets@10.4.22':
+    resolution: {integrity: sha512-OLd4i0Faq7vgdtB5vVUrJ54hWEtcXy9poJ6n7kbbh/5ms+KffUl+wwGsbe7uSXLrkoyI8xXU6fZPkFArI+XiRg==}
     peerDependencies:
-      '@nestjs/common': ^11.0.0
-      '@nestjs/core': ^11.0.0
-      '@nestjs/platform-socket.io': ^11.0.0
+      '@nestjs/common': ^10.0.0
+      '@nestjs/core': ^10.0.0
+      '@nestjs/platform-socket.io': ^10.0.0
       reflect-metadata: ^0.1.12 || ^0.2.0
       rxjs: ^7.1.0
     peerDependenciesMeta:
@@ -29089,6 +30019,14 @@ packages:
   '@tailwindcss/postcss@4.3.1':
     resolution: {integrity: sha512-dNJuNbdEJT/SWRuXTYP1WSamelsz3ztkUsdtWQPjrexysrTpaEPM40P/71knXiXLYEojqPOEGitVLLpPMS5T6A==}
 
+  '@tanstack/query-core@5.101.2':
+    resolution: {integrity: sha512-hH5MLoJhF7KaIGd7q3xTXGXvslI+GYlM1Z/35aSHHWaCJWB7XvTSHYuV3eM7tw+aE0mT/xMro4M4Q9rCGHT0lw==}
+
+  '@tanstack/react-query@5.101.2':
+    resolution: {integrity: sha512-seDkr6kzGzX1okaaTtZPtgA688CDPlXUz1C6xSg0ESqn04Vuc8tlrYms1s3de+znBqhPVxFRfpAfUf+6XvfPWg==}
+    peerDependencies:
+      react: ^18 || ^19
+
   '@tokenizer/inflate@0.2.7':
     resolution: {integrity: sha512-MADQgmZT1eKjp06jpI2yozxaU9uVs4GzzgSL+uEq7bVcJ9V1ZXQkeGNql1fsSI0gMy1vhvNTNbUqrx+pZfJVmg==}
     engines: {node: '>=18'}
@@ -29182,6 +30120,9 @@ packages:
 
   '@types/d3-zoom@3.0.8':
     resolution: {integrity: sha512-iqMC4/YlFCSlO8+2Ii1GGGliCAY4XdeG748w5vQUbevlbDu0zSjH/+jojorQVBK/se0j6DUFNPBGSqD3YWYnDw==}
+
+  '@types/dagre@0.7.54':
+    resolution: {integrity: sha512-QjcRY+adGbYvBFS7cwv5txhVIwX1XXIUswWl+kSQTbI6NjgZydrZkEKX/etzVd7i+bCsCb40Z/xlBY5eoFuvWQ==}
 
   '@types/esrecurse@4.3.1':
     resolution: {integrity: sha512-xJBAbDifo5hpffDBuHl0Y8ywswbiAp/Wi7Y/GtAgSlZyIABppyurxVueOPE8LUQOxdlgi6Zqce7uoEpqNTeiUw==}
@@ -29929,6 +30870,9 @@ packages:
     resolution: {integrity: sha512-b8AmV3kfQaqWAuacbPuNbL6vahnOJflOhexLzMMNLga62+/nh0JzvJ0aO/5a5MVgUFGS7Hu1P9P03o3fJkDCyw==}
     engines: {node: '>=12'}
 
+  dagre@0.8.5:
+    resolution: {integrity: sha512-/aTqmnRta7x7MCCpExk7HQL2O4owCT2h8NT//9I1OQ9vt29Pa0BzSAkR5lwFUcQ7491yVi/3CXU9jQ5o0Mn2Sw==}
+
   data-uri-to-buffer@4.0.1:
     resolution: {integrity: sha512-0R9ikRb668HB7QDxT1vkpuUBtqc53YyAwMwGeUFKRojY/NWKvdZ+9UYtRfGmhqNbRkTSVpMbmyhXipFFv2cb/A==}
     engines: {node: '>= 12'}
@@ -29945,6 +30889,15 @@ packages:
 
   debug@2.6.9:
     resolution: {integrity: sha512-bC7ElrdJaJnPbAP+1EotYvqZsb3ecl5wi6Bfi6BJTUcNowp6cvspg0jXznRTKDjm/E7AdgFBVeAPVMNcKGsHMA==}
+    peerDependencies:
+      supports-color: '*'
+    peerDependenciesMeta:
+      supports-color:
+        optional: true
+
+  debug@4.3.7:
+    resolution: {integrity: sha512-Er2nc/H7RrMXZBFCEim6TCmMk02Z8vLC2Rbi1KEBggpo0fS6l0S1nnapwmIi3yW/+GOJap1Krg4w0Hg80oCqgQ==}
+    engines: {node: '>=6.0'}
     peerDependencies:
       supports-color: '*'
     peerDependenciesMeta:
@@ -30356,6 +31309,9 @@ packages:
 
   graceful-fs@4.2.11:
     resolution: {integrity: sha512-RbJ5/jmFcNNCcDV5o9eTnBLJ/HszWV0P73bc+Ff4nS/rJj+YaS6IGyiOL0VoBYX+l1Wrl3k63h/KrH+nhJ0XvQ==}
+
+  graphlib@2.1.8:
+    resolution: {integrity: sha512-jcLLfkpoVGmH7/InMC/1hIvOPSUh38oJtGhvrOFGzioE1DZ+0YW16RgmOJhHiuWTvGiJQ9Z1Ik43JvkRPRvE+A==}
 
   handlebars@4.7.9:
     resolution: {integrity: sha512-4E71E0rpOaQuJR2A3xDZ+GM1HyWYv1clR58tC8emQNeQe3RH7MAzSbat+V0wG78LQBo6m6bzSG/L4pBuCsgnUQ==}
@@ -31178,6 +32134,10 @@ packages:
     resolution: {integrity: sha512-TfySrs/5nm8fQJDcBDuUng3VOUKsd7S+zqvbOTiGXHfxX4wK31ard+hoNuvkicM/2YFzlpDgABOevKSsB4G/FA==}
     engines: {node: '>= 6'}
 
+  piscina@5.2.0:
+    resolution: {integrity: sha512-DszUCKeVN/5G5QKo6jAVHL8fmKnkJvQ0ACiVgY7YGCq3TUB2oznAOayvZPIAdEThvhczkXR+qm3IHsNXpFCYfA==}
+    engines: {node: '>=20.x'}
+
   pkg-dir@4.2.0:
     resolution: {integrity: sha512-HRDzbaKjC+AOWVXxAU/x54COGeIv9eb+6CkDSQoNTt4XyWoIJvuPsXizxu/Fr23EiekbtZwmh1IcIG/l/a10GQ==}
     engines: {node: '>=8'}
@@ -31499,6 +32459,10 @@ packages:
   socket.io-parser@4.2.6:
     resolution: {integrity: sha512-asJqbVBDsBCJx0pTqw3WfesSY0iRX+2xzWEWzrpcH7L6fLzrhyF8WPI8UaeM4YCuDfpwA/cgsdugMsmtz8EJeg==}
     engines: {node: '>=10.0.0'}
+
+  socket.io@4.8.1:
+    resolution: {integrity: sha512-oZ7iUCxph8WYRHHcjBEc9unw3adt5CmSNlppj/5Q4k2RIrhl8Z5yY2Xr4j9zj0+wzVZ0bxmYoGSzKJnRl6A4yg==}
+    engines: {node: '>=10.2.0'}
 
   socket.io@4.8.3:
     resolution: {integrity: sha512-2Dd78bqzzjE6KPkD5fHZmDAKRNe3J15q+YHDrIsy9WEkqttc7GY+kT9OBLSMaPbQaEd0x1BjcmtMtXkfpc+T5A==}
@@ -32764,6 +33728,78 @@ snapshots:
 
   '@microsoft/tsdoc@0.15.1': {}
 
+  '@napi-rs/nice-android-arm-eabi@1.1.1':
+    optional: true
+
+  '@napi-rs/nice-android-arm64@1.1.1':
+    optional: true
+
+  '@napi-rs/nice-darwin-arm64@1.1.1':
+    optional: true
+
+  '@napi-rs/nice-darwin-x64@1.1.1':
+    optional: true
+
+  '@napi-rs/nice-freebsd-x64@1.1.1':
+    optional: true
+
+  '@napi-rs/nice-linux-arm-gnueabihf@1.1.1':
+    optional: true
+
+  '@napi-rs/nice-linux-arm64-gnu@1.1.1':
+    optional: true
+
+  '@napi-rs/nice-linux-arm64-musl@1.1.1':
+    optional: true
+
+  '@napi-rs/nice-linux-ppc64-gnu@1.1.1':
+    optional: true
+
+  '@napi-rs/nice-linux-riscv64-gnu@1.1.1':
+    optional: true
+
+  '@napi-rs/nice-linux-s390x-gnu@1.1.1':
+    optional: true
+
+  '@napi-rs/nice-linux-x64-gnu@1.1.1':
+    optional: true
+
+  '@napi-rs/nice-linux-x64-musl@1.1.1':
+    optional: true
+
+  '@napi-rs/nice-openharmony-arm64@1.1.1':
+    optional: true
+
+  '@napi-rs/nice-win32-arm64-msvc@1.1.1':
+    optional: true
+
+  '@napi-rs/nice-win32-ia32-msvc@1.1.1':
+    optional: true
+
+  '@napi-rs/nice-win32-x64-msvc@1.1.1':
+    optional: true
+
+  '@napi-rs/nice@1.1.1':
+    optionalDependencies:
+      '@napi-rs/nice-android-arm-eabi': 1.1.1
+      '@napi-rs/nice-android-arm64': 1.1.1
+      '@napi-rs/nice-darwin-arm64': 1.1.1
+      '@napi-rs/nice-darwin-x64': 1.1.1
+      '@napi-rs/nice-freebsd-x64': 1.1.1
+      '@napi-rs/nice-linux-arm-gnueabihf': 1.1.1
+      '@napi-rs/nice-linux-arm64-gnu': 1.1.1
+      '@napi-rs/nice-linux-arm64-musl': 1.1.1
+      '@napi-rs/nice-linux-ppc64-gnu': 1.1.1
+      '@napi-rs/nice-linux-riscv64-gnu': 1.1.1
+      '@napi-rs/nice-linux-s390x-gnu': 1.1.1
+      '@napi-rs/nice-linux-x64-gnu': 1.1.1
+      '@napi-rs/nice-linux-x64-musl': 1.1.1
+      '@napi-rs/nice-openharmony-arm64': 1.1.1
+      '@napi-rs/nice-win32-arm64-msvc': 1.1.1
+      '@napi-rs/nice-win32-ia32-msvc': 1.1.1
+      '@napi-rs/nice-win32-x64-msvc': 1.1.1
+    optional: true
+
   '@napi-rs/wasm-runtime@1.1.5(@emnapi/core@1.10.0)(@emnapi/runtime@1.10.0)':
     dependencies:
       '@emnapi/core': 1.10.0
@@ -32787,7 +33823,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@nestjs/core@10.4.22(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/platform-express@10.4.22)(@nestjs/websockets@11.1.27)(reflect-metadata@0.2.2)(rxjs@7.8.2)':
+  '@nestjs/core@10.4.22(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/platform-express@10.4.22)(@nestjs/websockets@10.4.22)(reflect-metadata@0.2.2)(rxjs@7.8.2)':
     dependencies:
       '@nestjs/common': 10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)
       '@nuxtjs/opencollective': 0.3.2
@@ -32800,7 +33836,7 @@ snapshots:
       uid: 2.0.2
     optionalDependencies:
       '@nestjs/platform-express': 10.4.22(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@10.4.22)
-      '@nestjs/websockets': 11.1.27(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@10.4.22)(@nestjs/platform-socket.io@11.1.27)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@nestjs/websockets': 10.4.22(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@10.4.22)(@nestjs/platform-socket.io@10.4.22)(reflect-metadata@0.2.2)(rxjs@7.8.2)
     transitivePeerDependencies:
       - encoding
 
@@ -32826,7 +33862,7 @@ snapshots:
   '@nestjs/platform-express@10.4.22(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@10.4.22)':
     dependencies:
       '@nestjs/common': 10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)
-      '@nestjs/core': 10.4.22(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/platform-express@10.4.22)(@nestjs/websockets@11.1.27)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@nestjs/core': 10.4.22(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/platform-express@10.4.22)(@nestjs/websockets@10.4.22)(reflect-metadata@0.2.2)(rxjs@7.8.2)
       body-parser: 1.20.4
       cors: 2.8.5
       express: 4.22.1
@@ -32835,12 +33871,12 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@nestjs/platform-socket.io@11.1.27(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/websockets@11.1.27)(rxjs@7.8.2)':
+  '@nestjs/platform-socket.io@10.4.22(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/websockets@10.4.22)(rxjs@7.8.2)':
     dependencies:
       '@nestjs/common': 10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)
-      '@nestjs/websockets': 11.1.27(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@10.4.22)(@nestjs/platform-socket.io@11.1.27)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@nestjs/websockets': 10.4.22(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@10.4.22)(@nestjs/platform-socket.io@10.4.22)(reflect-metadata@0.2.2)(rxjs@7.8.2)
       rxjs: 7.8.2
-      socket.io: 4.8.3
+      socket.io: 4.8.1
       tslib: 2.8.1
     transitivePeerDependencies:
       - bufferutil
@@ -32851,7 +33887,7 @@ snapshots:
     dependencies:
       '@microsoft/tsdoc': 0.15.1
       '@nestjs/common': 10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)
-      '@nestjs/core': 10.4.22(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/platform-express@10.4.22)(@nestjs/websockets@11.1.27)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@nestjs/core': 10.4.22(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/platform-express@10.4.22)(@nestjs/websockets@10.4.22)(reflect-metadata@0.2.2)(rxjs@7.8.2)
       '@nestjs/mapped-types': 2.0.5(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)
       js-yaml: 4.1.0
       lodash: 4.17.21
@@ -32862,10 +33898,10 @@ snapshots:
       class-transformer: 0.5.1
       class-validator: 0.15.1
 
-  '@nestjs/terminus@10.3.0(@grpc/grpc-js@1.14.4)(@grpc/proto-loader@0.8.1)(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@10.4.22)(@nestjs/typeorm@11.0.2(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@10.4.22)(reflect-metadata@0.2.2)(rxjs@7.8.2)(typeorm@1.0.0(pg@8.22.0)(ts-node@10.9.2(@types/node@20.19.43)(typescript@5.9.3))))(reflect-metadata@0.2.2)(rxjs@7.8.2)(typeorm@1.0.0(pg@8.22.0)(ts-node@10.9.2(@types/node@20.19.43)(typescript@5.9.3)))':
+  '@nestjs/terminus@10.3.0(@grpc/grpc-js@1.14.4)(@grpc/proto-loader@0.8.1)(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@10.4.22)(@nestjs/typeorm@11.0.3(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@10.4.22)(reflect-metadata@0.2.2)(rxjs@7.8.2)(typeorm@1.0.0(pg@8.22.0)(ts-node@10.9.2(@types/node@20.19.43)(typescript@5.9.3))))(reflect-metadata@0.2.2)(rxjs@7.8.2)(typeorm@1.0.0(pg@8.22.0)(ts-node@10.9.2(@types/node@20.19.43)(typescript@5.9.3)))':
     dependencies:
       '@nestjs/common': 10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)
-      '@nestjs/core': 10.4.22(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/platform-express@10.4.22)(@nestjs/websockets@11.1.27)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@nestjs/core': 10.4.22(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/platform-express@10.4.22)(@nestjs/websockets@10.4.22)(reflect-metadata@0.2.2)(rxjs@7.8.2)
       boxen: 5.1.2
       check-disk-space: 3.4.0
       reflect-metadata: 0.2.2
@@ -32873,13 +33909,13 @@ snapshots:
     optionalDependencies:
       '@grpc/grpc-js': 1.14.4
       '@grpc/proto-loader': 0.8.1
-      '@nestjs/typeorm': 11.0.2(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@10.4.22)(reflect-metadata@0.2.2)(rxjs@7.8.2)(typeorm@1.0.0(pg@8.22.0)(ts-node@10.9.2(@types/node@20.19.43)(typescript@5.9.3)))
+      '@nestjs/typeorm': 11.0.3(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@10.4.22)(reflect-metadata@0.2.2)(rxjs@7.8.2)(typeorm@1.0.0(pg@8.22.0)(ts-node@10.9.2(@types/node@20.19.43)(typescript@5.9.3)))
       typeorm: 1.0.0(pg@8.22.0)(ts-node@10.9.2(@types/node@20.19.43)(typescript@5.9.3))
 
-  '@nestjs/testing@11.1.27(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@10.4.22)(@nestjs/platform-express@10.4.22)':
+  '@nestjs/testing@10.4.22(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@10.4.22)(@nestjs/platform-express@10.4.22)':
     dependencies:
       '@nestjs/common': 10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)
-      '@nestjs/core': 10.4.22(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/platform-express@10.4.22)(@nestjs/websockets@11.1.27)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@nestjs/core': 10.4.22(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/platform-express@10.4.22)(@nestjs/websockets@10.4.22)(reflect-metadata@0.2.2)(rxjs@7.8.2)
       tslib: 2.8.1
     optionalDependencies:
       '@nestjs/platform-express': 10.4.22(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@10.4.22)
@@ -32887,28 +33923,28 @@ snapshots:
   '@nestjs/throttler@6.5.0(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@10.4.22)(reflect-metadata@0.2.2)':
     dependencies:
       '@nestjs/common': 10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)
-      '@nestjs/core': 10.4.22(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/platform-express@10.4.22)(@nestjs/websockets@11.1.27)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@nestjs/core': 10.4.22(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/platform-express@10.4.22)(@nestjs/websockets@10.4.22)(reflect-metadata@0.2.2)(rxjs@7.8.2)
       reflect-metadata: 0.2.2
 
-  '@nestjs/typeorm@11.0.2(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@10.4.22)(reflect-metadata@0.2.2)(rxjs@7.8.2)(typeorm@1.0.0(pg@8.22.0)(ts-node@10.9.2(@types/node@20.19.43)(typescript@5.9.3)))':
+  '@nestjs/typeorm@11.0.3(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@10.4.22)(reflect-metadata@0.2.2)(rxjs@7.8.2)(typeorm@1.0.0(pg@8.22.0)(ts-node@10.9.2(@types/node@20.19.43)(typescript@5.9.3)))':
     dependencies:
       '@nestjs/common': 10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)
-      '@nestjs/core': 10.4.22(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/platform-express@10.4.22)(@nestjs/websockets@11.1.27)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@nestjs/core': 10.4.22(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/platform-express@10.4.22)(@nestjs/websockets@10.4.22)(reflect-metadata@0.2.2)(rxjs@7.8.2)
       reflect-metadata: 0.2.2
       rxjs: 7.8.2
       typeorm: 1.0.0(pg@8.22.0)(ts-node@10.9.2(@types/node@20.19.43)(typescript@5.9.3))
 
-  '@nestjs/websockets@11.1.27(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@10.4.22)(@nestjs/platform-socket.io@11.1.27)(reflect-metadata@0.2.2)(rxjs@7.8.2)':
+  '@nestjs/websockets@10.4.22(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@10.4.22)(@nestjs/platform-socket.io@10.4.22)(reflect-metadata@0.2.2)(rxjs@7.8.2)':
     dependencies:
       '@nestjs/common': 10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)
-      '@nestjs/core': 10.4.22(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/platform-express@10.4.22)(@nestjs/websockets@11.1.27)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@nestjs/core': 10.4.22(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/platform-express@10.4.22)(@nestjs/websockets@10.4.22)(reflect-metadata@0.2.2)(rxjs@7.8.2)
       iterare: 1.2.1
       object-hash: 3.0.0
       reflect-metadata: 0.2.2
       rxjs: 7.8.2
       tslib: 2.8.1
     optionalDependencies:
-      '@nestjs/platform-socket.io': 11.1.27(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/websockets@11.1.27)(rxjs@7.8.2)
+      '@nestjs/platform-socket.io': 10.4.22(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/websockets@10.4.22)(rxjs@7.8.2)
 
   '@next/env@15.5.19': {}
 
@@ -34511,6 +35547,13 @@ snapshots:
       postcss: 8.5.15
       tailwindcss: 4.3.1
 
+  '@tanstack/query-core@5.101.2': {}
+
+  '@tanstack/react-query@5.101.2(react@19.2.7)':
+    dependencies:
+      '@tanstack/query-core': 5.101.2
+      react: 19.2.7
+
   '@tokenizer/inflate@0.2.7':
     dependencies:
       debug: 4.4.3
@@ -34618,6 +35661,8 @@ snapshots:
     dependencies:
       '@types/d3-interpolate': 3.0.4
       '@types/d3-selection': 3.0.11
+
+  '@types/dagre@0.7.54': {}
 
   '@types/esrecurse@4.3.1': {}
 
@@ -35403,6 +36448,11 @@ snapshots:
       d3-selection: 3.0.0
       d3-transition: 3.0.1(d3-selection@3.0.0)
 
+  dagre@0.8.5:
+    dependencies:
+      graphlib: 2.1.8
+      lodash: 4.18.1
+
   data-uri-to-buffer@4.0.1: {}
 
   date-fns@2.30.0:
@@ -35416,6 +36466,10 @@ snapshots:
   debug@2.6.9:
     dependencies:
       ms: 2.0.0
+
+  debug@4.3.7:
+    dependencies:
+      ms: 2.1.3
 
   debug@4.4.3:
     dependencies:
@@ -35896,6 +36950,10 @@ snapshots:
   gopd@1.2.0: {}
 
   graceful-fs@4.2.11: {}
+
+  graphlib@2.1.8:
+    dependencies:
+      lodash: 4.18.1
 
   handlebars@4.7.9:
     dependencies:
@@ -36841,6 +37899,10 @@ snapshots:
 
   pirates@4.0.7: {}
 
+  piscina@5.2.0:
+    optionalDependencies:
+      '@napi-rs/nice': 1.1.1
+
   pkg-dir@4.2.0:
     dependencies:
       find-up: 4.1.0
@@ -37273,6 +38335,20 @@ snapshots:
       debug: 4.4.3
     transitivePeerDependencies:
       - supports-color
+
+  socket.io@4.8.1:
+    dependencies:
+      accepts: 1.3.8
+      base64id: 2.0.0
+      cors: 2.8.6
+      debug: 4.3.7
+      engine.io: 6.6.9
+      socket.io-adapter: 2.5.8
+      socket.io-parser: 4.2.6
+    transitivePeerDependencies:
+      - bufferutil
+      - supports-color
+      - utf-8-validate
 
   socket.io@4.8.3:
     dependencies:

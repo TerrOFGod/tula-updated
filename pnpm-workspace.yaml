@@ -1,7 +1,5 @@
 packages:
-  - 'backend'
-  - 'frontend'
-  - 'shared'
+  - 'packages/*'
 
 allowBuilds:
   '@nestjs/core': true

@@ -26,11 +26,14 @@ jobs:
     - name: Install dependencies
       run: pnpm install --frozen-lockfile
 
+    - name: Build internal packages
+      run: pnpm --filter "@tula/*" build
+
     - name: Build backend
-      run: pnpm --filter backend build
+      run: pnpm --filter tula-backend build
 
     - name: Build frontend
-      run: pnpm --filter frontend build
+      run: pnpm --filter tula-platform build
 
     - name: Test backend
-      run: pnpm --filter backend test
+      run: pnpm --filter tula-backend test

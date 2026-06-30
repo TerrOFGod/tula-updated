@@ -27,7 +27,7 @@ importers:
         specifier: ^3.8.4
         version: 3.8.4
 
-  backend:
+  packages/backend:
     dependencies:
       '@nestjs/common':
         specifier: ^10.4.15
@@ -68,6 +68,21 @@ importers:
       '@opentelemetry/sdk-node':
         specifier: ^0.219.0
         version: 0.219.0(@opentelemetry/api@1.9.1)
+      '@tula/graph-engine':
+        specifier: workspace:*
+        version: link:../graph-engine
+      '@tula/shared-types':
+        specifier: workspace:*
+        version: link:../shared-types
+      '@tula/shared-utils':
+        specifier: workspace:*
+        version: link:../shared-utils
+      '@tula/simulation-engine':
+        specifier: workspace:*
+        version: link:../simulation-engine
+      '@tula/verification-engine':
+        specifier: workspace:*
+        version: link:../verification-engine
       bcrypt:
         specifier: ^6.0.0
         version: 6.0.0
@@ -113,9 +128,6 @@ importers:
       rxjs:
         specifier: ^7.8.1
         version: 7.8.2
-      shared:
-        specifier: workspace:*
-        version: link:../shared
       socket.io:
         specifier: ^4.8.3
         version: 4.8.3
@@ -178,7 +190,7 @@ importers:
         specifier: ^5.7.2
         version: 5.9.3
 
-  frontend:
+  packages/frontend:
     dependencies:
       '@neodrag/react':
         specifier: ^2.3.1
@@ -225,6 +237,18 @@ importers:
       '@tanstack/react-query':
         specifier: ^5.101.2
         version: 5.101.2(react@19.2.7)
+      '@tula/graph-engine':
+        specifier: workspace:*
+        version: link:../graph-engine
+      '@tula/shared-types':
+        specifier: workspace:*
+        version: link:../shared-types
+      '@tula/shared-utils':
+        specifier: workspace:*
+        version: link:../shared-utils
+      '@tula/simulation-engine':
+        specifier: workspace:*
+        version: link:../simulation-engine
       '@xyflow/react':
         specifier: ^12.4.2
         version: 12.11.1(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
@@ -261,9 +285,6 @@ importers:
       recharts:
         specifier: ^2.15.0
         version: 2.15.4(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
-      shared:
-        specifier: workspace:*
-        version: link:../shared
       socket.io-client:
         specifier: ^4.8.3
         version: 4.8.3
@@ -314,10 +335,71 @@ importers:
         specifier: ^5.7.2
         version: 5.9.3
 
-  shared:
+  packages/graph-engine:
+    dependencies:
+      '@tula/shared-types':
+        specifier: workspace:*
+        version: link:../shared-types
+      '@tula/shared-utils':
+        specifier: workspace:*
+        version: link:../shared-utils
+      '@xyflow/react':
+        specifier: ^12.4.2
+        version: 12.11.1(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
+      peggy:
+        specifier: ^4.0.2
+        version: 4.2.0
     devDependencies:
       typescript:
-        specifier: ^5.0.0
+        specifier: ^5.7.2
+        version: 5.9.3
+
+  packages/shared-schema:
+    devDependencies:
+      typescript:
+        specifier: ^5.7.2
+        version: 5.9.3
+
+  packages/shared-types:
+    devDependencies:
+      typescript:
+        specifier: ^5.7.2
+        version: 5.9.3
+
+  packages/shared-utils:
+    dependencies:
+      '@tula/shared-types':
+        specifier: workspace:*
+        version: link:../shared-types
+    devDependencies:
+      typescript:
+        specifier: ^5.7.2
+        version: 5.9.3
+
+  packages/simulation-engine:
+    dependencies:
+      '@tula/shared-types':
+        specifier: workspace:*
+        version: link:../shared-types
+      '@tula/shared-utils':
+        specifier: workspace:*
+        version: link:../shared-utils
+    devDependencies:
+      typescript:
+        specifier: ^5.7.2
+        version: 5.9.3
+
+  packages/verification-engine:
+    dependencies:
+      '@tula/shared-types':
+        specifier: workspace:*
+        version: link:../shared-types
+      '@tula/shared-utils':
+        specifier: workspace:*
+        version: link:../shared-utils
+    devDependencies:
+      typescript:
+        specifier: ^5.7.2
         version: 5.9.3
 
 packages:
