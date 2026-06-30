@@ -11,7 +11,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/shared/ui/tooltip';
-import { useStore } from "@/app/store/store";
+import { useStore } from "@/shared/store/store";
 
 interface DraggableNodeProps {
   className?: string;

@@ -1,7 +1,7 @@
 "use client";
 
 import { Panel } from "@xyflow/react";
-import { useSimulation } from '@/shared/simulation/tree/hooks/use-simulation';
+import { useSimulation } from '@/features/simulation/hooks/use-simulation';
 import { useAutoLayout } from "../hooks/use-auto-layout";
 import { Button } from '@/shared/ui/button';
 import { Switch } from '@/shared/ui/switch';

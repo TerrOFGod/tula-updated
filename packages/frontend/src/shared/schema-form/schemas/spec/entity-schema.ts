@@ -8,7 +8,7 @@ import {
   selectField,
 } from "../basics/basic-fields";
 
-import { GenerateEventGraphButton } from "@/app/features/node-details/components/generate-event-graph-button";
+import { GenerateEventGraphButton } from "@/features/node-details/components/generate-event-graph-button";
 
 export const entitySchema: NodeFormSchema = {
   nodeType: "entity",

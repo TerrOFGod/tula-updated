@@ -20,14 +20,8 @@
     ],
     "baseUrl": ".",
     "paths": {
-      "@tula/*": ["./src/*"],
-      "@store/*": ["./app/store/*"],
-      "@shared-config/*": ["./app/shared/config/*"],
-      "@shared-types/*": ["./app/shared/types/*"],
-      "@shared-utils/*": ["./app/shared/utils/*"],
-      "@shared-adapters/*": ["./app/shared/adapters/*"],
-      "@shared-hooks/*": ["./app/shared/hooks/*"],
-      "@schema/*": ["./lib/schema-form/*"]
+      "@/*": ["./src/*"],
+      "@tula/*": ["../*/src"]
     }
   },
   "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],

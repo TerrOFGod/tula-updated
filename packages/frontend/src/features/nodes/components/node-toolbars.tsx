@@ -1,7 +1,7 @@
 import React from 'react';
 import { EditableNameToolbar } from './editable-name-toolbar';
 import { NodeInfoToolbar } from './node-info-toolbar';
-import { InfoField } from '@/shared/node-info-fields';
+import { InfoField } from '@/entities/node/node-info-fields';
 
 interface NodeToolbarsProps {
   initialName?: string;

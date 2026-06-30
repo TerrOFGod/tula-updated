@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from "react";
-import { useStore } from "@store/store";
+import { useStore } from "@/shared/store/store";
 import { TemplateDefinition, TemplatePreview } from "../model/template.types";
 
 export const useTemplateLibrary = () => {

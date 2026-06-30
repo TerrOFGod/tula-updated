@@ -7,7 +7,7 @@ import { Save, X } from "lucide-react";
 import { useTemplateEditor, TemplateNodeKind } from "../hooks/use-template-editor";
 import { useTemplateExpander } from "../hooks/use-template-expander";
 import { TemplateCanvas } from "./template-canvas";
-import { NodeEditorProvider } from "@/app/features/nodes/context/node-editor-context";
+import { NodeEditorProvider } from "@/features/nodes/context/node-editor-context";
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
@@ -16,10 +16,10 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
 import { ScrollArea } from '@/shared/ui/scroll-area';
 import { Separator } from '@/shared/ui/separator';
 import { StructType } from '@tula/shared-types';
-import { getNodeTypeFromStruct } from "@/app/shared/config/node-config";
-import { useStore } from "@/app/store/store";
+import { getNodeTypeFromStruct } from "@/shared/config/node-config";
+import { useStore } from "@/shared/store/store";
 import { ActiveCanvasProvider } from '@/shared/active-canvas-context';
-import { NodeDetailsModal } from "@/app/features/node-details/node-details-modal";
+import { NodeDetailsModal } from "@/features/node-details/node-details-modal";
 
 export const TemplateEditorView = () => {
   const {

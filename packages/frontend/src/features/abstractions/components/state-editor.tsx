@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Button } from '@/shared/ui/button';
 import { Trash2 } from 'lucide-react';
 import { AbstractState, EntityAbstraction } from '../types';
-import { useStore } from '@/app/store/store';
+import { useStore } from '@/shared/store/store';
 import { AbstractStateType } from '@tula/shared-types';
 
 interface StateEditorProps {

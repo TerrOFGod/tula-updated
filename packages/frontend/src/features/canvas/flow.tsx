@@ -18,16 +18,16 @@ import { ArrowLeft } from "lucide-react";
 import { Button } from '@/shared/ui/button';
 import { Eraser } from "./components/eraser";
 import { Toolbar } from "./components/toolbar";
-import { useStore } from "@store/store";
-import { edgeTypes } from "@/app/features/edges";
-import { nodeTypes, useNodeDetails } from "@/app/features/nodes";
+import { useStore } from "@/shared/store/store";
+import { edgeTypes } from "@/features/edges";
+import { nodeTypes, useNodeDetails } from "@/features/nodes";
 
 import { markerEnd } from '@/shared/utils';
 import { NodeLibraryPanel } from "./components/node-library-panel";
-import { nodeConfig } from "@shared-config/node-config";
+import { nodeConfig } from "@/shared/config/node-config";
 import { UnifiedCanvasHud } from "./components/unified-canvas-hud";
 import { RightSidebarTrigger } from "./components/right-sidebar-trigger";
-import { authenticatedFetch } from '@/shared/api-client';
+import { authenticatedFetch } from '@/shared/api/api-client';
 
 import { NodeDetailsModal } from "../node-details/node-details-modal";
 import {

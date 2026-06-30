@@ -1,7 +1,7 @@
 // app/features/templates/hooks/use-template-expander.ts
 
 import { useCallback } from "react";
-import { useStore } from "@store/store";
+import { useStore } from "@/shared/store/store";
 import { Node, Edge } from "@xyflow/react";
 import { TemplateDefinition } from "../model/template.types";
 import { StructType } from '@tula/shared-types';

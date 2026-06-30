@@ -1,5 +1,5 @@
 // features/forms/model/form.model.ts
-import { AnyField, LeafField } from "@schema/types";
+import { AnyField, LeafField } from "@/shared/schema-form/types";
 
 /**
  * Проверяет, должно ли поле отображаться при текущих data.

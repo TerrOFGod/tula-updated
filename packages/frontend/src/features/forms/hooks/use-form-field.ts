@@ -1,6 +1,6 @@
 // features/forms/hooks/useFormField.ts
 import { useMemo } from "react";
-import { AnyField, LeafField } from "@schema/types";
+import { AnyField, LeafField } from "@/shared/schema-form/types";
 import { getFieldValue, isFieldVisible, isFieldDisabled } from "../model/form.model";
 
 export function useFormField(

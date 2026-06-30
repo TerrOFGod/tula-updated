@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 import dagre from "dagre";
-import { useStore } from "@/app/store/store";
+import { useStore } from "@/shared/store/store";
 
 export const useAutoLayout = () => {
   const nodes = useStore((state) => state.nodes);

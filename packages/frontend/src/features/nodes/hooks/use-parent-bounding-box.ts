@@ -1,7 +1,7 @@
 // app/features/nodes/hooks/use-parent-bounding-box.ts
 import { useEffect, useRef } from 'react';
 import { useReactFlow } from '@xyflow/react';
-import { useStore } from '@/app/store/store';
+import { useStore } from '@/shared/store/store';
 
 export const useParentBoundingBox = (parentId: string, enabled: boolean, padding = 20) => {
   const { getNodes, updateNodeData } = useStore();

@@ -1,6 +1,6 @@
 import { StateCreator } from 'zustand';
 import { nanoid } from 'nanoid/non-secure';
-import { EntityAbstraction, AbstractState, AbstractEvent } from '@/app/features/abstractions/types';
+import { EntityAbstraction, AbstractState, AbstractEvent } from '@/features/abstractions/types';
 
 export interface AbstractionSlice {
   abstractions: EntityAbstraction[];

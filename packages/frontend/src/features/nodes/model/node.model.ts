@@ -1,6 +1,6 @@
 import { StructType } from '@tula/shared-types';
 import { AnyNodeData, EntityNodeData } from './node.types';
-import { generateInfoFields, InfoField } from '@/shared/node-info-fields';
+import { generateInfoFields, InfoField } from '@/entities/node/node-info-fields';
 
 // Функция получения динамических размеров для Expanded Entity
 export const getExpandedNodeSize = (data: AnyNodeData, defaultMin = 200, defaultHeight = 150) => {

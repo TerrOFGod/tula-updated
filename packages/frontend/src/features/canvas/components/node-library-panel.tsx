@@ -1,20 +1,20 @@
 import { Panel, useReactFlow, XYPosition } from "@xyflow/react";
-import { useStore } from "@store/store";
+import { useStore } from "@/shared/store/store";
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/shared/ui/collapsible';
-import { DraggableNode } from "@/app/features/nodes/components/draggable-node";
+import { DraggableNode } from "@/features/nodes/components/draggable-node";
 import { BadgePlus, ChevronsUpDown } from "lucide-react";
 import { cn } from '@/shared/utils';
 import { nanoid } from "nanoid/non-secure";
 import { StructType } from '@tula/shared-types';
 import { Node } from "@xyflow/react";
-import { ErasableNodeData } from "@shared-types/xyflow";
+import { ErasableNodeData } from "@/shared/types/xyflow";
 import { useCallback } from "react";
-import { nodeConfig } from "@shared-config/node-config";
-import { isInsideFlow } from "@shared-utils/flow-position";
+import { nodeConfig } from "@/shared/config/node-config";
+import { isInsideFlow } from "@/shared/utils/flow-position";
 import { Card, CardContent } from '@/shared/ui/card';
 import { ScrollArea } from '@/shared/ui/scroll-area';
 import { Button } from '@/shared/ui/button';

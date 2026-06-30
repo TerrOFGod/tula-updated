@@ -1,8 +1,8 @@
 import { useCallback } from 'react';
 import { useReactFlow, XYPosition } from '@xyflow/react';
-import { useStore } from '@store/store';
+import { useStore } from '@/shared/store/store';
 import { StructType } from '@tula/shared-types';
-import { getFlowElement } from '@shared-adapters/dom.adapter';
+import { getFlowElement } from '@/shared/adapters/dom.adapter';
 
 export const useNodeDragDrop = () => {
   const { addNode } = useStore();

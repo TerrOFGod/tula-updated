@@ -1,7 +1,7 @@
 // app/features/abstractions/components/abstraction-concrete-config.tsx
 import React, { useCallback, useMemo, useState } from "react";
 import { z } from "zod";
-import { useStore } from "@/app/store/store";
+import { useStore } from "@/shared/store/store";
 import { Node } from "@xyflow/react";
 import { BaseNodeData } from "../../nodes/model/node.types";
 import {

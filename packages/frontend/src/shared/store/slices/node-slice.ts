@@ -9,9 +9,9 @@ import {
   addEdge,
 } from "@xyflow/react";
 import { nanoid } from "nanoid/non-secure";
-import { StateType } from "@shared-types/node-details-types";
+import { StateType } from "@/shared/types/node-details-types";
 import { Operator, Scope, ValueMode } from '@tula/shared-types';
-import { NodeCreatorRegistry } from "../../features/nodes/factories/node-creator.registry";
+import { NodeCreatorRegistry } from "@/features/nodes/factories/node-creator.registry";
 
 import { recalculateEdgesOptimalHandles } from "../helpers";
 

@@ -3,15 +3,15 @@
 "use client";
 
 import React from "react";
-import { DraggableNode } from "@/app/features/nodes/components/draggable-node";
+import { DraggableNode } from "@/features/nodes/components/draggable-node";
 import { TemplatePreview } from "../model/template.types";
 import { cn } from '@/shared/utils';
 import { Edit, Copy, Trash2 } from "lucide-react";
 import { Button } from '@/shared/ui/button';
-import { useStore } from "@store/store";
+import { useStore } from "@/shared/store/store";
 import { useTemplateInstantiation } from "../hooks/use-template-instantiation";
 import { XYPosition } from "@xyflow/react";
-import { isInsideFlow } from "@shared-utils/flow-position";
+import { isInsideFlow } from "@/shared/utils/flow-position";
 
 interface TemplateCardProps {
   template: TemplatePreview;

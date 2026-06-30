@@ -4,7 +4,7 @@ import { NodeView } from "./node-view";
 import { useNodeDetails } from "../hooks/use-node-details";
 import { AnyNode } from "../model/node.types";
 import { StructType } from '@tula/shared-types';
-import { useStore } from "@store/store";
+import { useStore } from "@/shared/store/store";
 import { useParentBoundingBox } from "../hooks/use-parent-bounding-box";
 
 interface SpecNodeViewProps {

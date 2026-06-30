@@ -4,7 +4,7 @@ import { nanoid } from "nanoid/non-secure";
 import {
   TemplateDefinition,
   TemplatePreview,
-} from "@/app/features/templates/model/template.types";
+} from "@/features/templates/model/template.types";
 import { StructType } from '@tula/shared-types';
 
 const DEMO_TEMPLATE: TemplateDefinition = {

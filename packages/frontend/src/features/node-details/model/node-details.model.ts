@@ -1,9 +1,9 @@
 // features/node-details/model/node-details.model.ts
-import { AnyField, NodeFormSchema } from "@schema/types";
-import { formSchemas } from "@schema/form-schemas";
+import { AnyField, NodeFormSchema } from "@/shared/schema-form/types";
+import { formSchemas } from "@/shared/schema-form/form-schemas";
 import { Node, XYPosition } from "@xyflow/react";
-import { AnyNodeData } from "@/app/features/nodes/model/node.types";
-import { StateType } from "@shared-types/node-details-types";
+import { AnyNodeData } from "@/features/nodes/model/node.types";
+import { StateType } from "@/shared/types/node-details-types";
 import { Operator, Scope, ValueMode } from '@tula/shared-types';
 
 // ------------- вспомогательная: рекурсивная замена listType опций -------------

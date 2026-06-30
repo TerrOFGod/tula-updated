@@ -12,16 +12,7 @@
     "baseUrl": ".",
     "jsx": "react-jsx",
     "paths": {
-      "@/lib/*": ["src/core/*"],
-      "@/*": ["../frontend/*"],
-      "@store/*": ["../frontend/app/store/*"],
-      "@shared-config/*": ["../frontend/app/shared/config/*"],
-      "@shared-types/*": ["../frontend/app/shared/types/*"],
-      "@shared-utils/*": ["../frontend/app/shared/utils/*"],
-      "@shared-adapters/*": ["../frontend/app/shared/adapters/*"],
-      "@shared-hooks/*": ["../frontend/app/shared/hooks/*"],
-      "@schema/*": ["../frontend/lib/schema-form/*"],
-      "@tula/*": ["../*/src"]
+      "@/lib/*": ["src/core/*"]
     },
     "incremental": true,
     "skipLibCheck": true,

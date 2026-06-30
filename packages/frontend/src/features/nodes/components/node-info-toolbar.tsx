@@ -1,7 +1,7 @@
 // app/components/nodes/common/node-info-toolbar.tsx
 import { NodeToolbar, Position } from '@xyflow/react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
-import { InfoField } from '@/shared/node-info-fields';
+import { InfoField } from '@/entities/node/node-info-fields';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/shared/ui/collapsible';
 
 interface NodeInfoToolbarProps {

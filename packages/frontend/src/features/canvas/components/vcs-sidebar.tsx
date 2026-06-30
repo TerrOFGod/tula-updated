@@ -1,9 +1,9 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { useStore } from "@/app/store/store";
+import { useStore } from "@/shared/store/store";
 import { useLocale } from '@/shared/i18n/locale-context';
-import { authenticatedFetch } from '@/shared/api-client';
+import { authenticatedFetch } from '@/shared/api/api-client';
 import { toast } from "sonner";
 import { Button } from '@/shared/ui/button';
 import { Textarea } from '@/shared/ui/textarea';

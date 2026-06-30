@@ -10,8 +10,8 @@ import {
   EdgeChange,
 } from "@xyflow/react";
 import { nanoid } from "nanoid/non-secure";
-import { useStore } from "@store/store";
-import { nodeConfig } from "@shared-config/node-config";
+import { useStore } from "@/shared/store/store";
+import { nodeConfig } from "@/shared/config/node-config";
 import { StructType } from '@tula/shared-types';
 import {
   TemplateDefinition,

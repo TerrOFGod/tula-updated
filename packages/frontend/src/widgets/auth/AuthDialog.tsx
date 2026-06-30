@@ -1,11 +1,11 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../ui/dialog';
-import { Input } from '../ui/input';
-import { Button } from '../ui/button';
-import { Label } from '../ui/label';
-import { setAuthToken } from '@/shared/api-client';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/shared/ui/dialog';
+import { Input } from '@/shared/ui/input';
+import { Button } from '@/shared/ui/button';
+import { Label } from '@/shared/ui/label';
+import { setAuthToken } from '@/shared/api/api-client';
 import { cn } from '@/shared/utils';
 import { Loader2 } from 'lucide-react';
 

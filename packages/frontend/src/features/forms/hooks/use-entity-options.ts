@@ -1,6 +1,6 @@
 // app/features/forms/hooks/use-entity-options.ts
 import { useMemo } from 'react';
-import { useStore } from '@store/store';
+import { useStore } from '@/shared/store/store';
 
 interface NodeWithStates {
   id: string;

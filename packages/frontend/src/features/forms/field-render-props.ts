@@ -1,4 +1,4 @@
-import { LeafField } from "@schema/types";
+import { LeafField } from "@/shared/schema-form/types";
 
 export type FieldRendererProps = {
   field: LeafField;

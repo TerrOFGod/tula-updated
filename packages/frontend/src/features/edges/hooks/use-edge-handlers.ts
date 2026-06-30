@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { useReactFlow } from '@xyflow/react';
 import { PositionHandler } from '../model/edge.types';
-import { useStore } from '@store/store';
+import { useStore } from '@/shared/store/store';
 
 export const useEdgeHandlers = (edgeId: string) => {
   const { screenToFlowPosition } = useReactFlow();

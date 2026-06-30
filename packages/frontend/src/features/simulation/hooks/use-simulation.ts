@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { useStore } from "@store/store";
-import { authenticatedFetch } from "@/lib/api-client";
+import { useStore } from "@/shared/store/store";
+import { authenticatedFetch } from "@/shared/api/api-client";
 import { io, Socket } from "socket.io-client";
-import { edgeAnimationBus } from "@/app/features/edges/edge-animation-bus";
-import { TreeAnimator } from "../tree-runtime";
-import { StepResult, TransferTreeNode } from "shared";
+import { edgeAnimationBus } from "@/features/edges/edge-animation-bus";
+import { TreeAnimator } from "@tula/simulation-engine";
+import { StepResult, TransferTreeNode } from "@tula/shared-types";
 
 const ANIMATION_DURATION = 1000;
 

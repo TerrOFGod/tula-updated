@@ -1,5 +1,5 @@
 import React from 'react';
-import ClickableBaseEdge from '@/app/features/edges/components/clickable-base-edge';
+import ClickableBaseEdge from '@/features/edges/components/clickable-base-edge';
 
 interface EdgeViewProps {
   segments: string[];

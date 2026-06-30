@@ -1,6 +1,6 @@
 // lib/node-info-fields.ts
 import { StructType } from '@tula/shared-types';
-import { ErasableNodeData } from '@shared-types/xyflow';
+import { ErasableNodeData } from '@/shared/types/xyflow';
 
 export type InfoField =
   | { key: string; value: string | number; collapsible?: false }

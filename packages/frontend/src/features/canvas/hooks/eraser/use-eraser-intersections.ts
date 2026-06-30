@@ -1,6 +1,6 @@
-import { ErasableNode, ErasableEdge } from "@shared-types/xyflow";
-import { polylineIntersectsRectangle, pathsIntersect } from "@shared-utils/utils";
-import { getEdgePathElement } from "@shared-adapters/dom.adapter";
+import { ErasableNode, ErasableEdge } from "@/shared/types/xyflow";
+import { polylineIntersectsRectangle, pathsIntersect } from "@/shared/utils/utils";
+import { getEdgePathElement } from "@/shared/adapters/dom.adapter";
 
 type PathPoints = ([number, number] | [number, number, number])[];
 

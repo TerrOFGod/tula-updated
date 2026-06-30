@@ -1,4 +1,4 @@
-import { ArraySubFormSchema, LeafField } from "@schema/types";
+import { ArraySubFormSchema, LeafField } from "@/shared/schema-form/types";
 import { Plus, Sparkles, Trash2 } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardContent } from '@/shared/ui/card';
 import { Label } from '@/shared/ui/label';

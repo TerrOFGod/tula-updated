@@ -1,7 +1,7 @@
 "use client";
 
 import { Button } from '@/shared/ui/button';
-import { useStore } from "@store/store";
+import { useStore } from "@/shared/store/store";
 import { FieldRendererProps } from "../../field-render-props";
 import { Operator, Scope, ValueMode } from '@tula/shared-types';
 

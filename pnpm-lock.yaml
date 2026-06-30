@@ -397,6 +397,12 @@ importers:
       '@tula/shared-utils':
         specifier: workspace:*
         version: link:../shared-utils
+      '@tula/simulation-engine':
+        specifier: workspace:*
+        version: link:../simulation-engine
+      '@xyflow/react':
+        specifier: ^12.4.2
+        version: 12.11.1(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
     devDependencies:
       typescript:
         specifier: ^5.7.2

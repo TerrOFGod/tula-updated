@@ -1,11 +1,11 @@
 import { XYPosition } from "@xyflow/react";
 import { useCallback } from "react";
-import { DraggableNode } from "@/app/features/nodes/components/draggable-node";
+import { DraggableNode } from "@/features/nodes/components/draggable-node";
 
 import { cn } from '@/shared/utils';
-import { useStore } from "@store/store";
-import { nodeConfig } from "@shared-config/node-config";
-import { isInsideFlow } from "@shared-utils/flow-position";
+import { useStore } from "@/shared/store/store";
+import { nodeConfig } from "@/shared/config/node-config";
+import { isInsideFlow } from "@/shared/utils/flow-position";
 import {
   Sidebar,
   SidebarContent,

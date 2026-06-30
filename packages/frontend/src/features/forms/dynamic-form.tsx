@@ -1,5 +1,5 @@
 import React from "react";
-import type { AnyField } from "@schema/types";
+import type { AnyField } from "@/shared/schema-form/types";
 
 import { TabsFieldRenderer } from "./components/renderers/tabs-field-renderer";
 import { ArraySubFormRenderer } from "./components/renderers/array-sub-form-renderer";

@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { LeafField } from "@schema/types";
+import { LeafField } from "@/shared/schema-form/types";
 
 type Option = { value: string; label: string };
 

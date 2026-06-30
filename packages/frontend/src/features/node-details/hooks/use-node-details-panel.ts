@@ -1,7 +1,7 @@
 import { useMemo, useCallback } from "react";
-import { useStore } from "@store/store";
-import { useNodeDetails } from "@shared-hooks/node-details/use-node-details";
-import { useNodeEditor } from "@/app/features/nodes/context/node-editor-context";
+import { useStore } from "@/shared/store/store";
+import { useNodeDetails } from "@/shared/hooks/node-details/use-node-details";
+import { useNodeEditor } from "@/features/nodes/context/node-editor-context";
 import { buildSchema, buildContext } from "../model/node-details.model";
 
 // Stable no-op functions to prevent recreation on each render

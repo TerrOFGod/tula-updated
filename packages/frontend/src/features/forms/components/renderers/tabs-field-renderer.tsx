@@ -1,4 +1,4 @@
-import { TabsFieldSchema } from "@schema/types";
+import { TabsFieldSchema } from "@/shared/schema-form/types";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/shared/ui/tabs';
 import { DynamicForm } from "../../dynamic-form";
 

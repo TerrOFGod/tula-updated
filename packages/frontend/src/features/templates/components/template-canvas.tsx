@@ -19,11 +19,11 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 
-import { nodeTypes as globalNodeTypes } from "@/app/features/nodes";
-import { edgeTypes } from "@/app/features/edges";
+import { nodeTypes as globalNodeTypes } from "@/features/nodes";
+import { edgeTypes } from "@/features/edges";
 import { StructType } from '@tula/shared-types';
 import { nanoid } from "nanoid";
-import { useStore } from "@/app/store/store";
+import { useStore } from "@/shared/store/store";
 import { NodeLibraryPanel } from "../../canvas/components/node-library-panel";
 import { UnifiedCanvasHud } from "../../canvas/components/unified-canvas-hud";
 import { Eraser } from "../../canvas/components/eraser";

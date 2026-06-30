@@ -1,6 +1,6 @@
 import { Node } from '@xyflow/react';
 import { StructType } from '@tula/shared-types';
-import { StateType, EventType } from '@shared-types/node-details-types';
+import { StateType, EventType } from '@/shared/types/node-details-types';
 import { AbstractStateType, EndType, GateType } from '@tula/shared-types';
 
 // Базовые данные для любого узла

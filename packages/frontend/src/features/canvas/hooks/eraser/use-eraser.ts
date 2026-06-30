@@ -1,6 +1,6 @@
 import { useRef, useCallback } from "react";
 import { useReactFlow, useStore as useReactFlowStore, type ReactFlowState } from "@xyflow/react";
-import { ErasableNode, ErasableEdge } from "@shared-types/xyflow";
+import { ErasableNode, ErasableEdge } from "@/shared/types/xyflow";
 import { useEraserIntersections, type IntersectionData } from "./use-eraser-intersections";
 
 type TimestampedPoint = {

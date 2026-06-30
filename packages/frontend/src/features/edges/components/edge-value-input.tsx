@@ -3,8 +3,9 @@ import { EdgeLabelRenderer } from "@xyflow/react";
 import { Input } from '@/shared/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
 import { Button } from '@/shared/ui/button';
-import { EdgeSubtype, resolveEdgeValue } from '@tula/shared-types';
-import { useStore } from "@/app/store/store";
+import { EdgeSubtype } from '@tula/shared-types';
+import { resolveEdgeValue } from '@tula/shared-utils';
+import { useStore } from "@/shared/store/store";
 import { StructType } from '@tula/shared-types';
 
 interface EdgeValueInputProps {

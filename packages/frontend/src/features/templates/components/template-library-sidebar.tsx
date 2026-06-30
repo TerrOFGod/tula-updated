@@ -4,7 +4,7 @@ import { useCallback } from "react";
 import { Plus, Library, PanelRightClose, PanelRightOpen } from "lucide-react";
 import { useTemplateLibrary } from "../hooks/use-template-library";
 import { TemplateCard } from "./template-card";
-import { useStore } from "@/app/store/store";
+import { useStore } from "@/shared/store/store";
 import {
   Sidebar,
   SidebarContent,

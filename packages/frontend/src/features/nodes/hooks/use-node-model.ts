@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { AnyNode, AnyNodeData } from '../model/node.types';
 import { getExpandedNodeSize, getNodeInfoFields } from '../model/node.model';
-import { nodeConfig } from '@/app/shared/config/node-config';
+import { nodeConfig } from '@/shared/config/node-config';
 
 export const useNodeModel = (node: AnyNode, selected: boolean) => {
   const data = node.data;

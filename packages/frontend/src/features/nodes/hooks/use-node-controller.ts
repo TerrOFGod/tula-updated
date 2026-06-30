@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 import { useNodeDetails } from "../hooks/use-node-details";
-import { useStore } from "@store/store";
+import { useStore } from "@/shared/store/store";
 
 export const useNodeController = (nodeId: string, nodeType?: string) => {
   const { openDetails } = useNodeDetails();
