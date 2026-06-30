@@ -50,8 +50,8 @@ export const EdgeValueInput: React.FC<EdgeValueInputProps> = ({
           min={1}
           value={String(data?.value ?? 1)}
           onChange={(e) => onUpdate({ value: parseFloat(e.target.value) || 1 })}
-          className="h-7 w-14 text-center border-slate-200 focus:border-blue-500 rounded font-semibold text-xs focus:ring-1 focus:ring-blue-500"
-          placeholder="Rate"
+          className="h-6 w-12 text-center bg-transparent border-transparent focus:border-transparent focus:ring-0 rounded-none font-bold text-sm shadow-none p-0 text-slate-800"
+          placeholder="1"
         />
       );
     } else {
@@ -59,7 +59,7 @@ export const EdgeValueInput: React.FC<EdgeValueInputProps> = ({
       return (
         <span
           title="Inherited rate"
-          className="flex h-7 items-center justify-center rounded bg-slate-50 border border-slate-200 px-2 text-xs font-semibold text-slate-600 shadow-sm"
+          className="flex h-6 items-center justify-center bg-transparent text-sm font-bold text-slate-800 shadow-none px-1"
         >
           {resolvedValue}
         </span>
@@ -71,7 +71,7 @@ export const EdgeValueInput: React.FC<EdgeValueInputProps> = ({
     if (subtype === EdgeSubtype.Probabilistic) {
       return (
         <div className="flex items-center gap-1">
-          <span className="text-[10px] font-medium text-slate-400">p:</span>
+          <span className="text-[10px] font-medium text-slate-500">p:</span>
           <Input
             type="number"
             min={0}
@@ -79,7 +79,7 @@ export const EdgeValueInput: React.FC<EdgeValueInputProps> = ({
             step={0.01}
             value={String(data?.probabilityValue ?? 0.5)}
             onChange={(e) => onUpdate({ probabilityValue: parseFloat(e.target.value) || 0 })}
-            className="h-7 w-14 text-center border-slate-200 rounded text-xs"
+            className="h-6 w-12 text-center bg-transparent border-transparent focus:border-transparent focus:ring-0 shadow-none rounded-none text-xs p-0 text-slate-800"
           />
         </div>
       );
@@ -93,8 +93,8 @@ export const EdgeValueInput: React.FC<EdgeValueInputProps> = ({
             <Input
               value={String(data?.conditionValue ?? "")}
               onChange={(e) => onUpdate({ conditionValue: e.target.value })}
-              placeholder="e.g., x > 5"
-              className="h-7 w-28 text-center border-slate-200 rounded text-xs"
+              placeholder="x > 5"
+              className="h-6 w-20 text-center bg-transparent border-transparent focus:border-transparent focus:ring-0 shadow-none rounded-none text-xs p-0 text-slate-800"
             />
           ) : (
             <div className="flex items-center">
@@ -102,7 +102,7 @@ export const EdgeValueInput: React.FC<EdgeValueInputProps> = ({
                 value={String(data?.conditionOperator ?? "==")}
                 onValueChange={(v: string) => onUpdate({ conditionOperator: v })}
               >
-                <SelectTrigger className="h-7 w-14 rounded-r-none border-slate-200 text-xs">
+                <SelectTrigger className="h-6 w-12 bg-transparent border-transparent focus:ring-0 shadow-none rounded-none text-xs p-0 text-slate-800 font-bold justify-center">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent className="min-w-[4rem]">
@@ -116,14 +116,14 @@ export const EdgeValueInput: React.FC<EdgeValueInputProps> = ({
               <Input
                 value={String(data?.conditionValue ?? "")}
                 onChange={(e) => onUpdate({ conditionValue: e.target.value })}
-                className="h-7 w-16 rounded-l-none border-l-0 border-slate-200 text-center text-xs"
+                className="h-6 w-12 text-center bg-transparent border-transparent focus:border-transparent focus:ring-0 shadow-none rounded-none text-xs p-0 text-slate-800"
               />
             </div>
           )}
           <Button
             size="sm"
             variant="ghost"
-            className="h-7 px-1.5 text-xs text-slate-400 hover:text-slate-600"
+            className="h-6 px-1 text-xs text-slate-400 hover:text-slate-600 hover:bg-transparent"
             onClick={() => onUpdate({ conditionMode: isCustom ? "default" : "custom" })}
           >
             {isCustom ? "↺" : "✏️"}
@@ -139,11 +139,11 @@ export const EdgeValueInput: React.FC<EdgeValueInputProps> = ({
       <div
         style={{
           position: "absolute",
-          transform: `translate(-50%, -50%) translate(${x}px,${y}px)`,
+          transform: `translate(-50%, -100%) translate(${x}px,${y}px)`, // Lifted slightly above (-100%)
           pointerEvents: "all",
           zIndex: 1001,
         }}
-        className="nodrag nopan flex items-center gap-1.5 bg-white/95 backdrop-blur-sm p-1 rounded-md border border-slate-200/90 shadow-sm shadow-slate-100/50"
+        className="nodrag nopan flex items-center justify-center gap-1 p-0.5 bg-transparent"
       >
         {renderValueField()}
         {renderSubtypeFields()}

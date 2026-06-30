@@ -2,6 +2,7 @@
 
 import { Panel } from "@xyflow/react";
 import { useSimulation } from "@/lib/simulation/tree/hooks/use-simulation";
+import { useAutoLayout } from "../hooks/use-auto-layout";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
@@ -11,7 +12,8 @@ import {
   SkipForward, 
   Eraser, 
   MousePointerClick,
-  RotateCcw
+  RotateCcw,
+  Wand2
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -35,17 +37,36 @@ export const UnifiedCanvasHud = ({
 }: UnifiedCanvasHudProps) => {
   const { start, stop, step, reset, isRunning, isAnimating } = useSimulation();
   const { locale, setLocale, t } = useLocale();
+  const { applyLayout } = useAutoLayout();
 
   return (
     <Panel position="top-left" className={cn("z-50 animate-scale-in", className)}>
       <div className="flex items-center gap-4 rounded-full border border-neutral-200/80 bg-white/75 px-4 py-2 shadow-[0_8px_30px_rgb(0,0,0,0.06)] backdrop-blur-md transition-all duration-300 hover:bg-white/90">
         
-        {/* SECTION 1: Canvas Mode Toggle */}
+        {/* SECTION 1: Canvas Mode Toggle & Layout */}
         <div className="flex items-center gap-2 border-r border-neutral-200/80 pr-4">
           <TooltipProvider delayDuration={150}>
+            {/* Auto-Layout Button */}
             <Tooltip>
               <TooltipTrigger asChild>
-                <div className="flex items-center gap-2">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => applyLayout("LR")}
+                  className="h-8 w-8 rounded-full hover:bg-indigo-50 hover:text-indigo-600"
+                >
+                  <Wand2 className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom" className="text-xs">
+                <span>Auto-Layout (Magic)</span>
+              </TooltipContent>
+            </Tooltip>
+
+            {/* Canvas Mode Toggle */}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <div className="flex items-center gap-2 ml-1">
                   <Switch
                     id="hud-canvas-mode"
                     checked={isEraserActive}

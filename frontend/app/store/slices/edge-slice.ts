@@ -10,6 +10,7 @@ import {
   reconnectEdge,
 } from "@xyflow/react";
 import { StateCreator } from "zustand";
+import { recalculateEdgesOptimalHandles } from "../helpers";
 
 export interface EdgeSlice {
   nodes: Node[];
@@ -32,12 +33,12 @@ export const createEdgeSlice: StateCreator<EdgeSlice> = (set, get) => ({
   setResolvedEdgeValues: (values) => set({ resolvedEdgeValues: values }),
 
   setEdges: (updater) =>
-    set((state) => ({
-      edges:
-        typeof updater === "function"
-          ? updater(state.edges)
-          : updater,
-    })),
+    set((state) => {
+      const newEdgesPayload = typeof updater === "function" ? updater(state.edges) : updater;
+      // Recalculate optimal handles for the incoming edges using the current nodes in state
+      const recalculatedEdges = recalculateEdgesOptimalHandles(get().nodes, newEdgesPayload);
+      return { edges: recalculatedEdges };
+    }),
 
   onEdgesChange: (changes) => 
     set( (state) => ({

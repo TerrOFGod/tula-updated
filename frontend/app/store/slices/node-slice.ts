@@ -13,6 +13,8 @@ import { StateType } from "@shared-types/node-details-types";
 import { Operator, Scope, ValueMode } from "shared";
 import { NodeCreatorRegistry } from "../../features/nodes/factories/node-creator.registry";
 
+import { recalculateEdgesOptimalHandles } from "../helpers";
+
 export interface NodeSlice {
   nodes: Node[];
   edges: Edge[];
@@ -73,9 +75,18 @@ export const createNodeSlice: StateCreator<NodeSlice> = (set, get, api) => ({
   },
   setNodes: (updater) =>{
     console.log("🔴 GLOBAL setNodes called", updater);
-    set((state) => ({
-      nodes: typeof updater === "function" ? updater(state.nodes) : updater,
-    }))},
+    set((state) => {
+      const newNodes = typeof updater === "function" ? updater(state.nodes) : updater;
+      // When nodes are strictly set (e.g. loading from VCS), we should recalculate optimal edges 
+      // based on these new nodes and the *current* edges.
+      // But wait, what if the edges haven't been updated yet? 
+      // The edge-slice `setEdges` will ALSO recalculate!
+      return { 
+        nodes: newNodes, 
+        edges: recalculateEdgesOptimalHandles(newNodes, state.edges) 
+      };
+    });
+  },
 
   onNodesChange: (changes) =>
     set((state) => {
@@ -83,35 +94,8 @@ export const createNodeSlice: StateCreator<NodeSlice> = (set, get, api) => ({
       const positionChanged = changes.some(c => c.type === 'position' && c.position);
       
       if (positionChanged) {
-        let edgesUpdated = false;
-        const newEdges = state.edges.map(edge => {
-          const sourceNode = newNodes.find(n => n.id === edge.source);
-          const targetNode = newNodes.find(n => n.id === edge.target);
-          
-          if (sourceNode && targetNode) {
-            const dx = (targetNode.position.x) - (sourceNode.position.x);
-            const dy = (targetNode.position.y) - (sourceNode.position.y);
-            
-            let sourceHandle = edge.sourceHandle;
-            let targetHandle = edge.targetHandle;
-            
-            if (Math.abs(dx) > Math.abs(dy)) {
-              sourceHandle = dx > 0 ? 'right' : 'left';
-              targetHandle = dx > 0 ? 'left' : 'right';
-            } else {
-              sourceHandle = dy > 0 ? 'bottom' : 'top';
-              targetHandle = dy > 0 ? 'top' : 'bottom';
-            }
-            
-            if (edge.sourceHandle !== sourceHandle || edge.targetHandle !== targetHandle) {
-              edgesUpdated = true;
-              return { ...edge, sourceHandle, targetHandle };
-            }
-          }
-          return edge;
-        });
-        
-        if (edgesUpdated) {
+        const newEdges = recalculateEdgesOptimalHandles(newNodes, state.edges);
+        if (newEdges !== state.edges) {
           return { nodes: newNodes, edges: newEdges };
         }
       }
@@ -530,8 +514,8 @@ export const createNodeSlice: StateCreator<NodeSlice> = (set, get, api) => ({
   },
 
   updateNodes: (updates) => {
-    set((state) => ({
-      nodes: state.nodes.map((node) => {
+    set((state) => {
+      const newNodes = state.nodes.map((node) => {
         const update = updates.find((u) => u.id === node.id);
         if (update) {
           return {
@@ -543,8 +527,12 @@ export const createNodeSlice: StateCreator<NodeSlice> = (set, get, api) => ({
           };
         }
         return node;
-      }),
-    }));
+      });
+      return { 
+        nodes: newNodes,
+        edges: recalculateEdgesOptimalHandles(newNodes, state.edges)
+      };
+    });
   },
 
   applyDeadlockHighlight: (deadlockedNodeIds: string[], deadlockedEdgeIds: string[]) => {
