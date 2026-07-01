@@ -9,7 +9,7 @@ import { useNodeController } from "../hooks/use-node-controller";
 import { NodeToolbars } from "./node-toolbars";
 import { StructType } from '@tula/shared-types';
 import { useStore } from "@/shared/store/store";
-import { useNodeEditor } from "../context/node-editor-context";
+import { useNodeEditor } from "@/entities/node/context/node-editor-context";
 
 interface NodeViewProps {
   node: AnyNode;

@@ -1,8 +1,8 @@
 "use client";
 
-import { Button } from '@/shared/ui/button';
-import { useStore } from "@/shared/store/store";
-import { Operator, Scope, ValueMode } from '@tula/shared-types';
+import { Scope, ValueMode, Operator } from "@tula/shared-types";
+import { useNodeActions } from "@/features/nodes/hooks/use-node-actions";
+import { Button } from "@/shared/ui/button";
 
 interface GenerateEventGraphButtonProps {
   data: Record<string, unknown>;
@@ -12,7 +12,7 @@ interface GenerateEventGraphButtonProps {
 }
 
 export const GenerateEventGraphButton: React.FC<GenerateEventGraphButtonProps> = ({ data, context }) => {
-  const addEventSubgraph = useStore((state) => state.addEventSubgraph);
+  const { addEventSubgraph } = useNodeActions();
   const nodeId = context?.nodeId;
 
   const handleClick = () => {

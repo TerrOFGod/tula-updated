@@ -1,8 +1,9 @@
 import { useMemo, useCallback } from "react";
 import { useStore } from "@/shared/store/store";
 import { useNodeDetails } from "@/shared/hooks/node-details/use-node-details";
-import { useNodeEditor } from "@/features/nodes/context/node-editor-context";
+import { useNodeEditor } from "@/entities/node/context/node-editor-context";
 import { buildSchema, buildContext } from "../model/node-details.model";
+import { useNodeActions } from "@/features/nodes/hooks/use-node-actions";
 
 // Stable no-op functions to prevent recreation on each render
 const NOOP = () => {};
@@ -18,8 +19,7 @@ export function useNodeDetailsPanel() {
   const globalUpdateNodeData = useStore((state) => state.updateNodeData);
   const globalDeleteNode = useStore((state) => state.deleteNode);
   const globalGetNodes = useStore((state) => state.getNodes);
-  const globalCreateChildPool = useStore((state) => state.createChildPool);
-  const globalAddEventSubgraph = useStore((state) => state.addEventSubgraph);
+  const { createChildPool: globalCreateChildPool, addEventSubgraph: globalAddEventSubgraph } = useNodeActions();
 
   // Memoize node for template mode (avoid recomputing on every render if nodes array unchanged)
   const templateNode = useMemo(() => {

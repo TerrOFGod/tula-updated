@@ -1,12 +1,12 @@
 "use client";
 
 import { Button } from '@/shared/ui/button';
-import { useStore } from "@/shared/store/store";
 import { FieldRendererProps } from "../../field-render-props";
 import { Operator, Scope, ValueMode } from '@tula/shared-types';
+import { useNodeActions } from "@/features/nodes/hooks/use-node-actions";
 
 export const GenerateEventGraphField = ({ data, context }: FieldRendererProps) => {
-  const addEventSubgraph = useStore((state) => state.addEventSubgraph);
+  const { addEventSubgraph } = useNodeActions();
   const nodeId = (context as { nodeId?: string } | undefined)?.nodeId;
 
   console.log("GenerateEventGraphField data", data);

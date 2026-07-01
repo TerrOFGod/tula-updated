@@ -4,6 +4,7 @@ import { DraggableNode } from "@/features/nodes/components/draggable-node";
 
 import { cn } from '@/shared/utils';
 import { useStore } from "@/shared/store/store";
+import { useNodeActions } from "@/features/nodes/hooks/use-node-actions";
 import { nodeConfig } from "@/shared/config/node-config";
 import { isInsideFlow } from "@/shared/utils/flow-position";
 import {
@@ -17,6 +18,7 @@ import {
 } from '@/shared/ui/sidebar';
 
 export function Toolbar() {
+  const { addNode: storeAddNode } = useNodeActions();
   const nodeCategories = {
     TULA: [
       "source",
@@ -37,18 +39,12 @@ export function Toolbar() {
       console.log("handleNodeDrop", nodeTypeKey, screenPosition);
 
       const state = useStore.getState();
-      const selectedTab = state.selectedTab;
-      const isSimulation = selectedTab === "simulation";
 
-      console.log("isSimulation", isSimulation);
-
-      const screenToFlowPosition = isSimulation
-        ? state.simulationScreenToFlowPosition
-        : state.templateScreenToFlowPosition;
-      const addNode = isSimulation ? state.simulationAddNode : state.templateAddNode;
+      const screenToFlowPosition = state.simulationScreenToFlowPosition;
+      const addNode = state.simulationAddNode;
 
       if (!screenToFlowPosition || !addNode) {
-        console.warn(`Missing ${isSimulation ? "simulation" : "template"} functions`);
+        console.warn(`Missing simulation functions`);
         return;
       }
 
@@ -61,7 +57,7 @@ export function Toolbar() {
       const struct = nodeConfig[nodeTypeKey]?.struct;
       console.log("struct", struct);
       if (struct !== undefined && addNode) {
-        console.log(`🟢 Toolbar using ${isSimulation ? 'SIMULATION' : 'TEMPLATE'} addNode`, addNode);
+        console.log(`🟢 Toolbar using SIMULATION addNode`, addNode);
         addNode(struct, position);
       }
     },

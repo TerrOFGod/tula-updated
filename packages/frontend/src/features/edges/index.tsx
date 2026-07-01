@@ -151,8 +151,6 @@ export const PositionableEdge = memo<EdgeProps>((props) => {
   return true;
 });
 
-export default PositionableEdge;
-
 export const edgeTypes = {
   "positionable-edge": PositionableEdge,
 };

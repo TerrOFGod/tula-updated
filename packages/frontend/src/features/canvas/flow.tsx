@@ -19,6 +19,7 @@ import { Button } from '@/shared/ui/button';
 import { Eraser } from "./components/eraser";
 import { Toolbar } from "./components/toolbar";
 import { useStore } from "@/shared/store/store";
+import { useNodeActions } from "@/features/nodes/hooks/use-node-actions";
 import { edgeTypes } from "@/features/edges";
 import { nodeTypes, useNodeDetails } from "@/features/nodes";
 
@@ -68,7 +69,6 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
   const {
     nodes,
     edges,
-    addNode,
     onNodesChange,
     onConnect,
     onEdgesChange,
@@ -76,6 +76,8 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
     setSimulationScreenToFlowPosition,
     setSimulationAddNode,
   } = useStore();
+
+  const { addNode } = useNodeActions();
 
   const [isEraserActive, setIsEraserActive] = useState(false);
 
@@ -229,6 +231,10 @@ export default function FlowWrapper({ graphId, onBack }: { graphId?: string | nu
   const setEdges = useStore((s) => s.setEdges);
   const nodes = useStore((s) => s.nodes);
   const edges = useStore((s) => s.edges);
+  const clearDeadlockHighlight = useStore((state) => state.clearDeadlockHighlight);
+  const clearLouvainClustering = useStore((state) => state.clearLouvainClustering);
+  const clearVerificationHighlight = useStore((state) => state.clearVerificationHighlight);
+  const { addNode } = useNodeActions();
   const [loading, setLoading] = useState(false);
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'error' | ''>('');
 

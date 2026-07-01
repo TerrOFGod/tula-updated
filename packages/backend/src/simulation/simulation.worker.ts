@@ -2,10 +2,11 @@ import { detectDeadlocks as runDeadlockDetection } from '@tula/graph-engine';
 import { runCommunityDetection } from '@tula/graph-engine';
 import { parseScenario } from '@tula/graph-engine';
 import { analyzeReachability } from '@tula/graph-engine';
+import { Node, Edge } from '@xyflow/react';
 
 // These functions will be executed in a separate Worker Thread by Piscina.
 
-export function detectDeadlocks({ nodes, edges }: { nodes: any[]; edges: any[] }) {
+export function detectDeadlocks({ nodes, edges }: { nodes: Node[]; edges: Edge[] }) {
   const result = runDeadlockDetection(nodes, edges);
   return {
     cycles: result.cycles,
@@ -14,12 +15,12 @@ export function detectDeadlocks({ nodes, edges }: { nodes: any[]; edges: any[] }
   };
 }
 
-export function computeModularity({ nodes, edges }: { nodes: any[]; edges: any[] }) {
+export function computeModularity({ nodes, edges }: { nodes: Node[]; edges: Edge[] }) {
   const clusters = runCommunityDetection(nodes, edges);
   return { clusters };
 }
 
-export function analyzeScenario({ nodes, edges, scenarioScript }: { nodes: any[]; edges: any[]; scenarioScript: string }) {
+export function analyzeScenario({ nodes, edges, scenarioScript }: { nodes: Node[]; edges: Edge[]; scenarioScript: string }) {
   const graph = parseScenario(scenarioScript);
   return analyzeReachability(graph);
 }

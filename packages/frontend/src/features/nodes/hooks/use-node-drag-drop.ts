@@ -1,11 +1,12 @@
 import { useCallback } from 'react';
 import { useReactFlow, XYPosition } from '@xyflow/react';
 import { useStore } from '@/shared/store/store';
+import { useNodeActions } from './use-node-actions';
 import { StructType } from '@tula/shared-types';
 import { getFlowElement } from '@/shared/adapters/dom.adapter';
 
 export const useNodeDragDrop = () => {
-  const { addNode } = useStore();
+  const { addNode } = useNodeActions();
   const { screenToFlowPosition } = useReactFlow();
 
   const handleDrop = useCallback(

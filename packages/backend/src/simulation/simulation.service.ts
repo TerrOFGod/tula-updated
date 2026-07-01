@@ -12,9 +12,6 @@ import { parseScenario } from '@tula/graph-engine';
 import { analyzeReachability } from '@tula/graph-engine';
 
 import { Node, Edge } from '@xyflow/react';
-import * as path from 'path';
-const Piscina = require('piscina');
-
 @Injectable()
 export class SimulationService {
   /**
@@ -96,40 +93,6 @@ export class SimulationService {
       time: engine.getTime(),
       resolvedEdgeValues,
     };
-  }
-
-  private piscina: any;
-
-  constructor() {
-    const isTsNode = process.execArgv.some((arg) => arg.includes('ts-node')) || process.env.NODE_ENV === 'test';
-    const workerExt = isTsNode ? '.ts' : '.js';
-    const workerPath = path.resolve(__dirname, `simulation.worker${workerExt}`);
-
-    this.piscina = new Piscina({
-      filename: workerPath,
-      execArgv: isTsNode ? ['-r', 'ts-node/register', '-r', 'tsconfig-paths/register'] : undefined,
-    });
-  }
-
-  /**
-   * Identifies potential deadlocks (strongly connected components) in the graph structure.
-   */
-  async detectDeadlocks(nodes: Node[], edges: Edge[]) {
-    return this.piscina.run({ nodes, edges }, { name: 'detectDeadlocks' });
-  }
-
-  /**
-   * Detects communities/clusters of closely related nodes using the Louvain algorithm.
-   */
-  async computeModularity(nodes: Node[], edges: Edge[]) {
-    return this.piscina.run({ nodes, edges }, { name: 'computeModularity' });
-  }
-
-  /**
-   * Parses the scenario script DSL and analyzes state reachability.
-   */
-  async analyzeScenario(nodes: Node[], edges: Edge[], scenarioScript: string) {
-    return this.piscina.run({ nodes, edges, scenarioScript }, { name: 'analyzeScenario' });
   }
 
   /**

@@ -21,7 +21,7 @@ interface NegativeEffectParams {
   builder: GraphInstantiationBuilder;
 }
 
-export const handlePositiveEffect = ({
+const handlePositiveEffect = ({
   effect,
   sourceNode,
   sourceId,
@@ -62,7 +62,7 @@ export const handlePositiveEffect = ({
   );
 };
 
-export const handleNegativeEffect = ({
+const handleNegativeEffect = ({
   effect,
   entityNodeId,
   targetReferenceNode,

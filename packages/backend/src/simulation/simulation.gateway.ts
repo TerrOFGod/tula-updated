@@ -44,9 +44,10 @@ export class SimulationGateway implements OnGatewayConnection, OnGatewayDisconne
     try {
       const result = this.simulationService.step(data.nodes, data.edges);
       client.emit('stepResult', result);
-    } catch (err: any) {
-      this.logger.error(`WebSocket step failed: ${err.message}`, err.stack);
-      client.emit('simulationError', { message: err.message });
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Unknown error';
+      this.logger.error(`WebSocket step failed: ${message}`, err instanceof Error ? err.stack : undefined);
+      client.emit('simulationError', { message });
     }
   }
 
@@ -83,9 +84,10 @@ export class SimulationGateway implements OnGatewayConnection, OnGatewayDisconne
             return node;
           });
         }
-      } catch (err: any) {
-        this.logger.error(`WebSocket stream step failed for client ${client.id}: ${err.message}`);
-        client.emit('simulationError', { message: err.message });
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : 'Unknown error';
+        this.logger.error(`WebSocket stream step failed for client ${client.id}: ${message}`);
+        client.emit('simulationError', { message });
         this.stopStream(client.id);
       }
     }, intervalMs);

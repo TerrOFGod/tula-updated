@@ -22,44 +22,6 @@ describe('SimulationService', () => {
     });
   });
 
-  describe('detectDeadlocks', () => {
-    it('should detect deadlock cycles or components in a graph', async () => {
-      const { nodes, edges } = createMockReactGraph();
-      const result = await service.detectDeadlocks(nodes, edges);
-
-      expect(result).toBeDefined();
-      expect(result).toHaveProperty('deadlockedNodeIds');
-      expect(result).toHaveProperty('cycles');
-    });
-  });
-
-  describe('computeModularity', () => {
-    it('should calculate communities via Louvain clustering', async () => {
-      const { nodes, edges } = createMockReactGraph();
-      const result = await service.computeModularity(nodes, edges);
-
-      expect(result).toBeDefined();
-      expect(result.clusters).toBeDefined();
-      expect(typeof result.clusters).toBe('object');
-    });
-  });
-
-  describe('analyzeScenario', () => {
-    it('should parse scenario DSL and return reachability report', async () => {
-      const { nodes, edges } = createMockReactGraph();
-      const scenarioDsl = createScenarioDSL();
-
-      const result = await service.analyzeScenario(nodes, edges, scenarioDsl);
-
-      expect(result).toBeDefined();
-      expect(result.reachableStates).toContain('Start');
-      expect(result.reachableStates).toContain('Active');
-      expect(result.reachableStates).toContain('End');
-      expect(result.unreachableStates).toBeDefined();
-      expect(result.traps).toBeDefined();
-    });
-  });
-
   describe('run', () => {
     it('should simulate multiple steps and record pool value trajectories', () => {
       const { nodes, edges } = createMockSourceToPoolGraph();

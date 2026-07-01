@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useNodeEditor } from "../context/node-editor-context";
+import { useNodeEditor } from "@/entities/node/context/node-editor-context";
 
 interface NodeMenuProps {
   nodeId: string;

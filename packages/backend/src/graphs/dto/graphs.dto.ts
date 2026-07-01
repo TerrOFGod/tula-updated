@@ -40,7 +40,11 @@ export class GraphNodeDto {
 
   @IsOptional()
   @IsObject()
-  data?: any;
+  position?: { x: number; y: number };
+
+  @IsOptional()
+  @IsObject()
+  data?: Record<string, unknown>;
 }
 
 export class GraphEdgeDto {
@@ -55,10 +59,28 @@ export class GraphEdgeDto {
 
   @IsOptional()
   @IsObject()
-  data?: any;
+  data?: Record<string, unknown>;
 }
 
 export class UpdateGraphDto {
+  @ApiProperty()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => GraphNodeDto)
+  nodes: GraphNodeDto[];
+
+  @ApiProperty()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => GraphEdgeDto)
+  edges: GraphEdgeDto[];
+}
+
+export class CreateCommitDto {
+  @ApiProperty()
+  @IsString()
+  message: string;
+
   @ApiProperty()
   @IsArray()
   @ValidateNested({ each: true })

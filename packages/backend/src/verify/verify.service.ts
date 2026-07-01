@@ -66,14 +66,15 @@ export class VerifyService {
             counterexampleNodes = Array.from(traceNodes);
           }
         }
-      } catch (err: any) {
+      } catch (err: unknown) {
+        const errorObj = err as Record<string, unknown>;
         throw new HttpException(
           {
             statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
             error: 'NuSMV CLI Execution Failed',
-            message: err.message,
-            stdout: err.stdout || '',
-            stderr: err.stderr || '',
+            message: errorObj?.message || 'Unknown error',
+            stdout: errorObj?.stdout || '',
+            stderr: errorObj?.stderr || '',
           },
           HttpStatus.INTERNAL_SERVER_ERROR
         );
@@ -103,14 +104,15 @@ export class VerifyService {
           satisfied = false;
           message = 'Property violated (Violation) according to SPIN. Counterexample detected.';
         }
-      } catch (err: any) {
+      } catch (err: unknown) {
+        const errorObj = err as Record<string, unknown>;
         throw new HttpException(
           {
             statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
             error: 'SPIN CLI Execution Failed',
-            message: err.message,
-            stdout: err.stdout || '',
-            stderr: err.stderr || '',
+            message: errorObj?.message || 'Unknown error',
+            stdout: errorObj?.stdout || '',
+            stderr: errorObj?.stderr || '',
           },
           HttpStatus.INTERNAL_SERVER_ERROR
         );

@@ -1,6 +1,7 @@
 import { Body, Controller, HttpCode, HttpStatus, Post, Inject, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { SimulationService } from './simulation.service';
+import { SimulationWorkerService } from './simulation-worker.service';
 import { SimulationStepDto, SimulationRunDto, ScenarioAnalysisDto } from '../dto/simulation.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 
@@ -10,7 +11,9 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 export class SimulationController {
   constructor(
     @Inject(SimulationService)
-    private readonly simulationService: SimulationService
+    private readonly simulationService: SimulationService,
+    @Inject(SimulationWorkerService)
+    private readonly workerService: SimulationWorkerService
   ) {}
 
   @Post('step')
@@ -26,7 +29,7 @@ export class SimulationController {
   @ApiOperation({ summary: 'Detect graph deadlock states' })
   @ApiResponse({ status: 200, description: 'Returns deadlocked nodes.' })
   deadlock(@Body() body: SimulationStepDto) {
-    return this.simulationService.detectDeadlocks(body.nodes as any, body.edges as any);
+    return this.workerService.detectDeadlocks(body.nodes as any, body.edges as any);
   }
 
   @Post('clustering')
@@ -34,7 +37,7 @@ export class SimulationController {
   @ApiOperation({ summary: 'Compute graph clustering modularity' })
   @ApiResponse({ status: 200, description: 'Returns clustering modularity score and partitions.' })
   clustering(@Body() body: SimulationStepDto) {
-    return this.simulationService.computeModularity(body.nodes as any, body.edges as any);
+    return this.workerService.computeModularity(body.nodes as any, body.edges as any);
   }
 
   @Post('scenario')
@@ -42,7 +45,7 @@ export class SimulationController {
   @ApiOperation({ summary: 'Analyze scenario script execution' })
   @ApiResponse({ status: 200, description: 'Executes scenario steps on nodes/edges.' })
   scenario(@Body() body: ScenarioAnalysisDto) {
-    return this.simulationService.analyzeScenario(body.nodes as any, body.edges as any, body.scenarioScript);
+    return this.workerService.analyzeScenario(body.nodes as any, body.edges as any, body.scenarioScript);
   }
 
   @Post('run')

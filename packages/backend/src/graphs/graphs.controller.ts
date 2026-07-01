@@ -2,7 +2,7 @@ import { Controller, Get, Post, Put, Delete, Body, Param, UseGuards, Request, Pa
 import { GraphsService } from './graphs.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
-import { CreateGraphDto, UpdateGraphDto, UpdateGraphMetaDto } from './dto/graphs.dto';
+import { CreateGraphDto, UpdateGraphDto, UpdateGraphMetaDto, CreateCommitDto } from './dto/graphs.dto';
 
 @ApiTags('Graphs')
 @ApiBearerAuth()
@@ -53,7 +53,7 @@ export class GraphsController {
   commitVersion(
     @Request() req,
     @Param('id') id: string,
-    @Body() body: { message: string; nodes: any[]; edges: any[] },
+    @Body() body: CreateCommitDto,
   ) {
     return this.graphsService.commitVersion(id, req.user.id, body.message, body.nodes, body.edges);
   }
