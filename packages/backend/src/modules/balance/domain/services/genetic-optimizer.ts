@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { FitnessEvaluator } from './fitness.evaluator';
-import { ParameterConfig, TargetConfig, EvolutionConfig, EvolutionResult } from '../domain/balance.types';
-
+import { FitnessEvaluator } from './fitness-evaluator';
+import { ParameterConfig, TargetConfig, EvolutionConfig, EvolutionResult } from '../balance.types';
 @Injectable()
 export class GeneticOptimizer {
   constructor(private readonly fitnessEvaluator: FitnessEvaluator) {}

@@ -1,15 +1,11 @@
 import { VerifyService } from './verify.service';
 import { Node, Edge } from '@xyflow/react';
-import * as child_process from 'child_process';
-import * as fs from 'fs';
+import { CliRunnerService } from '../infrastructure/cli-runner.service';
 import { HttpException } from '@nestjs/common';
-
-jest.mock('child_process');
-jest.mock('fs');
 
 describe('VerifyService', () => {
   let service: VerifyService;
-  const mockExec = child_process.exec as unknown as jest.Mock;
+  let mockCliRunner: jest.Mocked<CliRunnerService>;
 
   const mockNodes: Node[] = [
     {
@@ -24,12 +20,11 @@ describe('VerifyService', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    service = new VerifyService();
-    // Default mock implementation for fs
-    (fs.existsSync as jest.Mock).mockReturnValue(true);
-    (fs.writeFileSync as jest.Mock).mockImplementation(() => {});
-    (fs.unlinkSync as jest.Mock).mockImplementation(() => {});
-    (fs.mkdirSync as jest.Mock).mockImplementation(() => {});
+    mockCliRunner = {
+      runNuSMV: jest.fn(),
+      runSpin: jest.fn(),
+    } as any;
+    service = new VerifyService(mockCliRunner);
   });
 
   describe('verify', () => {
@@ -42,30 +37,27 @@ describe('VerifyService', () => {
     });
 
     it('should execute NuSMV CLI, parse success output when property is true', async () => {
-      // Mock exec callback to simulate NuSMV success output
-      mockExec.mockImplementation((cmd, options, callback) => {
-        const cb = typeof options === 'function' ? options : callback;
-        cb(null, '-- Specification is true', '');
+      mockCliRunner.runNuSMV.mockResolvedValue({
+        satisfied: true,
+        message: 'Property verified successfully with NuSMV (CTL).',
+        output: '-- Specification is true'
       });
 
-      // NuSMV CTL formula triggers NuSMV tool (starts with 'A[]')
       const result = await service.verify(mockNodes, mockEdges, 'A[] (GoldPool >= 0)');
 
       expect(result.tool).toBe('NuSMV (CTL)');
       expect(result.cliExecuted).toBe(true);
       expect(result.satisfied).toBe(true);
       expect(result.message).toContain('Property verified successfully');
-      expect(fs.writeFileSync).toHaveBeenCalled();
-      expect(fs.unlinkSync).toHaveBeenCalled();
     });
 
     it('should execute NuSMV CLI, parse violation output when property is false', async () => {
-      mockExec.mockImplementation((cmd, options, callback) => {
-        const cb = typeof options === 'function' ? options : callback;
-        cb(null, '-- Specification is false\nGoldPool = 20', '');
+      mockCliRunner.runNuSMV.mockResolvedValue({
+        satisfied: false,
+        message: 'Property violated (Violation) according to NuSMV.',
+        output: '-- Specification is false\nGoldPool = 20'
       });
 
-      // NuSMV CTL formula triggers NuSMV tool (starts with 'A[]')
       const result = await service.verify(mockNodes, mockEdges, 'A[] (GoldPool >= 0)');
 
       expect(result.tool).toBe('NuSMV (CTL)');
@@ -75,33 +67,20 @@ describe('VerifyService', () => {
     });
 
     it('should throw HttpException if NuSMV CLI fails', async () => {
-      const execError = new Error('NuSMV execution error');
-      (execError as any).stdout = 'some partial output';
-      (execError as any).stderr = 'error details';
-
-      mockExec.mockImplementation((cmd, options, callback) => {
-        const cb = typeof options === 'function' ? options : callback;
-        cb(execError, '', '');
-      });
+      mockCliRunner.runNuSMV.mockRejectedValue(new HttpException('Error', 500));
 
       await expect(
         service.verify(mockNodes, mockEdges, 'A[] (GoldPool >= 0)')
       ).rejects.toThrow(HttpException);
     });
 
-    it('should execute SPIN/gcc/pan pipeline and parse success output when errors is 0', async () => {
-      mockExec.mockImplementation((cmd, options, callback) => {
-        const cb = typeof options === 'function' ? options : callback;
-        if (cmd.includes('spin')) {
-          cb(null, 'spin success', '');
-        } else if (cmd.includes('gcc')) {
-          cb(null, 'gcc compiled', '');
-        } else if (cmd.includes('pan')) {
-          cb(null, 'pan outputs errors: 0', '');
-        }
+    it('should execute SPIN pipeline and parse success output when errors is 0', async () => {
+      mockCliRunner.runSpin.mockResolvedValue({
+        satisfied: true,
+        message: 'Property verified successfully with SPIN (LTL).',
+        output: 'errors: 0'
       });
 
-      // SPIN LTL formula triggers SPIN tool (starts with 'G(GoldPool >= 0)')
       const result = await service.verify(mockNodes, mockEdges, 'G(GoldPool >= 0)');
 
       expect(result.tool).toBe('SPIN (LTL)');
@@ -111,15 +90,10 @@ describe('VerifyService', () => {
     });
 
     it('should execute SPIN pipeline and report violation when errors > 0', async () => {
-      mockExec.mockImplementation((cmd, options, callback) => {
-        const cb = typeof options === 'function' ? options : callback;
-        if (cmd.includes('spin')) {
-          cb(null, 'spin success', '');
-        } else if (cmd.includes('gcc')) {
-          cb(null, 'gcc compiled', '');
-        } else if (cmd.includes('pan')) {
-          cb(null, 'pan outputs errors: 1', '');
-        }
+      mockCliRunner.runSpin.mockResolvedValue({
+        satisfied: false,
+        message: 'Property violated (Violation) according to SPIN. Counterexample detected.',
+        output: 'errors: 1'
       });
 
       const result = await service.verify(mockNodes, mockEdges, 'G(GoldPool >= 0)');
@@ -129,13 +103,7 @@ describe('VerifyService', () => {
     });
 
     it('should throw HttpException if SPIN command in pipeline fails', async () => {
-      mockExec.mockImplementation((cmd, options, callback) => {
-        const cb = typeof options === 'function' ? options : callback;
-        if (cmd.includes('spin')) {
-          const err = new Error('spin failed');
-          cb(err, '', 'spin command not found');
-        }
-      });
+      mockCliRunner.runSpin.mockRejectedValue(new HttpException('Error', 500));
 
       await expect(
         service.verify(mockNodes, mockEdges, 'G(GoldPool >= 0)')

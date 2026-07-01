@@ -8,6 +8,8 @@ import { UsersModule } from '../users/users.module';
 
 import { ConfigModule, ConfigService } from '@nestjs/config';
 
+import { PasswordHasherService } from './infrastructure/password-hasher.service';
+
 @Module({
   imports: [
     UsersModule,
@@ -21,7 +23,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
       inject: [ConfigService],
     }),
   ],
-  providers: [AuthService, JwtStrategy],
+  providers: [PasswordHasherService, AuthService, JwtStrategy],
   controllers: [AuthController],
   exports: [AuthService],
 })

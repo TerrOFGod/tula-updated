@@ -1,6 +1,6 @@
 import { Injectable, Inject } from '@nestjs/common';
-import { SIMULATION_ENGINE_FACTORY, ISimulationEngineFactory } from '../domain/simulation-engine.interface';
-import { TargetConfig, ParameterConfig } from '../domain/balance.types';
+import { SIMULATION_ENGINE_FACTORY, ISimulationEngineFactory } from '../simulation-engine.interface';
+import { TargetConfig, ParameterConfig } from '../balance.types';
 
 @Injectable()
 export class FitnessEvaluator {

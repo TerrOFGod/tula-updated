@@ -7,10 +7,12 @@ import { SimNodeEntity } from '../../database/entities/sim-node.entity';
 import { SimEdgeEntity } from '../../database/entities/sim-edge.entity';
 import { GraphCommitEntity } from '../../database/entities/graph-commit.entity';
 
+import { GraphRepository } from './infrastructure/graph.repository';
+
 @Module({
   imports: [TypeOrmModule.forFeature([Graph, SimNodeEntity, SimEdgeEntity, GraphCommitEntity])],
   controllers: [GraphsController],
-  providers: [GraphsService],
+  providers: [GraphRepository, GraphsService],
   exports: [GraphsService],
 })
 export class GraphsModule {}

@@ -1,25 +1,19 @@
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Job } from 'bullmq';
-import { GeneticOptimizer } from './genetic.optimizer';
+import { GeneticOptimizer } from '../domain/services/genetic-optimizer';
 import { EvolutionConfig } from '../domain/balance.types';
 import { Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import Redis from 'ioredis';
+import { AbortRepository } from '../infrastructure/abort.repository';
 
 @Processor('balance')
 export class BalanceProcessor extends WorkerHost {
   private readonly logger = new Logger(BalanceProcessor.name);
-  private readonly redis: Redis;
 
   constructor(
     private readonly geneticOptimizer: GeneticOptimizer,
-    private readonly configService: ConfigService,
+    private readonly abortRepository: AbortRepository,
   ) {
     super();
-    this.redis = new Redis({
-      host: this.configService.get<string>('REDIS_HOST', 'localhost'),
-      port: this.configService.get<number>('REDIS_PORT', 6379),
-    });
   }
 
   async process(job: Job<EvolutionConfig, any, string>): Promise<any> {
@@ -31,8 +25,7 @@ export class BalanceProcessor extends WorkerHost {
           await job.updateProgress(progress);
         },
         checkAbort: async () => {
-          const abortKey = await this.redis.get(`abort:${job.id}`);
-          return abortKey === '1';
+          return this.abortRepository.isAborted(job.id!);
         },
       });
 
@@ -42,7 +35,7 @@ export class BalanceProcessor extends WorkerHost {
       this.logger.error(`Job ${job.id} failed or aborted: ${err.message}`);
       throw err;
     } finally {
-      await this.redis.del(`abort:${job.id}`);
+      await this.abortRepository.clearAbortKey(job.id!);
     }
   }
 }

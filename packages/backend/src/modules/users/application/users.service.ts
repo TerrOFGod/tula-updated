@@ -1,45 +1,34 @@
 import { Injectable, ConflictException } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
+import { UserRepository } from '../infrastructure/user.repository';
 import { User } from '../../../database/entities/user.entity';
-import { Repository } from 'typeorm';
-import * as bcrypt from 'bcrypt';
 
 @Injectable()
 export class UsersService {
   constructor(
-    @InjectRepository(User)
-    private readonly userRepository: Repository<User>,
+    private readonly userRepository: UserRepository,
   ) {}
 
   async findByEmail(email: string): Promise<User | undefined> {
-    const user = await this.userRepository.findOne({
-      where: { email },
-      select: { id: true, email: true, password: true, name: true },
-    });
+    const user = await this.userRepository.findByEmail(email);
     return user || undefined;
   }
 
   async findById(id: string): Promise<User | undefined> {
-    const user = await this.userRepository.findOne({ where: { id } });
+    const user = await this.userRepository.findById(id);
     return user || undefined;
   }
 
   async create(email: string, pass: string, name?: string): Promise<User> {
-    const existing = await this.userRepository.findOne({ where: { email } });
+    const existing = await this.userRepository.findByEmail(email);
     if (existing) {
       throw new ConflictException('User with this email already exists');
     }
 
-    const salt = await bcrypt.genSalt(10);
-    const hashedPassword = await bcrypt.hash(pass, salt);
-
-    const user = this.userRepository.create({
+    const user = await this.userRepository.save({
       email,
-      password: hashedPassword,
+      password: pass,
       name,
     });
-
-    await this.userRepository.save(user);
 
     // Return user without password
     const { password, ...result } = user;

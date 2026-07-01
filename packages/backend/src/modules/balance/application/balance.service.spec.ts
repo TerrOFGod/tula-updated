@@ -1,36 +1,38 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { BalanceService } from './balance.service';
-import { GeneticOptimizer } from './genetic.optimizer';
-import { ConfigService } from '@nestjs/config';
-import { getQueueToken } from '@nestjs/bullmq';
-import { BadRequestException } from '@nestjs/common';
+import { GeneticOptimizer } from '../domain/services/genetic-optimizer';
+import { QueueRepository } from '../infrastructure/queue.repository';
+import { AbortRepository } from '../infrastructure/abort.repository';
+import { Result } from '../../../core/domain/result';
 
 describe('BalanceService', () => {
   let service: BalanceService;
-  let mockQueue: any;
+  let mockQueueRepo: any;
+  let mockAbortRepo: any;
   let mockOptimizer: any;
-  let mockConfig: any;
 
   beforeEach(async () => {
-    mockQueue = {
-      add: jest.fn().mockResolvedValue({ id: 'job-1' }),
+    mockQueueRepo = {
+      addJob: jest.fn().mockResolvedValue({ id: 'job-1' }),
       getJob: jest.fn(),
+    };
+
+    mockAbortRepo = {
+      setAbortKey: jest.fn(),
+      isAborted: jest.fn().mockResolvedValue(false),
+      clearAbortKey: jest.fn(),
     };
 
     mockOptimizer = {
       runEvolution: jest.fn().mockResolvedValue({ fitness: 0 }),
     };
 
-    mockConfig = {
-      get: jest.fn().mockReturnValue('localhost'),
-    };
-
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         BalanceService,
-        { provide: getQueueToken('balance'), useValue: mockQueue },
+        { provide: QueueRepository, useValue: mockQueueRepo },
+        { provide: AbortRepository, useValue: mockAbortRepo },
         { provide: GeneticOptimizer, useValue: mockOptimizer },
-        { provide: ConfigService, useValue: mockConfig },
       ],
     }).compile();
 
@@ -49,21 +51,22 @@ describe('BalanceService', () => {
       expect(mockOptimizer.runEvolution).toHaveBeenCalled();
     });
 
-    it('should throw BadRequestException if fields missing', async () => {
-      await expect(service.balance({} as any)).rejects.toThrow(BadRequestException);
+    it('should return error if fields missing', async () => {
+      const result = await service.balance({} as any);
+      expect(result.isSuccess).toBe(false);
     });
   });
 
   describe('async balancing jobs', () => {
     it('should start an async job via BullMQ', async () => {
-      const jobId = await service.startBalance({
+      const result = await service.startBalance({
         nodes: [{}],
         edges: [{}],
         parameters: [{ id: '1', type: 'edge', min: 0, max: 1 }],
         targets: [{ nodeId: '1', targetValue: 10, step: 1, weight: 1 }],
       });
-      expect(jobId).toBe('job-1');
-      expect(mockQueue.add).toHaveBeenCalledWith('optimize', expect.any(Object));
+      expect(result.getValue()).toBe('job-1');
+      expect(mockQueueRepo.addJob).toHaveBeenCalledWith('optimize', expect.any(Object));
     });
   });
 });

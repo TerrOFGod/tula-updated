@@ -1,7 +1,7 @@
 import { Body, Controller, HttpCode, HttpStatus, Post, Inject, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { SimulationService } from '../application/simulation.service';
-import { SimulationWorkerService } from '../application/simulation-worker.service';
+import { SimulationWorkerService } from '../infrastructure/simulation-worker.service';
 import { SimulationStepDto, SimulationRunDto, ScenarioAnalysisDto } from './dto/simulation.dto';
 import { JwtAuthGuard } from '../../auth/api/jwt-auth.guard';
 
