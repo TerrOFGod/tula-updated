@@ -13,6 +13,14 @@ services:
       - pgdata:/var/lib/postgresql/data
     restart: always
 
+  redis:
+    image: mirror.gcr.io/library/redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+    restart: always
+
   backend:
     build:
       context: .
@@ -27,8 +35,11 @@ services:
       - DB_USER=tula_user
       - DB_PASSWORD=tula_password
       - DB_NAME=tula_db
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
     depends_on:
       - db
+      - redis
     restart: always
 
   frontend:
@@ -47,3 +58,4 @@ services:
 
 volumes:
   pgdata:
+  redisdata:

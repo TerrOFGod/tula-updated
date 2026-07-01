@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
-import { useStore } from "@/shared/store/store";
+import { useStore } from "@/state/store/store";
 import { EntityAbstraction, AbstractState, AbstractEvent } from "../types";
 import {
   Sheet,

@@ -2,7 +2,7 @@ import { useCallback } from "react";
 import { useReactFlow, XYPosition } from "@xyflow/react";
 import { nanoid } from "nanoid/non-secure";
 
-import { useStore } from "@/shared/store/store";
+import { useStore } from "@/state/store/store";
 
 import {
   createEntityNode,

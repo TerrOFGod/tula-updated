@@ -1,9 +1,9 @@
 import { useMemo, useCallback } from "react";
-import { useStore } from "@/shared/store/store";
+import { useStore } from "@/state/store/store";
 import { useNodeDetails } from "@/shared/hooks/node-details/use-node-details";
 import { useNodeEditor } from "@/entities/node/context/node-editor-context";
 import { buildSchema, buildContext } from "../model/node-details.model";
-import { useNodeActions } from "@/features/nodes/hooks/use-node-actions";
+import { useNodeActions } from "@/entities/node/nodes/hooks/use-node-actions";
 
 // Stable no-op functions to prevent recreation on each render
 const NOOP = () => {};

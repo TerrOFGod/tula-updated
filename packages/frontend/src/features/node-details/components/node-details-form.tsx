@@ -1,5 +1,5 @@
-import { NodeFormSchema } from '@/shared/schema-form/types';
-import { DynamicForm } from "../../forms/dynamic-form";
+import { NodeFormSchema } from '@/features/schema-form/types';
+import { DynamicForm } from "@/shared/ui/forms/dynamic-form";
 
 export const NodeDetailsForm = ({
   schema,

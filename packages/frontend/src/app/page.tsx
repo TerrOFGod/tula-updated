@@ -1,6 +1,6 @@
 "use client"
 import { useState, useEffect } from "react";
-import FlowWrapper from "@/features/canvas/flow";
+import FlowWrapper from "@/widgets/graph-canvas/flow";
 import { AuthDialog } from "@/widgets/auth/AuthDialog";
 import { Dashboard } from "@/widgets/dashboard/Dashboard";
 import { Button } from '@/shared/ui/button';

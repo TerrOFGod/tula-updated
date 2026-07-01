@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { useStore } from "@/shared/store/store";
-import { authenticatedFetch } from "@/shared/api/api-client";
+import { useStore } from "@/state/store/store";
+import { authenticatedFetch } from "@/infrastructure/api/api-client";
 import { io, Socket } from "socket.io-client";
 import { edgeAnimationBus } from "@/features/edges/edge-animation-bus";
 import { TreeAnimator } from "@tula/simulation-engine";

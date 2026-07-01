@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { Plus, Library, Trash2, Copy, Edit, GitBranch } from "lucide-react";
-import { useStore } from "@/shared/store/store";
+import { useStore } from "@/state/store/store";
 import { useRightSidebar } from '@/shared/ui/right-sidebar-provider';
 import {
   SidebarContent,
@@ -17,12 +17,12 @@ import { Card, CardContent } from '@/shared/ui/card';
 import { cn } from '@/shared/utils';
 import { AbstractionEditor } from "./abstraction-editor";
 import { useAbstractionInstantiation } from "../hooks/use-abstraction-instantiation";
-import { DraggableNode } from "@/features/nodes/components/draggable-node";
+import { DraggableNode } from "@/entities/node/nodes/components/draggable-node";
 import { isInsideFlow } from "@/shared/utils/flow-position";
 import { useReactFlow } from "@xyflow/react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
-import { AnalyticsSidebar } from "@/features/canvas/components/analytics-sidebar";
-import { VcsSidebar } from "@/features/canvas/components/vcs-sidebar";
+import { AnalyticsSidebar } from "@/widgets/graph-canvas/components/analytics-sidebar";
+import { VcsSidebar } from "@/widgets/graph-canvas/components/vcs-sidebar";
 import { useLocale } from '@/shared/i18n/locale-context';
 
 export const AbstractionLibrarySidebar = ({ graphId }: { graphId?: string | null }) => {

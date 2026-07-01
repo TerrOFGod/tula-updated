@@ -1,7 +1,7 @@
 "use client";
 
 import { Scope, ValueMode, Operator } from "@tula/shared-types";
-import { useNodeActions } from "@/features/nodes/hooks/use-node-actions";
+import { useNodeActions } from "@/entities/node/nodes/hooks/use-node-actions";
 import { Button } from "@/shared/ui/button";
 
 interface GenerateEventGraphButtonProps {

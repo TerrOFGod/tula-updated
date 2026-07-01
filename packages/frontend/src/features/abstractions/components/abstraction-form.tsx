@@ -2,7 +2,7 @@ import React from "react";
 import { Label } from '@/shared/ui/label';
 import { Input } from '@/shared/ui/input';
 import { Textarea } from '@/shared/ui/textarea';
-import { FormSection } from "@/features/forms/components/form-section";
+import { FormSection } from "@/shared/ui/forms/components/form-section";
 
 interface AbstractionFormProps {
   name: string;

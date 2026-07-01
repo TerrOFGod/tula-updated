@@ -9,3 +9,4 @@ allowBuilds:
   unrs-resolver: true
   protobufjs: true
   bcrypt: set this to true or false
+  msgpackr-extract: set this to true or false

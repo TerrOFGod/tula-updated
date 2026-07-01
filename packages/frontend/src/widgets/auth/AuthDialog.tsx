@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/shared/ui/di
 import { Input } from '@/shared/ui/input';
 import { Button } from '@/shared/ui/button';
 import { Label } from '@/shared/ui/label';
-import { setAuthToken } from '@/shared/api/api-client';
+import { setAuthToken } from '@/infrastructure/api/api-client';
 import { cn } from '@/shared/utils';
 import { Loader2 } from 'lucide-react';
 

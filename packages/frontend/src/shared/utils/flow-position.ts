@@ -1,5 +1,5 @@
 import { XYPosition } from "@xyflow/react";
-import { getFlowElements } from "../adapters/dom.adapter";
+import { getFlowElements } from "@/infrastructure/adapters/dom.adapter";
 
 export const isInsideFlow = (screenPos: XYPosition) => { 
   const flows = getFlowElements();

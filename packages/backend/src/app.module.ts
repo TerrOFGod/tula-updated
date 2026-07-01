@@ -1,17 +1,31 @@
 import { Module } from '@nestjs/common';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { APP_GUARD } from '@nestjs/core';
-import { SimulationModule } from './simulation/simulation.module';
-import { VerifyModule } from './verify/verify.module';
-import { BalanceModule } from './balance/balance.module';
-import { AuthModule } from './auth/auth.module';
+import { SimulationModule } from './modules/simulation/simulation.module';
+import { VerifyModule } from './modules/verify/verify.module';
+import { BalanceModule } from './modules/balance/balance.module';
+import { AuthModule } from './modules/auth/auth.module';
 import { HealthModule } from './health/health.module';
 import { MetricsModule } from './metrics/metrics.module';
 import { DatabaseModule } from './database/database.module';
-import { GraphsModule } from './graphs/graphs.module';
+import { GraphsModule } from './modules/graphs/graphs.module';
+
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { BullModule } from '@nestjs/bullmq';
 
 @Module({
   imports: [
+    ConfigModule.forRoot({ isGlobal: true }),
+    BullModule.forRootAsync({
+      imports: [ConfigModule],
+      useFactory: async (configService: ConfigService) => ({
+        connection: {
+          host: configService.get<string>('REDIS_HOST', 'localhost'),
+          port: configService.get<number>('REDIS_PORT', 6379),
+        },
+      }),
+      inject: [ConfigService],
+    }),
     ThrottlerModule.forRoot([{
       ttl: 60000,
       limit: 100,

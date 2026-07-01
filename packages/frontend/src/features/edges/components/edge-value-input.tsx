@@ -5,7 +5,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Button } from '@/shared/ui/button';
 import { EdgeSubtype } from '@tula/shared-types';
 import { resolveEdgeValue } from '@tula/shared-utils';
-import { useStore } from "@/shared/store/store";
+import { useStore } from "@/state/store/store";
 import { StructType } from '@tula/shared-types';
 
 interface EdgeValueInputProps {

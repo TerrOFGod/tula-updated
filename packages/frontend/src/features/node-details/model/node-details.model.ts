@@ -1,8 +1,8 @@
 // features/node-details/model/node-details.model.ts
-import { AnyField, NodeFormSchema } from "@/shared/schema-form/types";
-import { formSchemas } from "@/shared/schema-form/form-schemas";
+import { AnyField, NodeFormSchema } from "@/features/schema-form/types";
+import { formSchemas } from "@/features/schema-form/form-schemas";
 import { Node, XYPosition } from "@xyflow/react";
-import { AnyNodeData } from "@/features/nodes/model/node.types";
+import { AnyNodeData } from "@/entities/node/nodes/model/node.types";
 import { StateType } from "@/shared/types/node-details-types";
 import { Operator, Scope, ValueMode } from '@tula/shared-types';
 

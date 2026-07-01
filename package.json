@@ -10,7 +10,10 @@
     "build": "npm run build -w backend && npm run build -w frontend",
     "start": "concurrently \"npm run start -w frontend\" \"npm run start -w backend\"",
     "lint": "eslint \"**/*.{ts,tsx}\" --max-warnings 0",
-    "format": "prettier --write \"**/*.{ts,tsx,json,md}\""
+    "format": "prettier --write \"**/*.{ts,tsx,json,md}\"",
+    "typecheck": "pnpm -r run typecheck",
+    "test:coverage": "pnpm -r run test:coverage",
+    "test:e2e": "pnpm -r run test:e2e"
   },
   "devDependencies": {
     "@typescript-eslint/eslint-plugin": "^8.62.0",
@@ -18,6 +21,7 @@
     "concurrently": "^8.2.2",
     "eslint": "^10.5.0",
     "husky": "^9.1.7",
-    "prettier": "^3.8.4"
+    "prettier": "^3.8.4",
+    "ts-morph": "^28.0.0"
   }
 }
