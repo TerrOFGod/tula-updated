@@ -9,8 +9,11 @@ Tula is a high-performance visual graph simulation and optimization engine desig
 The monorepo contains three primary packages managed via `pnpm` workspaces:
 1. **`backend` (NestJS)**:
    - Exposes REST endpoints and Socket.IO namespaces (`/simulation`).
-   - Runs graph simulation logic, Louvain community detection, Tarjan deadlock cycle checks, and Promela/SMV/PRISM specification verifications.
+   - Runs graph simulation logic, Louvain community detection, Tarjan deadlock cycle checks, and formal specification verifications.
    - Hosts an Evolutionary Balancer using a genetic algorithm to optimize edge weights against target state distributions.
+   - Implements **Domain-Driven Design (DDD)** and **Clean Architecture** principles. Each module (`auth`, `balance`, `graphs`, `simulation`, `users`, `verify`) is strictly separated into `api`, `application`, `domain`, and `infrastructure` layers.
+   - Includes dedicated infrastructure executors for formal verification tools: **NuSMV**, **PRISM**, and **SPIN** (Promela).
+   - Integrates **PostgreSQL** for robust data persistence and **BullMQ** (with Redis) for asynchronous task queue management.
 2. **`frontend` (Next.js)**:
    - Renders the interactive canvas via React Flow.
    - Animates flow transfers dynamically using requestAnimationFrame frame batching.
@@ -25,6 +28,8 @@ The monorepo contains three primary packages managed via `pnpm` workspaces:
 ### Prerequisites
 - [Node.js](https://nodejs.org/) v20+
 - [pnpm](https://pnpm.io/) v9+
+- [PostgreSQL](https://www.postgresql.org/) v15+ (for local DB)
+- [Redis](https://redis.io/) v7+ (for BullMQ task queues)
 - [Docker & Docker Compose](https://www.docker.com/) (optional, for containerized run)
 
 ### Running Locally
@@ -40,7 +45,7 @@ The monorepo contains three primary packages managed via `pnpm` workspaces:
    - Backend runs on: `http://localhost:5000`
 
 ### Running in Docker
-Start the entire stack (NestJS, Next.js, and Prometheus scraping):
+Start the entire stack (NestJS backend, Next.js frontend, PostgreSQL, Redis, and Prometheus scraping):
 ```bash
 docker-compose up --build
 ```

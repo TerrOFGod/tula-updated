@@ -4,6 +4,7 @@ import { SimulationService } from '../application/simulation.service';
 import { SimulationWorkerService } from '../infrastructure/simulation-worker.service';
 import { SimulationStepDto, SimulationRunDto, ScenarioAnalysisDto } from './dto/simulation.dto';
 import { JwtAuthGuard } from '../../auth/api/jwt-auth.guard';
+import { GraphMapper } from '../../graphs/application/graph.mapper';
 
 @ApiTags('Simulation')
 @UseGuards(JwtAuthGuard)
@@ -21,7 +22,9 @@ export class SimulationController {
   @ApiOperation({ summary: 'Execute one simulation step' })
   @ApiResponse({ status: 200, description: 'Calculates the node values for the next step.' })
   step(@Body() body: SimulationStepDto) {
-    return this.simulationService.step(body.nodes as any, body.edges as any);
+    const nodes = GraphMapper.toDomainNodes(body.nodes);
+    const edges = GraphMapper.toDomainEdges(body.edges);
+    return this.simulationService.step(nodes as any, edges as any);
   }
 
   @Post('deadlock')
@@ -29,7 +32,9 @@ export class SimulationController {
   @ApiOperation({ summary: 'Detect graph deadlock states' })
   @ApiResponse({ status: 200, description: 'Returns deadlocked nodes.' })
   deadlock(@Body() body: SimulationStepDto) {
-    return this.workerService.detectDeadlocks(body.nodes as any, body.edges as any);
+    const nodes = GraphMapper.toDomainNodes(body.nodes);
+    const edges = GraphMapper.toDomainEdges(body.edges);
+    return this.workerService.detectDeadlocks(nodes as any, edges as any);
   }
 
   @Post('clustering')
@@ -37,7 +42,9 @@ export class SimulationController {
   @ApiOperation({ summary: 'Compute graph clustering modularity' })
   @ApiResponse({ status: 200, description: 'Returns clustering modularity score and partitions.' })
   clustering(@Body() body: SimulationStepDto) {
-    return this.workerService.computeModularity(body.nodes as any, body.edges as any);
+    const nodes = GraphMapper.toDomainNodes(body.nodes);
+    const edges = GraphMapper.toDomainEdges(body.edges);
+    return this.workerService.computeModularity(nodes as any, edges as any);
   }
 
   @Post('scenario')
@@ -45,7 +52,9 @@ export class SimulationController {
   @ApiOperation({ summary: 'Analyze scenario script execution' })
   @ApiResponse({ status: 200, description: 'Executes scenario steps on nodes/edges.' })
   scenario(@Body() body: ScenarioAnalysisDto) {
-    return this.workerService.analyzeScenario(body.nodes as any, body.edges as any, body.scenarioScript);
+    const nodes = GraphMapper.toDomainNodes(body.nodes);
+    const edges = GraphMapper.toDomainEdges(body.edges);
+    return this.workerService.analyzeScenario(nodes as any, edges as any, body.scenarioScript);
   }
 
   @Post('run')
@@ -53,6 +62,8 @@ export class SimulationController {
   @ApiOperation({ summary: 'Run complete multi-step simulation' })
   @ApiResponse({ status: 200, description: 'Simulates multiple steps and returns timeline history.' })
   run(@Body() body: SimulationRunDto) {
-    return this.simulationService.run(body.nodes as any, body.edges as any, body.steps);
+    const nodes = GraphMapper.toDomainNodes(body.nodes);
+    const edges = GraphMapper.toDomainEdges(body.edges);
+    return this.simulationService.run(nodes as any, edges as any, body.steps);
   }
 }

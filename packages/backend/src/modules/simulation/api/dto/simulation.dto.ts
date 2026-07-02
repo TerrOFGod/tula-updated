@@ -1,29 +1,30 @@
 import { IsArray, ValidateNested, IsOptional, IsInt, Min, IsString, IsNotEmpty } from 'class-validator';
 import { Type } from 'class-transformer';
-import { NodeDto, EdgeDto } from '../../../graphs/api/dto/shared-node-edge.dto';
+import { GraphNodeDto } from '../../../graphs/api/dto/graph-node.dto';
+import { GraphEdgeDto } from '../../../graphs/api/dto/graph-edge.dto';
 
 export class SimulationStepDto {
   @IsArray()
   @ValidateNested({ each: true })
-  @Type(() => NodeDto)
-  nodes: NodeDto[];
+  @Type(() => GraphNodeDto)
+  nodes: GraphNodeDto[];
 
   @IsArray()
   @ValidateNested({ each: true })
-  @Type(() => EdgeDto)
-  edges: EdgeDto[];
+  @Type(() => GraphEdgeDto)
+  edges: GraphEdgeDto[];
 }
 
 export class SimulationRunDto {
   @IsArray()
   @ValidateNested({ each: true })
-  @Type(() => NodeDto)
-  nodes: NodeDto[];
+  @Type(() => GraphNodeDto)
+  nodes: GraphNodeDto[];
 
   @IsArray()
   @ValidateNested({ each: true })
-  @Type(() => EdgeDto)
-  edges: EdgeDto[];
+  @Type(() => GraphEdgeDto)
+  edges: GraphEdgeDto[];
 
   @IsOptional()
   @IsInt()
@@ -34,13 +35,13 @@ export class SimulationRunDto {
 export class ScenarioAnalysisDto {
   @IsArray()
   @ValidateNested({ each: true })
-  @Type(() => NodeDto)
-  nodes: NodeDto[];
+  @Type(() => GraphNodeDto)
+  nodes: GraphNodeDto[];
 
   @IsArray()
   @ValidateNested({ each: true })
-  @Type(() => EdgeDto)
-  edges: EdgeDto[];
+  @Type(() => GraphEdgeDto)
+  edges: GraphEdgeDto[];
 
   @IsString()
   @IsNotEmpty()

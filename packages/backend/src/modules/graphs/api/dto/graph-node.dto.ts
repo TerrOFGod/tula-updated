@@ -1,6 +1,6 @@
 import { IsString, IsNotEmpty, IsOptional, IsObject } from 'class-validator';
 
-export class NodeDto {
+export class GraphNodeDto {
   @IsString()
   @IsNotEmpty()
   id: string;
@@ -9,23 +9,9 @@ export class NodeDto {
   @IsOptional()
   type?: string;
 
+  @IsOptional()
   @IsObject()
-  @IsNotEmpty()
-  data: Record<string, any>;
-}
-
-export class EdgeDto {
-  @IsString()
-  @IsNotEmpty()
-  id: string;
-
-  @IsString()
-  @IsNotEmpty()
-  source: string;
-
-  @IsString()
-  @IsNotEmpty()
-  target: string;
+  position?: { x: number; y: number };
 
   @IsObject()
   @IsOptional()

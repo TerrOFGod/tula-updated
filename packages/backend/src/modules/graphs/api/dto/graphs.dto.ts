@@ -1,6 +1,10 @@
 import { IsString, IsOptional, IsArray, ValidateNested, IsObject } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
+import { GraphNodeDto } from './graph-node.dto';
+import { GraphEdgeDto } from './graph-edge.dto';
+export * from './graph-node.dto';
+export * from './graph-edge.dto';
 
 export class CreateGraphDto {
   @ApiProperty({ required: false })
@@ -31,36 +35,6 @@ export class UpdateGraphMetaDto {
   icon?: string;
 }
 
-export class GraphNodeDto {
-  @IsString()
-  id: string;
-
-  @IsString()
-  type: string;
-
-  @IsOptional()
-  @IsObject()
-  position?: { x: number; y: number };
-
-  @IsOptional()
-  @IsObject()
-  data?: Record<string, unknown>;
-}
-
-export class GraphEdgeDto {
-  @IsString()
-  id: string;
-
-  @IsString()
-  source: string;
-
-  @IsString()
-  target: string;
-
-  @IsOptional()
-  @IsObject()
-  data?: Record<string, unknown>;
-}
 
 export class UpdateGraphDto {
   @ApiProperty()

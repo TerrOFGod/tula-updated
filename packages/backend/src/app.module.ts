@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_GUARD, APP_FILTER } from '@nestjs/core';
 import { SimulationModule } from './modules/simulation/simulation.module';
 import { VerifyModule } from './modules/verify/verify.module';
 import { BalanceModule } from './modules/balance/balance.module';
@@ -12,6 +12,8 @@ import { GraphsModule } from './modules/graphs/graphs.module';
 
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { BullModule } from '@nestjs/bullmq';
+import { RedisModule } from './core/redis/redis.module';
+import { DomainExceptionFilter } from './core/filters/domain-exception.filter';
 
 @Module({
   imports: [
@@ -31,6 +33,7 @@ import { BullModule } from '@nestjs/bullmq';
       limit: 100,
     }]),
     DatabaseModule,
+    RedisModule,
     SimulationModule,
     VerifyModule,
     BalanceModule,
@@ -43,6 +46,10 @@ import { BullModule } from '@nestjs/bullmq';
     {
       provide: APP_GUARD,
       useClass: ThrottlerGuard,
+    },
+    {
+      provide: APP_FILTER,
+      useClass: DomainExceptionFilter,
     },
   ],
 })

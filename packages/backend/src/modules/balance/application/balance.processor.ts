@@ -1,17 +1,18 @@
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Job } from 'bullmq';
-import { GeneticOptimizer } from '../domain/services/genetic-optimizer';
+import { OptimizerService } from './optimizer.service';
 import { EvolutionConfig } from '../domain/balance.types';
 import { Logger } from '@nestjs/common';
-import { AbortRepository } from '../infrastructure/abort.repository';
+import { AbortService } from './abort.service';
+import { OptimizationFailedError } from '../../../core/domain/errors';
 
 @Processor('balance')
 export class BalanceProcessor extends WorkerHost {
   private readonly logger = new Logger(BalanceProcessor.name);
 
   constructor(
-    private readonly geneticOptimizer: GeneticOptimizer,
-    private readonly abortRepository: AbortRepository,
+    private readonly optimizerService: OptimizerService,
+    private readonly abortService: AbortService,
   ) {
     super();
   }
@@ -20,22 +21,27 @@ export class BalanceProcessor extends WorkerHost {
     this.logger.log(`Starting processing job ${job.id}`);
 
     try {
-      const result = await this.geneticOptimizer.runEvolution(job.data, {
+      const result = await this.optimizerService.optimize(job.data, {
         onProgress: async (progress) => {
           await job.updateProgress(progress);
         },
         checkAbort: async () => {
-          return this.abortRepository.isAborted(job.id!);
+          return this.abortService.isAborted(job.id!);
         },
       });
+      
+      if (result.isFailure) {
+        throw new OptimizationFailedError(result.error?.message || 'Optimization failed');
+      }
 
-      this.logger.log(`Job ${job.id} completed with fitness ${result.fitness}`);
-      return result;
-    } catch (err: any) {
-      this.logger.error(`Job ${job.id} failed or aborted: ${err.message}`);
+      const fitness = result.getValue().fitness;
+      this.logger.log(`Job ${job.id} completed with fitness ${fitness}`);
+      return result.getValue();
+    } catch (err: unknown) {
+      this.logger.error(`Failed to process balance job ${job.id}: ${(err as Error).message}`, (err as Error).stack);
       throw err;
     } finally {
-      await this.abortRepository.clearAbortKey(job.id!);
+      await this.abortService.clearAbort(job.id!);
     }
   }
 }

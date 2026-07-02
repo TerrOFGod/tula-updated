@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { BalanceController } from './api/balance.controller';
-import { BalanceService } from './application/balance.service';
+import { BalanceUseCase } from './application/balance.use-case';
 
 import { BullModule } from '@nestjs/bullmq';
 import { ConfigModule } from '@nestjs/config';
@@ -9,8 +9,11 @@ import { GeneticOptimizer } from './domain/services/genetic-optimizer';
 import { FitnessEvaluator } from './domain/services/fitness-evaluator';
 import { TreeEngineFactory } from './infrastructure/tree-engine.factory';
 import { RedisJobStore } from './infrastructure/redis-job-store';
-import { QueueRepository } from './infrastructure/queue.repository';
+import { BullMQOptimizationQueue } from './infrastructure/bullmq-optimization-queue';
+import { OPTIMIZATION_QUEUE } from './domain/optimization-queue.interface';
 import { AbortRepository } from './infrastructure/abort.repository';
+import { AbortService } from './application/abort.service';
+import { OptimizerService } from './application/optimizer.service';
 import { SIMULATION_ENGINE_FACTORY } from './domain/simulation-engine.interface';
 
 @Module({
@@ -23,9 +26,14 @@ import { SIMULATION_ENGINE_FACTORY } from './domain/simulation-engine.interface'
   controllers: [BalanceController],
   providers: [
     RedisJobStore,
-    QueueRepository,
+    {
+      provide: OPTIMIZATION_QUEUE,
+      useClass: BullMQOptimizationQueue,
+    },
     AbortRepository,
-    BalanceService,
+    AbortService,
+    OptimizerService,
+    BalanceUseCase,
     BalanceProcessor,
     GeneticOptimizer,
     FitnessEvaluator,
