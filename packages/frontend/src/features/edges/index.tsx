@@ -62,10 +62,12 @@ export const PositionableEdge = memo<EdgeProps>((props) => {
   const edgeStyle = useMemo(
     () => ({
       ...model.edgeStyle,
-      stroke: animation.isActive ? "#3b82f6" : model.edgeStyle.stroke,
+      stroke: animation.isActive 
+        ? (animation.isMissedOnly ? "#ff4444" : "#3b82f6") 
+        : model.edgeStyle.stroke,
       strokeWidth: animation.isActive ? 4 : model.edgeStyle.strokeWidth,
     }),
-    [model.edgeStyle, animation.isActive]
+    [model.edgeStyle, animation.isActive, animation.isMissedOnly]
   );
 
   const markerId = useMemo(() => `arrow-${props.id.replace(/[^a-zA-Z0-9_-]/g, '_')}`, [props.id]);

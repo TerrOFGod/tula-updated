@@ -112,12 +112,9 @@ function makeTreeNodeId(
 function getEdgeWeight(edge: SimEdge): number {
   const data = edge.data ?? {};
   const explicit = data.probabilityValue ?? data.probability;
-  if (
-    typeof explicit === "number" &&
-    Number.isFinite(explicit) &&
-    explicit > 0
-  ) {
-    return explicit;
+  const num = Number(explicit);
+  if (!Number.isNaN(num) && Number.isFinite(num) && num > 0) {
+    return num;
   }
   return 1;
 }
@@ -134,46 +131,6 @@ function splitEqually(amount: number, count: number): number[] {
   });
 }
 
-function splitByProbability(
-  amount: number,
-  edges: SimEdge[],
-): Map<string, number> {
-  const safeAmount = clampInt(amount);
-  const result = new Map<string, number>();
-  if (safeAmount <= 0 || edges.length === 0) return result;
-
-  const weights = edges.map((edge) => Math.max(0, getEdgeWeight(edge)));
-  const totalWeight = weights.reduce((sum, w) => sum + w, 0);
-
-  if (totalWeight <= 0) {
-    const even = splitEqually(safeAmount, edges.length);
-    edges.forEach((edge, idx) => result.set(edge.id, even[idx] ?? 0));
-    return result;
-  }
-
-  let allocated = 0;
-  edges.forEach((edge, idx) => {
-    const raw = (safeAmount * weights[idx]) / totalWeight;
-    const value = Math.floor(raw);
-    result.set(edge.id, value);
-    allocated += value;
-  });
-
-  let remainder = safeAmount - allocated;
-  if (remainder > 0) {
-    const strongestWeight = Math.max(...weights);
-    const strongestIndex = weights.findIndex(
-      (weight) => weight === strongestWeight,
-    );
-    const strongestEdge = edges[strongestIndex] ?? edges[0];
-    result.set(
-      strongestEdge.id,
-      (result.get(strongestEdge.id) ?? 0) + remainder,
-    );
-  }
-
-  return result;
-}
 
 function splitProportionally(
   amount: number,
@@ -316,12 +273,39 @@ function buildOutgoingAllocations(
 
   const probabilisticEdges = nonModifierEdges.filter(isProbabilisticEdge);
   if (probabilisticEdges.length > 0) {
-    const split = splitByProbability(amount, probabilisticEdges);
-    probabilisticEdges.forEach((edge) => {
-      const share = split.get(edge.id) ?? 0;
-      if (share > 0)
-        allocations.push({ edge, amount: share, isTrigger: false });
-    });
+    const sortedEdges = [...probabilisticEdges].sort(
+      (a, b) => getEdgeWeight(b) - getEdgeWeight(a)
+    );
+    let remainingAmount = amount;
+    const allEdges = Array.from(ctx.graph.edges.values());
+    const allNodes = Array.from(ctx.graph.nodes.values());
+
+    for (let i = 0; i < sortedEdges.length; i++) {
+      const edge = sortedEdges[i];
+      if (remainingAmount <= 0) {
+        ctx.missedEdges?.push(edge.id);
+        continue;
+      }
+      const prob = getEdgeWeight(edge);
+      const rand = getRandom(ctx);
+      if (rand <= prob) {
+        let desired = remainingAmount;
+        if (getNodeType(sourceNode) === "pool") {
+           desired = resolveEdgeValue(edge, allEdges, allNodes);
+        } else if (getNodeType(sourceNode) === "source") {
+           desired = amount;
+        }
+        const toTake = Math.min(Math.max(0, desired), remainingAmount);
+        if (toTake > 0) {
+          allocations.push({ edge, amount: toTake, isTrigger: false });
+          remainingAmount -= toTake;
+        } else {
+          ctx.missedEdges?.push(edge.id);
+        }
+      } else {
+        ctx.missedEdges?.push(edge.id);
+      }
+    }
     return allocations;
   }
 
@@ -638,6 +622,15 @@ export function buildTransferForest(ctx: EngineTreeBuildContext): TransferTreeNo
     if (type === "source") {
       const outgoingEdges = getOutgoingEdges(ctx, node.id).filter(e => !isTriggerEdge(e) && !isModifierEdge(e));
       for (const edge of outgoingEdges) {
+        if (isProbabilisticEdge(edge)) {
+          const prob = getEdgeWeight(edge);
+          const rand = getRandom(ctx);
+          if (rand > prob) {
+            ctx.missedEdges?.push(edge.id);
+            continue;
+          }
+        }
+
         const amount = getEdgeGenerationAmount(node, edge, ctx);
         if (amount > 0) {
           const targetNode = ctx.graph.nodes.get(edge.target);
@@ -654,6 +647,9 @@ export function buildTransferForest(ctx: EngineTreeBuildContext): TransferTreeNo
             );
             if (subtree) trees.push(subtree);
           }
+        } else if (isProbabilisticEdge(edge)) {
+           // If it passed probability but amount is 0, technically it "triggered" but did nothing.
+           // Or we could consider it missed? Let's just leave it.
         }
       }
       continue;
@@ -665,26 +661,19 @@ export function buildTransferForest(ctx: EngineTreeBuildContext): TransferTreeNo
       if (hasIncoming) continue; // will be reached via incoming transfer
 
       const outgoingEdges = getOutgoingEdges(ctx, node.id).filter(e => !isTriggerEdge(e) && !isModifierEdge(e));
-      if (outgoingEdges.length > 0) {
-        const currentValue = getPoolStateValue(node, state);
-        const edgeDesired = outgoingEdges.map(edge => resolveEdgeValue(edge, Array.from(ctx.graph.edges.values()), Array.from(ctx.graph.nodes.values())));
-        const totalDesired = edgeDesired.reduce((sum, val) => sum + val, 0);
-        const actualTotal = Math.min(currentValue, totalDesired);
-
-        const targets = outgoingEdges.map((edge, idx) => ({ edge, desired: edgeDesired[idx] }));
-        const allocated = splitProportionally(actualTotal, targets);
-
-        for (const edge of outgoingEdges) {
-          const finalAmount = allocated.get(edge.id) ?? 0;
-          if (finalAmount > 0) {
-            const targetNode = ctx.graph.nodes.get(edge.target);
+      const currentValue = getPoolStateValue(node, state);
+      if (currentValue > 0) {
+        const priority = findRootPriorityForPool(node, state, ctx);
+        const allocations = buildOutgoingAllocations(node, currentValue, ctx, outgoingEdges);
+        for (const alloc of allocations) {
+          if (alloc.amount > 0) {
+            const targetNode = ctx.graph.nodes.get(alloc.edge.target);
             if (targetNode) {
-              const priority = findRootPriorityForPool(node, state, ctx);
               const subtree = buildSubtreeForEdge(
                 node,
                 targetNode,
-                edge,
-                finalAmount,
+                alloc.edge,
+                alloc.amount,
                 priority,
                 ctx,
                 [node.id],

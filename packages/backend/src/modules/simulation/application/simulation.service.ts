@@ -92,6 +92,7 @@ export class SimulationService {
       events,
       time: engine.getTime(),
       resolvedEdgeValues,
+      missedEdges: plan.missedEdges,
     };
   }
 

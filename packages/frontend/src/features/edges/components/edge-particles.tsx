@@ -2,7 +2,7 @@ import React from 'react';
 import { EdgeLabelRenderer } from '@xyflow/react';
 
 interface EdgeParticlesProps {
-  particles: Array<{ id: string; progress: number }>;
+  particles: Array<{ id: string; progress: number; missed?: boolean }>;
   color: string;
   getPointAtProgress: (progress: number) => { x: number; y: number };
 }
@@ -16,6 +16,9 @@ export const EdgeParticles: React.FC<EdgeParticlesProps> = ({
     <EdgeLabelRenderer>
       {particles.map((particle) => {
         const point = getPointAtProgress(particle.progress);
+        const isMissed = particle.missed;
+        if (isMissed) return null;
+
         return (
           <div
             key={particle.id}

@@ -123,6 +123,7 @@ export interface TreeBuildContext {
   time: number;
   random?: () => number;
   commitStore?: (nodeId: string, data: Record<string, unknown>) => void;
+  missedEdges?: string[];
 }
 
 export type TreeStoreCommitCallback = (nodeId: string, data: Record<string, unknown>) => void | Promise<void>;
@@ -167,6 +168,7 @@ export interface StepResult {
   time: number;
   resolvedEdgeValues?: Record<string, number>;
   statePatches?: Array<{ nodeId: string; data: any }>;
+  missedEdges?: string[];
 }
 
 export interface TreeEngineOptions {

@@ -11,10 +11,12 @@ export function getNodeType(node: SimNode | undefined): string {
 
 export const isTriggerEdge = (edge: SimEdge): boolean => edge.data?.edgeBlock === EdgeBlock.Trigger;
 export const isConditionalEdge = (edge: SimEdge): boolean => edge.data?.edgeSubtype === EdgeSubtype.Conditional;
-export const isProbabilisticEdge = (edge: SimEdge): boolean =>
-  edge.data?.edgeSubtype === EdgeSubtype.Probabilistic ||
-  typeof edge.data?.probabilityValue === 'number' ||
-  typeof edge.data?.probability === "number";
+export const isProbabilisticEdge = (edge: SimEdge): boolean => {
+  if (edge.data?.edgeSubtype === EdgeSubtype.Probabilistic) return true;
+  const p1 = Number(edge.data?.probabilityValue);
+  const p2 = Number(edge.data?.probability);
+  return (!Number.isNaN(p1) && p1 > 0) || (!Number.isNaN(p2) && p2 > 0);
+};
 export const isModifierEdge = (edge: SimEdge): boolean => edge.data?.edgeSubtype === EdgeSubtype.Modifier;
 
 export function resolveEdgeValue(

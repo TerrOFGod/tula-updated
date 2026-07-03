@@ -205,7 +205,14 @@ export function useSimulation() {
         ANIMATION_DURATION
       );
 
-      // 3. Run the animations sequentially by priority groups
+      // 3. Emit "miss" animations for probabilistic edges that didn't trigger
+      if (plan.missedEdges && plan.missedEdges.length > 0) {
+        plan.missedEdges.forEach(edgeId => {
+          edgeAnimationBus.emit({ edgeId, unitId: `miss-${Math.random()}`, missed: true });
+        });
+      }
+
+      // 4. Run the animations sequentially by priority groups
       for (const group of plan.groups) {
         await animator.animateForest(group);
       }

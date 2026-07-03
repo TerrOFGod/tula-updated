@@ -280,20 +280,22 @@ updateGraph(nodes: SimNode[], edges: SimEdge[]): void {
     };
   }
 
-  collectRootTrees(): TransferTreeNode[] {
+  collectRootTrees(missedEdges: string[]): TransferTreeNode[] {
     const ctx: EngineTreeBuildContext = {
       graph: this.graph,
       nodeStates: this.nodeStates,
       time: this.time,
       random: this.random,
       commitStore: this.commitStore,
+      missedEdges,
     };
 
     return this.builder.buildForest(ctx);
   }
 
   step(): StepResult {
-    const trees = this.collectRootTrees();
+    const missedEdges: string[] = [];
+    const trees = this.collectRootTrees(missedEdges);
     const groups = this.builder.groupTrees(trees);
 
     return {
@@ -302,6 +304,7 @@ updateGraph(nodes: SimNode[], edges: SimEdge[]): void {
       processedTrees: trees.length,
       events: [],
       time: this.time,
+      missedEdges,
     };
   }
 

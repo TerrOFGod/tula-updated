@@ -6,6 +6,7 @@ interface Particle {
   progress: number;
   startTime: number;
   duration: number;
+  missed?: boolean;
 }
 
 export function useEdgeAnimation(edgeId: string, duration = 1000) {
@@ -23,6 +24,7 @@ export function useEdgeAnimation(edgeId: string, duration = 1000) {
         progress: 0,
         startTime: performance.now(),
         duration,
+        missed: e.missed,
       };
       particleMapRef.current = { ...particleMapRef.current, [e.unitId]: newParticle };
       setParticleMap({ ...particleMapRef.current });
@@ -73,5 +75,6 @@ export function useEdgeAnimation(edgeId: string, duration = 1000) {
   );
 
   const isActive = particles.length > 0;
-  return { particles, isActive };
+  const isMissedOnly = isActive && particles.every(p => p.missed);
+  return { particles, isActive, isMissedOnly };
 }

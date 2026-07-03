@@ -1,6 +1,7 @@
 type EdgeAnimationEvent = {
   edgeId: string
   unitId: string
+  missed?: boolean
 }
 
 type Listener = (e: EdgeAnimationEvent) => void
