@@ -132,6 +132,9 @@ export const AnalyticsSidebar: React.FC = () => {
     clearVerificationHighlight,
     updateNodes,
     updateNodeData,
+    setAutoVerificationResults,
+    clearAutoVerificationResults,
+    autoVerificationResults,
   } = useStore();
 
   const [activeTab, setActiveTab] = useState("deadlocks");
@@ -191,13 +194,50 @@ export const AnalyticsSidebar: React.FC = () => {
   };
 
   // 2. Formal Verification state
-  const [formula, setFormula] = useState("G(health > 0)");
+  const [verifyEngine, setVerifyEngine] = useState<"prism" | "spin" | "nusmv" | "uppaal">("prism");
+  const [verifyPropType, setVerifyPropType] = useState<"reachability" | "invariant">("reachability");
+  const [verifyProb, setVerifyProb] = useState("0.9");
+  const [verifyTimeLimit, setVerifyTimeLimit] = useState("100");
+  const [verifyPool, setVerifyPool] = useState("");
+  const [verifyOperator, setVerifyOperator] = useState(">");
+  const [verifyValue, setVerifyValue] = useState("20");
   const [verifying, setVerifying] = useState(false);
   const [verifyResult, setVerifyResult] = useState<VerifyResult | null>(null);
+
+  const poolNodes = useMemo(
+    () => nodes.filter((n) => n.type === "poolNode" || n.data?.struct === "pool"),
+    [nodes]
+  );
+  const optimizableEdges = useMemo(
+    () => edges.filter((e) => e.data?.edgeBlock !== "trigger"),
+    [edges]
+  );
 
   const runVerification = async () => {
     setVerifying(true);
     clearVerificationHighlight();
+
+    if (!verifyPool) {
+      toast.warning(t("toastNoResourceEdges")); // or generic warning
+      setVerifying(false);
+      return;
+    }
+
+    let formula = "";
+    if (verifyEngine === "prism") {
+      const temp = verifyPropType === "reachability" ? "F" : "G";
+      formula = `P>=${verifyProb} [ ${temp} ${verifyPool} ${verifyOperator} ${verifyValue} ]`;
+    } else if (verifyEngine === "spin") {
+      const temp = verifyPropType === "reachability" ? "F" : "G";
+      formula = `${temp}(${verifyPool} ${verifyOperator} ${verifyValue})`;
+    } else if (verifyEngine === "nusmv") {
+      const temp = verifyPropType === "reachability" ? "E<>" : "A[]";
+      formula = `${temp}(${verifyPool} ${verifyOperator} ${verifyValue})`;
+    } else if (verifyEngine === "uppaal") {
+      const temp = verifyPropType === "reachability" ? "E<>" : "A[]";
+      formula = `${temp}(${verifyPool} ${verifyOperator} ${verifyValue} && t <= ${verifyTimeLimit})`;
+    }
+
     try {
       const res = await authenticatedFetch("/api/verify", {
         method: "POST",
@@ -221,21 +261,83 @@ export const AnalyticsSidebar: React.FC = () => {
     setVerifyResult(null);
   };
 
+  // Auto Verification Logic
+  const [autoVerifying, setAutoVerifying] = useState(false);
+
+  const runAutoVerification = async () => {
+    if (poolNodes.length === 0) return;
+    setAutoVerifying(true);
+    
+    // Generate formulas
+    const generatedFormulas: { nodeId: string; name: string; type: 'reachability' | 'depletion' | 'overflow'; formula: string }[] = [];
+    
+    poolNodes.forEach(pool => {
+      const name = ((pool.data as any)?.name || (pool.data as any)?.label || pool.id) as string;
+      const maxCap = pool.data?.range ? (pool.data.range as number[])[1] : 100;
+      
+      generatedFormulas.push({
+        nodeId: pool.id,
+        name,
+        type: 'reachability',
+        formula: `P>=1.0 [ F ${name} > 0 ]`
+      });
+      generatedFormulas.push({
+        nodeId: pool.id,
+        name,
+        type: 'depletion',
+        formula: `P>=1.0 [ F ${name} = 0 ]`
+      });
+      generatedFormulas.push({
+        nodeId: pool.id,
+        name,
+        type: 'overflow',
+        formula: `P>=1.0 [ F ${name} >= ${maxCap} ]`
+      });
+    });
+
+    const formulas = generatedFormulas.map(g => g.formula);
+
+    try {
+      const res = await authenticatedFetch("/api/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ nodes, edges, formulas }),
+      });
+      const data = await res.json();
+      
+      if (data.bulkResults && data.bulkResults.length === formulas.length) {
+        const resultsByNode: Record<string, any[]> = {};
+        generatedFormulas.forEach((gen, idx) => {
+           if (!resultsByNode[gen.nodeId]) resultsByNode[gen.nodeId] = [];
+           const satisfied = data.bulkResults[idx];
+           resultsByNode[gen.nodeId].push({
+             formula: gen.formula,
+             satisfied,
+             type: gen.type,
+             message: satisfied ? 'Satisfied' : 'Violated'
+           });
+        });
+        Object.entries(resultsByNode).forEach(([nodeId, res]) => {
+          setAutoVerificationResults(nodeId, res);
+        });
+        toast.success("Auto-verification complete!");
+      } else {
+        toast.error("Auto-verification failed: invalid result length.");
+      }
+    } catch (e) {
+      console.error(e);
+      toast.error("Auto-verification connection error.");
+    } finally {
+      setAutoVerifying(false);
+    }
+  };
+
   // 3. Parameter Balancing state
   const [balancing, setBalancing] = useState(false);
   const [balancingResult, setBalancingResult] = useState<BalancingResult | null>(null);
   const [targetPool, setTargetPool] = useState("");
   const [targetValue, setTargetValue] = useState("50");
   const [targetStep, setTargetStep] = useState("20");
-
-  const poolNodes = useMemo(
-    () => nodes.filter((n) => n.type === "poolNode" || n.data?.struct === "pool"),
-    [nodes]
-  );
-  const optimizableEdges = useMemo(
-    () => edges.filter((e) => e.data?.edgeBlock !== "trigger"),
-    [edges]
-  );
 
   const startParameterBalancing = async () => {
     if (!targetPool) return;
@@ -411,9 +513,10 @@ export const AnalyticsSidebar: React.FC = () => {
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col overflow-hidden">
-        <TabsList className="grid grid-cols-4 p-1 bg-neutral-100/60 mx-4 mt-3 rounded-lg border">
+        <TabsList className="grid grid-cols-5 p-1 bg-neutral-100/60 mx-4 mt-3 rounded-lg border">
           <TabsTrigger value="deadlocks" className="text-xs py-1.5 transition-all">{t("tabCycles")}</TabsTrigger>
-          <TabsTrigger value="verify" className="text-xs py-1.5 transition-all">{t("tabVerify")}</TabsTrigger>
+          <TabsTrigger value="verify" className="text-xs py-1.5 transition-all">Manual</TabsTrigger>
+          <TabsTrigger value="auto-verify" className="text-xs py-1.5 transition-all">Auto-Verify</TabsTrigger>
           <TabsTrigger value="balance" className="text-xs py-1.5 transition-all">{t("tabBalance")}</TabsTrigger>
           <TabsTrigger value="forecast" className="text-xs py-1.5 transition-all">{t("tabForecast")}</TabsTrigger>
         </TabsList>
@@ -483,14 +586,100 @@ export const AnalyticsSidebar: React.FC = () => {
                 </CardDescription>
               </CardHeader>
               <CardContent className="p-4 pt-0 space-y-3">
-                <div className="space-y-2">
-                  <Label className="text-xs">{t("verificationFormula")}</Label>
-                  <Input
-                    value={formula}
-                    onChange={(e) => setFormula(e.target.value)}
-                    placeholder="e.g. G(health > 0)"
-                    className="font-mono text-xs"
-                  />
+                <div className="space-y-3">
+                  <div className="space-y-1">
+                    <Label className="text-xs">{t("verifyEngine" as any) || "Verification Engine"}</Label>
+                    <select
+                      value={verifyEngine}
+                      onChange={(e) => setVerifyEngine(e.target.value as any)}
+                      className="w-full text-xs p-2 rounded border border-input bg-background"
+                    >
+                      <option value="prism">{t("verifyEnginePrism" as any) || "PRISM (Probabilistic)"}</option>
+                      <option value="spin">{t("verifyEngineSpin" as any) || "SPIN (LTL)"}</option>
+                      <option value="nusmv">{t("verifyEngineNusmv" as any) || "NuSMV (CTL)"}</option>
+                      <option value="uppaal">{t("verifyEngineUppaal" as any) || "UPPAAL (Timed)"}</option>
+                    </select>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="space-y-1">
+                      <Label className="text-xs">{t("verifyPropType" as any) || "Property Type"}</Label>
+                      <select
+                        value={verifyPropType}
+                        onChange={(e) => setVerifyPropType(e.target.value as any)}
+                        className="w-full text-xs p-2 rounded border border-input bg-background"
+                      >
+                        <option value="reachability">{t("verifyPropReachability" as any) || "Reachability (Eventually)"}</option>
+                        <option value="invariant">{t("verifyPropInvariant" as any) || "Invariant (Always)"}</option>
+                      </select>
+                    </div>
+
+                    {verifyEngine === "prism" && (
+                      <div className="space-y-1">
+                        <Label className="text-xs">{t("verifyProbThreshold" as any) || "Probability (P >=)"}: {verifyProb}</Label>
+                        <input
+                          type="range"
+                          min="0.1"
+                          max="1.0"
+                          step="0.05"
+                          value={verifyProb}
+                          onChange={(e) => setVerifyProb(e.target.value)}
+                          className="w-full mt-2"
+                        />
+                      </div>
+                    )}
+                    {verifyEngine === "uppaal" && (
+                      <div className="space-y-1">
+                        <Label className="text-xs">{t("verifyTimeLimit" as any) || "Time Limit (t <=)"}</Label>
+                        <Input
+                          type="number"
+                          value={verifyTimeLimit}
+                          onChange={(e) => setVerifyTimeLimit(e.target.value)}
+                          className="text-xs"
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label className="text-xs">{t("verifyCondition" as any) || "Condition"}</Label>
+                    <div className="grid grid-cols-[2fr_1fr_1fr] gap-2">
+                      <select
+                        value={verifyPool}
+                        onChange={(e) => setVerifyPool(e.target.value)}
+                        className="w-full text-xs p-2 rounded border border-input bg-background"
+                      >
+                        <option value="">{t("verifyTargetPool" as any) || "-- Target Pool --"}</option>
+                        {poolNodes.map((p) => {
+                          const name = ((p.data as { name?: string; label?: string } | undefined)?.name || (p.data as { name?: string; label?: string } | undefined)?.label || p.id) as string;
+                          return (
+                            <option key={p.id} value={name}>
+                              {name}
+                            </option>
+                          );
+                        })}
+                      </select>
+                      
+                      <select
+                        value={verifyOperator}
+                        onChange={(e) => setVerifyOperator(e.target.value)}
+                        className="w-full text-xs p-2 rounded border border-input bg-background text-center font-mono"
+                      >
+                        <option value=">">&gt;</option>
+                        <option value=">=">&gt;=</option>
+                        <option value="==">==</option>
+                        <option value="<=">&lt;=</option>
+                        <option value="<">&lt;</option>
+                      </select>
+
+                      <Input
+                        type="number"
+                        value={verifyValue}
+                        onChange={(e) => setVerifyValue(e.target.value)}
+                        className="text-xs"
+                      />
+                    </div>
+                  </div>
                 </div>
                 <div className="flex gap-2">
                   <Button onClick={runVerification} disabled={verifying} size="sm" className="flex-1">
@@ -532,6 +721,57 @@ export const AnalyticsSidebar: React.FC = () => {
                         {verifyResult.code}
                       </pre>
                     </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* TAB 2.5: Auto-Verify */}
+          <TabsContent value="auto-verify" className="space-y-4 m-0">
+            <Card className="shadow-sm">
+              <CardHeader className="p-4">
+                <CardTitle className="text-sm font-semibold flex items-center gap-2">
+                  <ShieldCheck className="h-4 w-4 text-emerald-600" />
+                  Auto-Verify Graph
+                </CardTitle>
+                <CardDescription className="text-xs">
+                  Automatically verify base properties (reachability, depletion, overflow) for all pools.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="p-4 pt-0 space-y-3">
+                <Button onClick={runAutoVerification} disabled={autoVerifying} size="sm" className="w-full">
+                  {autoVerifying ? "Verifying..." : "Verify Graph"}
+                </Button>
+                <Button onClick={clearAutoVerificationResults} variant="outline" size="sm" className="w-full mt-2">
+                  Clear Badges
+                </Button>
+
+                {Object.keys(autoVerificationResults).length > 0 && (
+                  <div className="space-y-2 pt-2">
+                    <Label className="text-xs font-semibold">Results by Node</Label>
+                    <ScrollArea className="max-h-64 border rounded p-2 bg-neutral-50/50">
+                      <div className="space-y-2">
+                        {Object.entries(autoVerificationResults).map(([nodeId, results]) => {
+                          const node = nodes.find(n => n.id === nodeId);
+                          if (!node) return null;
+                          const name = ((node.data as any)?.name || (node.data as any)?.label || node.id) as string;
+                          return (
+                            <div key={nodeId} className="p-2 border rounded bg-white">
+                              <div className="font-semibold text-xs mb-1">{name}</div>
+                              <div className="space-y-1">
+                                {results.map((r: any, idx: number) => (
+                                  <div key={idx} className={cn("text-[10px] p-1 rounded flex items-center justify-between", r.satisfied ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700")}>
+                                    <span>{r.type}: {r.formula}</span>
+                                    {r.satisfied ? <ShieldCheck className="h-3 w-3" /> : <AlertTriangle className="h-3 w-3" />}
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </ScrollArea>
                   </div>
                 )}
               </CardContent>

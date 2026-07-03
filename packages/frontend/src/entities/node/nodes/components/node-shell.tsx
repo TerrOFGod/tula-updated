@@ -2,6 +2,9 @@ import React from "react";
 import { Handle, Position } from "@xyflow/react";
 import { StructType } from '@tula/shared-types';
 import { cn } from '@/shared/utils';
+import { useStore } from '@/state/store/store';
+import { ShieldCheck, AlertTriangle } from 'lucide-react';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip';
 
 interface NodeShellProps {
   nodeId: string;
@@ -15,6 +18,7 @@ interface NodeShellProps {
 }
 
 export const NodeShell: React.FC<NodeShellProps> = ({
+  nodeId,
   struct,
   styleClasses,
   sizeStyle,
@@ -23,6 +27,14 @@ export const NodeShell: React.FC<NodeShellProps> = ({
   showTarget = true,
   showSource = true,
 }) => {
+  const verifyResults = useStore(s => s.autoVerificationResults[nodeId]);
+  
+  let dotColor = "";
+  if (verifyResults && verifyResults.length > 0) {
+    const allSatisfied = verifyResults.every(r => r.satisfied);
+    dotColor = allSatisfied ? "bg-emerald-500" : "bg-red-500";
+  }
+
   return (
     <>
       {/* Top Handle */}
@@ -53,7 +65,27 @@ export const NodeShell: React.FC<NodeShellProps> = ({
         position={Position.Right} 
         className="w-3 h-3 bg-neutral-300 border-2 border-white transition-all opacity-0 group-hover:opacity-100 hover:!bg-blue-500 hover:scale-125"
       />
-      <div className={cn(styleClasses)} style={{ ...sizeStyle, ...modifierStyle }}>
+      <div className={cn(styleClasses, "relative")} style={{ ...sizeStyle, ...modifierStyle }}>
+        {dotColor && (
+          <div className="absolute -top-1.5 -right-1.5 z-50">
+            <TooltipProvider>
+              <Tooltip delayDuration={100}>
+                <TooltipTrigger asChild>
+                  <div className={cn("w-3 h-3 rounded-full border-2 border-white shadow-sm cursor-help", dotColor)} />
+                </TooltipTrigger>
+                <TooltipContent side="right" className="flex flex-col gap-1 w-48 p-2 bg-white rounded-md border shadow-2xl text-[10px] text-neutral-800">
+                  <div className="font-semibold mb-1">Verification Status</div>
+                  {verifyResults?.map((r, idx) => (
+                    <div key={idx} className={cn("flex justify-between items-center p-1 rounded", r.satisfied ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-800")}>
+                      <span className="truncate mr-2" title={r.formula}>{r.type}</span>
+                      {r.satisfied ? <ShieldCheck className="h-3 w-3 flex-shrink-0" /> : <AlertTriangle className="h-3 w-3 flex-shrink-0" />}
+                    </div>
+                  ))}
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          </div>
+        )}
         {children}
       </div>
     </>

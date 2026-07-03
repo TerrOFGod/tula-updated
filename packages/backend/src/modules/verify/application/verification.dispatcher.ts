@@ -15,14 +15,16 @@ export class VerificationDispatcher {
     private readonly prismExecutor: PrismExecutor,
   ) {}
 
-  async dispatch(nodes: Node[], edges: Edge[], formula: string): Promise<Result<any>> {
-    const dispatchResult = dispatchVerification(nodes, edges, formula);
+  async dispatch(nodes: Node[], edges: Edge[], formulas: string[]): Promise<Result<any>> {
+    const dispatchResult = dispatchVerification(nodes, edges, formulas[0] || "");
 
     let cliExecuted = false;
     let satisfied = dispatchResult.satisfied;
     let message = dispatchResult.message;
     let counterexampleNodes = dispatchResult.counterexampleNodes || [];
     let counterexampleEdges = dispatchResult.counterexampleEdges || [];
+
+    let bulkResults: boolean[] | undefined;
 
     if (dispatchResult.tool === 'NuSMV (CTL)') {
       const execResult = await this.nusmvExecutor.execute(dispatchResult.code);
@@ -61,8 +63,14 @@ export class VerificationDispatcher {
       // Potentially PRISM or other tools
       // For now, if it requires an executor but isn't NuSMV or SPIN:
       if (dispatchResult.tool.includes('PRISM')) {
-         const execResult = await this.prismExecutor.execute(dispatchResult.code);
+         const execResult = await this.prismExecutor.execute(dispatchResult.code, formulas);
          if (execResult.isFailure) return Result.fail(execResult.error);
+         
+         const { satisfied: execSatisfied, message: execMessage, bulkResults: br } = execResult.getValue();
+         cliExecuted = true;
+         satisfied = execSatisfied;
+         message = execMessage;
+         bulkResults = br;
       }
     }
 
@@ -73,6 +81,7 @@ export class VerificationDispatcher {
       counterexampleNodes,
       counterexampleEdges,
       cliExecuted,
+      bulkResults,
     });
   }
 }

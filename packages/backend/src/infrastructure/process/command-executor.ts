@@ -7,7 +7,8 @@ export class CommandExecutor {
     return new Promise((resolve, reject) => {
       exec(cmd, { cwd }, (error, stdout, stderr) => {
         if (error) {
-          reject(error);
+          const errMsg = `Command failed: ${error.message}\nSTDOUT: ${stdout}\nSTDERR: ${stderr}`;
+          reject(new Error(errMsg));
         } else {
           resolve(stdout + '\n' + stderr);
         }

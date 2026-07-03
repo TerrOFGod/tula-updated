@@ -1,9 +1,15 @@
 # Dockerfile.backend
-FROM node:20-alpine AS base
+FROM node:20-bookworm-slim AS base
 RUN npm install -g pnpm@9
 
 FROM base AS builder
 WORKDIR /app
+
+# Install build dependencies
+RUN apt-get update && apt-get install -y \
+    wget \
+    tar \
+    && rm -rf /var/lib/apt/lists/*
 
 # Copy all files
 COPY . .
@@ -20,6 +26,24 @@ WORKDIR /app
 
 ENV NODE_ENV=production
 ENV PORT=5000
+
+# Install runtime dependencies for verifiers
+# SPIN is available via apt. PRISM needs Java. NuSMV and PRISM need wget & tar to download binaries.
+RUN apt-get update && apt-get install -y \
+    spin \
+    openjdk-17-jre-headless \
+    wget \
+    tar \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install NuSMV
+RUN wget -qO- https://nusmv.fbk.eu/distrib/NuSMV-2.6.0-linux64.tar.gz | tar xz -C /opt && \
+    ln -s /opt/NuSMV-2.6.0-Linux/bin/NuSMV /usr/local/bin/NuSMV
+
+# Install PRISM
+RUN wget -qO- https://github.com/prismmodelchecker/prism/releases/download/v4.8.1/prism-4.8.1-linux64-x86.tar.gz | tar xz -C /opt && \
+    cd /opt/prism-4.8.1-linux64-x86 && ./install.sh && \
+    ln -s /opt/prism-4.8.1-linux64-x86/bin/prism /usr/local/bin/prism
 
 # Copy necessary files
 COPY --from=builder /app/node_modules ./node_modules

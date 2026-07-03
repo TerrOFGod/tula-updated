@@ -21,7 +21,7 @@ export class VerifyController {
   async verify(@Body() body: VerificationRequestDto) {
     const nodes = GraphMapper.toDomainNodes(body.nodes);
     const edges = GraphMapper.toDomainEdges(body.edges);
-    const result = await this.verifyUseCase.execute(nodes, edges, body.formula);
+    const result = await this.verifyUseCase.execute(nodes, edges, body.formulas || (body.formula ? [body.formula] : []));
     if (result.isFailure) {
       throw new DomainException(result.error as any);
     }

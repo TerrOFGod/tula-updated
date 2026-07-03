@@ -5,13 +5,15 @@ import { createEdgeSlice, EdgeSlice } from "./slices/edge-slice";
 import { createDragSlice, DragSlice } from "./slices/drag-slice";
 import { CanvasSlice, createCanvasSlice } from "./slices/canvas-slice";
 import { AbstractionSlice, createAbstractionSlice } from "./slices/abstraction-slice";
+import { VerificationSlice, createVerificationSlice } from "./slices/verification-slice";
 
 export type StoreState =
   NodeSlice &
   EdgeSlice &
   DragSlice &
   CanvasSlice &
-  AbstractionSlice;
+  AbstractionSlice &
+  VerificationSlice;
 
 export const useStore = create<StoreState>((...args) => ({
   ...createNodeSlice(...args),
@@ -19,4 +21,5 @@ export const useStore = create<StoreState>((...args) => ({
   ...createDragSlice(...args),
   ...createCanvasSlice(...args),
   ...createAbstractionSlice(...args),
+  ...createVerificationSlice(...args),
 }));
