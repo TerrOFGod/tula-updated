@@ -110,6 +110,11 @@ export function useSimulation() {
         });
       });
 
+      console.log("[SIMULATION STEP] Received plan from backend:", plan);
+      if (plan.missedEdges && plan.missedEdges.length > 0) {
+        console.log("[SIMULATION STEP] Missed edges:", plan.missedEdges);
+      }
+
       if (plan.resolvedEdgeValues) {
         useStore.getState().setResolvedEdgeValues(plan.resolvedEdgeValues);
       }

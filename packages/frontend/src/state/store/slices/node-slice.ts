@@ -33,11 +33,15 @@ export interface NodeSlice {
   clearLouvainClustering: () => void;
   highlightVerificationPath: (nodeIds: string[], edgeIds: string[]) => void;
   clearVerificationHighlight: () => void;
+  isDebugMode: boolean;
+  setIsDebugMode: (val: boolean) => void;
 }
 
 export const createNodeSlice: StateCreator<NodeSlice> = (set, get, api) => ({
   nodes: [],
   edges: [],
+  isDebugMode: false,
+  setIsDebugMode: (val: boolean) => set({ isDebugMode: val }),
   addNodes: (payload: Node | Node[]) => {
     console.log("🟢 GLOBAL addNodes called", payload);
     const newNodes = Array.isArray(payload) ? payload : [payload];

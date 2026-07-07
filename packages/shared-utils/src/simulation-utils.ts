@@ -13,6 +13,7 @@ export const isTriggerEdge = (edge: SimEdge): boolean => edge.data?.edgeBlock ==
 export const isConditionalEdge = (edge: SimEdge): boolean => edge.data?.edgeSubtype === EdgeSubtype.Conditional;
 export const isProbabilisticEdge = (edge: SimEdge): boolean => {
   if (edge.data?.edgeSubtype === EdgeSubtype.Probabilistic) return true;
+  if (edge.data?.edgeSubtype && edge.data.edgeSubtype !== EdgeSubtype.Probabilistic) return false;
   const p1 = Number(edge.data?.probabilityValue);
   const p2 = Number(edge.data?.probability);
   return (!Number.isNaN(p1) && p1 > 0) || (!Number.isNaN(p2) && p2 > 0);

@@ -163,7 +163,7 @@ function getEdgeGenerationAmount(
   ctx: EngineTreeBuildContext,
 ): number {
   const distributionType = String(
-    node.data?.distributionType ?? "deterministic",
+    node.data?.distributionType ?? "temporal",
   ).toLowerCase();
 
   if (distributionType === "temporal") {
@@ -232,6 +232,14 @@ function buildOutgoingAllocations(
   }> = [];
 
   for (const edge of triggerEdges) {
+    if (isProbabilisticEdge(edge)) {
+      const prob = getEdgeWeight(edge);
+      const rand = getRandom(ctx);
+      if (rand > prob) {
+        ctx.missedEdges?.push(edge.id);
+        continue;
+      }
+    }
     allocations.push({ edge, amount: 1, isTrigger: true });
   }
 
@@ -373,6 +381,7 @@ function buildSubtreeForEdge(
     edgeSubtype: String(edge.data?.edgeSubtype ?? EdgeSubtype.Default),
     path: currentPath,
   };
+  treeNode.skipWithdraw = treeNode.isTrigger;
 
   if (ancestry.includes(targetNode.id)) {
     return treeNode;
@@ -445,7 +454,56 @@ function buildSubtreeForEdge(
   let outgoingAmount = incomingAmount;
 
   if (targetType === "trigger") {
-    outgoingAmount = 1;
+    const childTrees: TransferTreeNode[] = [];
+    
+    // 1. Physical outgoing trigger edges
+    const triggerEdges = getOutgoingEdges(ctx, targetNode.id);
+    for (const trigEdge of triggerEdges) {
+      if (isProbabilisticEdge(trigEdge)) {
+        const prob = getEdgeWeight(trigEdge);
+        if (getRandom(ctx) > prob) {
+          ctx.missedEdges?.push(trigEdge.id);
+          continue;
+        }
+      }
+      const targetChild = ctx.graph.nodes.get(trigEdge.target);
+      if (targetChild) {
+        const subtree = buildSubtreeForEdge(
+          targetNode,
+          targetChild,
+          trigEdge,
+          1,
+          priority,
+          ctx,
+          nextAncestry,
+          currentPath
+        );
+        if (subtree) childTrees.push(subtree);
+      }
+    }
+
+    // 2. Virtual connections via triggerEvent matching
+    const targetNodeId = targetNode.data?.triggerEvent;
+    if (typeof targetNodeId === "string" && targetNodeId.trim() !== "") {
+      const targetSourceNode = ctx.graph.nodes.get(targetNodeId);
+      if (targetSourceNode && getNodeType(targetSourceNode) === "source") {
+        const isDeterministic = String(targetSourceNode.data?.distributionType ?? "temporal").toLowerCase() === "deterministic";
+        if (isDeterministic) {
+          const generatedTrees = buildSourceGenerationTrees(targetSourceNode, priority, ctx, nextAncestry, currentPath);
+          childTrees.push(...generatedTrees);
+        }
+      }
+    }
+
+    treeNode.children = childTrees;
+    return treeNode;
+  }
+
+  if (targetType === "source") {
+    // A source triggered by a trigger edge evaluates its generation logic immediately!
+    const childTrees = buildSourceGenerationTrees(targetNode, priority, ctx, nextAncestry, currentPath);
+    treeNode.children = childTrees;
+    return treeNode;
   }
 
   const childTrees = buildOutgoingTreesFromNode(
@@ -592,6 +650,70 @@ function applyAllModifierEdges(ctx: EngineTreeBuildContext): void {
   }
 }
 
+export function buildSourceGenerationTrees(
+  node: SimNode,
+  priority: TreeNodePriority,
+  ctx: EngineTreeBuildContext,
+  ancestry: string[],
+  path: string
+): TransferTreeNode[] {
+  const trees: TransferTreeNode[] = [];
+  const outgoingEdges = getOutgoingEdges(ctx, node.id);
+  const resourceEdges = outgoingEdges.filter(e => {
+    const targetNode = ctx.graph.nodes.get(e.target);
+    const targetIsTrigger = targetNode && getNodeType(targetNode) === "trigger";
+    return !isTriggerEdge(e) && !targetIsTrigger && !isModifierEdge(e);
+  });
+  const triggerEdges = outgoingEdges.filter(e => {
+    const targetNode = ctx.graph.nodes.get(e.target);
+    return isTriggerEdge(e) || (targetNode && getNodeType(targetNode) === "trigger");
+  });
+
+  for (const edge of resourceEdges) {
+    if (isProbabilisticEdge(edge)) {
+      const prob = getEdgeWeight(edge);
+      if (getRandom(ctx) > prob) {
+        ctx.missedEdges?.push(edge.id);
+        continue;
+      }
+    }
+
+    const amount = getEdgeGenerationAmount(node, edge, ctx);
+    if (amount > 0) {
+      const targetNode = ctx.graph.nodes.get(edge.target);
+      if (targetNode) {
+        const subtree = buildSubtreeForEdge(
+          node,
+          targetNode,
+          edge,
+          amount,
+          priority,
+          ctx,
+          ancestry,
+          path
+        );
+        if (subtree) trees.push(subtree);
+      }
+    }
+  }
+  for (const edge of triggerEdges) {
+    if (isProbabilisticEdge(edge)) {
+      const prob = getEdgeWeight(edge);
+      if (getRandom(ctx) > prob) {
+        ctx.missedEdges?.push(edge.id);
+        continue;
+      }
+    }
+    const targetNode = ctx.graph.nodes.get(edge.target);
+    if (targetNode) {
+      const subtree = buildSubtreeForEdge(node, targetNode, edge, 1, priority, ctx, ancestry, path);
+      if (subtree) trees.push(subtree);
+    }
+  }
+
+  return trees;
+}
+
 export function buildTransferForest(ctx: EngineTreeBuildContext): TransferTreeNode[] {
   applyAllModifierEdges(ctx);
   const trees: TransferTreeNode[] = [];
@@ -620,38 +742,18 @@ export function buildTransferForest(ctx: EngineTreeBuildContext): TransferTreeNo
     }
 
     if (type === "source") {
-      const outgoingEdges = getOutgoingEdges(ctx, node.id).filter(e => !isTriggerEdge(e) && !isModifierEdge(e));
-      for (const edge of outgoingEdges) {
-        if (isProbabilisticEdge(edge)) {
-          const prob = getEdgeWeight(edge);
-          const rand = getRandom(ctx);
-          if (rand > prob) {
-            ctx.missedEdges?.push(edge.id);
-            continue;
-          }
-        }
-
-        const amount = getEdgeGenerationAmount(node, edge, ctx);
-        if (amount > 0) {
-          const targetNode = ctx.graph.nodes.get(edge.target);
-          if (targetNode) {
-            const subtree = buildSubtreeForEdge(
-              node,
-              targetNode,
-              edge,
-              amount,
-              0,
-              ctx,
-              [node.id],
-              `root:${node.id}`
-            );
-            if (subtree) trees.push(subtree);
-          }
-        } else if (isProbabilisticEdge(edge)) {
-           // If it passed probability but amount is 0, technically it "triggered" but did nothing.
-           // Or we could consider it missed? Let's just leave it.
-        }
+      const hasIncomingTrigger = (ctx.graph.incoming.get(node.id) ?? []).some(edgeId => {
+        const edge = ctx.graph.edges.get(edgeId);
+        return edge ? isTriggerEdge(edge) : false;
+      });
+      const isEvent = String(node.data?.distributionType ?? "temporal").toLowerCase() === "deterministic";
+      
+      if (hasIncomingTrigger || isEvent) {
+        continue; // Will be triggered passively
       }
+
+      const generatedTrees = buildSourceGenerationTrees(node, 0, ctx, [node.id], `root:${node.id}`);
+      trees.push(...generatedTrees);
       continue;
     }
 
@@ -660,7 +762,7 @@ export function buildTransferForest(ctx: EngineTreeBuildContext): TransferTreeNo
       const hasIncoming = (ctx.graph.incoming.get(node.id)?.length ?? 0) > 0;
       if (hasIncoming) continue; // will be reached via incoming transfer
 
-      const outgoingEdges = getOutgoingEdges(ctx, node.id).filter(e => !isTriggerEdge(e) && !isModifierEdge(e));
+      const outgoingEdges = getOutgoingEdges(ctx, node.id);
       const currentValue = getPoolStateValue(node, state);
       if (currentValue > 0) {
         const priority = findRootPriorityForPool(node, state, ctx);

@@ -73,6 +73,10 @@ export const createEdgeSlice: StateCreator<EdgeSlice> = (set, get) => ({
       }
     }
 
+    const isSourceTrigger = sourceNode?.type === 'triggerNode' || sourceNode?.data?.struct === 'Trigger';
+    const isTargetTrigger = targetNode?.type === 'triggerNode' || targetNode?.data?.struct === 'Trigger';
+    const edgeBlock = isSourceTrigger || isTargetTrigger ? "trigger" : "resource";
+
     const newEdge: Edge = {
       id: `${connection.source}-${sourceHandle}-${connection.target}-${targetHandle}-${Date.now()}`,
       markerEnd: { ...markerEnd },
@@ -87,6 +91,7 @@ export const createEdgeSlice: StateCreator<EdgeSlice> = (set, get) => ({
         positionHandlers: [],
         toBeDeleted: false,
         value: 1,
+        edgeBlock,
       },
     };
     set({ edges: addEdge(newEdge, get().edges) });

@@ -21,7 +21,7 @@ export const sourceSchema: NodeFormSchema = {
               key: "distributionType",
               label: "Distribution Type",
               type: "select",
-              defaultValue: "deterministic",
+              defaultValue: "temporal",
               props: {
                 options: [
                   { value: "deterministic", label: "Deterministic" },

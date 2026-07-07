@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNodeEditor } from "@/entities/node/context/node-editor-context";
+import { Edit2, Trash2 } from "lucide-react";
 
 interface NodeMenuProps {
   nodeId: string;
@@ -14,13 +15,13 @@ export const useContextMenu = () => {
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
+    const handleClickOutside = (event: PointerEvent) => {
       if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
         setVisible(false);
       }
     };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    document.addEventListener("pointerdown", handleClickOutside as any, { capture: true });
+    return () => document.removeEventListener("pointerdown", handleClickOutside as any, { capture: true });
   }, []);
 
   const open = (e: React.MouseEvent) => {
@@ -67,21 +68,25 @@ export const NodeMenu: React.FC<NodeMenuProps & { visible: boolean; position: { 
         position: "fixed",
         left: position.x,
         top: position.y,
-        backgroundColor: "white",
-        border: "1px solid #ccc",
-        borderRadius: "4px",
-        boxShadow: "0 2px 5px rgba(0,0,0,0.2)",
-        zIndex: 10000,
-        pointerEvents: "auto",
       }}
-      className="nopan"
+      className="nopan z-[10000] min-w-[160px] bg-white/95 backdrop-blur-md border border-neutral-200/80 rounded-xl shadow-xl p-1.5 flex flex-col gap-1 text-sm font-medium animate-in fade-in zoom-in-95 duration-150"
     >
-      {!isTemplateEditor && (<div onClick={handleEdit} style={{ padding: "4px 8px", cursor: "pointer" }}>
-        Edit
-      </div>)}
-      <div onClick={handleDelete} style={{ padding: "4px 8px", cursor: "pointer" }}>
+      {!isTemplateEditor && (
+        <button
+          onClick={handleEdit}
+          className="flex items-center w-full px-2.5 py-2 rounded-lg hover:bg-indigo-50 hover:text-indigo-600 text-neutral-700 transition-colors text-left"
+        >
+          <Edit2 className="w-4 h-4 mr-2.5" />
+          Edit
+        </button>
+      )}
+      <button
+        onClick={handleDelete}
+        className="flex items-center w-full px-2.5 py-2 rounded-lg hover:bg-red-50 hover:text-red-600 text-neutral-700 transition-colors text-left"
+      >
+        <Trash2 className="w-4 h-4 mr-2.5" />
         Delete
-      </div>
+      </button>
     </div>,
     document.body,
   );

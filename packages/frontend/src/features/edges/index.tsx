@@ -60,13 +60,17 @@ export const PositionableEdge = memo<EdgeProps>((props) => {
 
   // Стиль с подсветкой активности
   const edgeStyle = useMemo(
-    () => ({
-      ...model.edgeStyle,
-      stroke: animation.isActive 
-        ? (animation.isMissedOnly ? "#ff4444" : "#3b82f6") 
-        : model.edgeStyle.stroke,
-      strokeWidth: animation.isActive ? 4 : model.edgeStyle.strokeWidth,
-    }),
+    () => {
+      const isMissed = animation.isActive && animation.isMissedOnly;
+      const isActive = animation.isActive && !animation.isMissedOnly;
+      
+      return {
+        ...model.edgeStyle,
+        stroke: isMissed ? "#ff4444" : isActive ? "#3b82f6" : model.edgeStyle.stroke,
+        strokeWidth: animation.isActive ? 4 : model.edgeStyle.strokeWidth,
+        animation: isMissed ? "edge-pulse 1s ease-in-out" : "none",
+      };
+    },
     [model.edgeStyle, animation.isActive, animation.isMissedOnly]
   );
 
@@ -120,7 +124,7 @@ export const PositionableEdge = memo<EdgeProps>((props) => {
         edgeSubtype={model.edgeSubtype}
         edgeData={model.data || {}}
         onUpdateEdgeData={handlers.updateEdgeData}
-        particles={animation.particles}
+        particles={animation.particles.filter(p => !p.missed)}
         edgeId={props.id}
         strokeColor={edgeStyle.stroke as string}
         getPointAtProgress={getPointAtProgress}

@@ -15,7 +15,7 @@ export const useNodeModel = (node: AnyNode, selected: boolean) => {
     } else if (data.highlighted) {
       base = base.replace(/border-[a-z]+-\d+/, '') + " border-blue-500 ring-2 ring-blue-400/50 shadow-[0_0_15px_rgba(59,130,246,0.7)]";
     }
-    return `${base} flex flex-col items-center justify-center p-3 transition-all shadow-md`;
+    return `${base} flex flex-col items-center justify-center p-2 rounded-2xl transition-all shadow-sm hover:shadow-md hover:-translate-y-0.5 duration-200`;
   }, [struct, data.deadlocked, data.highlighted]);
 
   const icon = useMemo(() => nodeConfig[struct.toLowerCase()].icon, [struct]);

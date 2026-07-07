@@ -158,7 +158,10 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
                         size={2}
                       />
                       <MiniMap
-                        bgColor="#d3e3fd"
+                        bgColor="#f1f5f9"
+                        maskColor="rgba(255, 255, 255, 0.4)"
+                        maskStrokeColor="#cbd5e1"
+                        maskStrokeWidth={2}
                         nodeColor={nodeColor}
                         nodeStrokeWidth={3}
                         zoomable
@@ -195,16 +198,25 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
 }
 
 // Wrap the component before exporting
+import { toast } from "sonner";
+
 export default function FlowWrapper({ graphId, onBack }: { graphId?: string | null, onBack?: () => void }) {
   const { loading, saveStatus } = useGraphSync(graphId);
 
+  useEffect(() => {
+    if (saveStatus === 'saving') {
+      toast.loading('Saving...', { id: 'save-toast' });
+    } else if (saveStatus === 'saved') {
+      toast.success('Saved', { id: 'save-toast', duration: 2000 });
+    } else if (saveStatus === 'error') {
+      toast.error('Save error', { id: 'save-toast', duration: 3000 });
+    } else if (!saveStatus) {
+      toast.dismiss('save-toast');
+    }
+  }, [saveStatus]);
+
   return (
     <ReactFlowProvider>
-      {saveStatus && (
-        <div className="absolute top-2 right-2 z-50 text-xs px-2 py-1 bg-white rounded-md shadow-sm border text-gray-500">
-          {saveStatus === 'saving' ? 'Saving...' : saveStatus === 'error' ? 'Save error' : 'Saved'}
-        </div>
-      )}
       {!loading && <Flow onBack={onBack} graphId={graphId} />}
     </ReactFlowProvider>
   );

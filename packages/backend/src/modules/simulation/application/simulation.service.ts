@@ -31,6 +31,8 @@ export class SimulationService {
     });
 
     const plan = engine.step();
+    console.log(`[BACKEND SIMULATION] Step executed. Found ${plan.trees.length} trees. Missed edges: ${plan.missedEdges?.length || 0}`);
+    console.log(`[BACKEND SIMULATION] Trees detail:`, JSON.stringify(plan.trees.map(t => ({ id: t.id, amount: t.amount, isTrigger: t.isTrigger, children: t.children.map(c => ({ id: c.id, amount: c.amount, edgeId: c.edgeId })) })), null, 2));
 
     const mergeConsumerTrees = (trees: TransferTreeNode[]): TransferTreeNode[] => {
       const consumerMap = new Map<string, { amount: number; tree: TransferTreeNode }>();
@@ -72,6 +74,8 @@ export class SimulationService {
     plan.groups = groups;
 
     if (plan.processedTrees > 0) {
+      console.log(`[Simulation Debug] Processed trees: ${plan.processedTrees}`);
+      console.dir(plan.trees, { depth: null, colors: true });
       engine.executeTrees(plan.trees);
     }
 

@@ -276,3 +276,21 @@ body {
 .animate-scale-in {
   animation: scaleIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
+
+@keyframes edge-pulse {
+  0% {
+    stroke-width: 4;
+    opacity: 1;
+    stroke: #ff4444;
+  }
+  50% {
+    stroke-width: 8;
+    opacity: 0.6;
+    stroke: #ff7777;
+  }
+  100% {
+    stroke-width: 4;
+    opacity: 1;
+    stroke: #ff4444;
+  }
+}

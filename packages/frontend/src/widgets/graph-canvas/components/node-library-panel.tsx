@@ -64,14 +64,19 @@ export const NodeLibraryPanel = () => {
   );
 
   return (
-    <Panel position="top-right" className="!right-4 !top-20">
-      <Card className="w-64 shadow-xl">
+    <Panel position="top-right" className="z-50 transition-transform duration-500 translate-x-[calc(100%-12px)] hover:translate-x-0 pr-4 mt-16">
+      <Card className="w-64 shadow-xl pointer-events-auto">
         <CardContent className="p-0">
-          <Collapsible className="p-2">
+          <Collapsible className="p-2" defaultOpen>
             <CollapsibleTrigger asChild>
-              <Button variant="ghost" className="w-full">
-                <span>Pool Library</span>
-                <ChevronsUpDown />
+              <Button variant="ghost" className="w-full flex-col h-auto py-2 items-start text-left">
+                <div className="flex w-full items-center justify-between">
+                  <span className="font-semibold">Reference node library</span>
+                  <ChevronsUpDown className="h-4 w-4 shrink-0" />
+                </div>
+                <span className="text-[10px] text-muted-foreground mt-1 whitespace-normal">
+                  Узлы ссылающиеся на реальные для удобства составления сложных схем
+                </span>
               </Button>
             </CollapsibleTrigger>
             <CollapsibleContent className="transition-opacity ease-in duration-700">

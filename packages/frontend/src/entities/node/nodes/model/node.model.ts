@@ -5,8 +5,9 @@ import { generateInfoFields, InfoField } from '@/entities/node/node-info-fields'
 // Функция получения динамических размеров для Expanded Entity
 export const getExpandedNodeSize = (data: AnyNodeData, defaultMin = 200, defaultHeight = 150) => {
   const struct = data.struct;
-  if (![StructType.Entity, StructType.State, StructType.Event, StructType.Rule].includes(struct)) {
-    return { minWidth: 60, minHeight: 60 };
+  if (![StructType.Entity, StructType.State, StructType.Event, StructType.Rule, StructType.Operator].includes(struct)) {
+    // Uniform, minimalist size for base Tula nodes
+    return { minWidth: 110, minHeight: 64 };
   }
   if (!data.expanded) return { minWidth: 60, minHeight: 60 };
 

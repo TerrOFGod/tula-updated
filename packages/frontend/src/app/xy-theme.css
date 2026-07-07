@@ -34,9 +34,8 @@
 /* Customizing Default Theming */
 
 .react-flow__node {
-  box-shadow: var(--xy-node-boxshadow-default);
-  border-radius: var(--xy-node-border-radius-default);
-  background-color: transparent;
+  box-shadow: none !important;
+  background-color: transparent !important;
   display: flex;
   justify-content: center;
   align-items: center;
@@ -44,27 +43,33 @@
   padding: 0;
   font-size: 12px;
   flex-direction: column;
-  border: none;
+  border: none !important;
   color: var(--xy-node-color, var(--xy-node-color-default));
 }
 
 .react-flow__node.selectable:focus {
-  box-shadow: 0px 0px 0px 4px var(--xy-theme-color-focus);
-  border-color: #d9d9d9;
+  box-shadow: none !important;
+  border: none !important;
+  outline: none !important;
 }
 
 .react-flow__node.selectable:focus:active {
-  box-shadow: var(--xy-node-boxshadow-default);
+  box-shadow: none !important;
+  border: none !important;
+  outline: none !important;
 }
 
 .react-flow__node.selectable:hover,
 .react-flow__node.draggable:hover {
-  border-color: var(--xy-theme-hover);
+  border: none !important;
+  box-shadow: none !important;
+  outline: none !important;
 }
 
 .react-flow__node.selectable.selected {
-  border-color: var(--xy-theme-selected);
-  box-shadow: var(--xy-node-boxshadow-default);
+  border: none !important;
+  box-shadow: none !important;
+  outline: none !important;
 }
 
 .react-flow__node-group {

@@ -1,5 +1,4 @@
 import React, { useCallback } from "react";
-import { NodeResizer } from "@xyflow/react";
 import { useNodeModel } from "../hooks/use-node-model";
 import { AnyNode } from "../model/node.types";
 import { NodeShell } from "./node-shell";
@@ -39,6 +38,42 @@ export const NodeView: React.FC<NodeViewProps> = ({
   const { struct, styleClasses, sizeStyle, modifierStyle, icon, label, name, infoFields } =
     model;
 
+  const triggerEventId = node.data.triggerEvent as string | undefined;
+  const targetSourceId = (node.data.targetSourceId as string) || triggerEventId;
+  const targetNode = useStore((state) => targetSourceId ? state.nodes.find(n => n.id === targetSourceId) : undefined);
+
+  const renderExtraInfo = () => {
+    const data = node.data;
+    if (!data) return null;
+
+    switch (struct) {
+      case StructType.Source:
+        return data.distributionType ? <div className="text-[10px] text-neutral-500 mt-1 font-mono">{data.distributionType as string}</div> : null;
+      case StructType.Gate:
+        return data.gateType ? <div className="text-[10px] text-neutral-500 mt-1 font-mono">{data.gateType as string}</div> : null;
+      case StructType.End:
+        return data.endType ? <div className="text-[10px] text-neutral-500 mt-1 font-mono">{data.endType as string}</div> : null;
+      case StructType.Pool:
+        let poolInfo = data.type as string;
+        if (data.type === 'int' && data.range) {
+          poolInfo += ` [${(data.range as [number, number]).join('-')}]`;
+        } else if (data.type === 'list' && data.listType) {
+          poolInfo = `List<${data.listType}>`;
+        }
+        return poolInfo ? <div className="text-[10px] text-neutral-500 mt-1 font-mono truncate max-w-full px-1">{poolInfo}</div> : null;
+      case StructType.Delay:
+        return data.delaySteps !== undefined ? <div className="text-[10px] text-neutral-500 mt-1 font-mono">{data.delaySteps as number} steps</div> : null;
+      case StructType.Trigger:
+        let targetName = targetSourceId;
+        if (targetNode) {
+           targetName = (targetNode.data?.name as string) || (targetNode.data?.label as string) || targetNode.id;
+        }
+        return targetName ? <div className="text-[10px] text-neutral-500 mt-1 font-mono truncate max-w-full px-1" title={targetName}>🎯 {targetName}</div> : null;
+      default:
+        return null;
+    }
+  };
+
   const handleNameChange = useCallback(
     (name: string) => {
       if (editorContext) {
@@ -58,7 +93,6 @@ const showSource = showSourceOverride ?? (struct !== StructType.End && struct !=
 
   return (
     <div onDoubleClick={handleEdit} onContextMenu={menu.open}>
-      <NodeResizer color="#4A90E2" isVisible={selected} minWidth={40} minHeight={40} />
       <NodeShell
         nodeId={node.id}
         struct={struct}
@@ -69,6 +103,7 @@ const showSource = showSourceOverride ?? (struct !== StructType.End && struct !=
         showSource={showSource}
       >
         <NodeContent iconComponent={icon} label={label} hideLabel={!shouldShowLabel}>
+          {renderExtraInfo()}
           {children}
         </NodeContent>
       </NodeShell>

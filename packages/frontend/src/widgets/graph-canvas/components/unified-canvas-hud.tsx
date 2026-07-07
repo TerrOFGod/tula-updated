@@ -13,8 +13,10 @@ import {
   Eraser, 
   MousePointerClick,
   RotateCcw,
-  Wand2
+  Wand2,
+  Bug
 } from "lucide-react";
+import { useStore } from "@/state/store/store";
 import { cn } from '@/shared/utils';
 import {
   Tooltip,
@@ -38,10 +40,12 @@ export const UnifiedCanvasHud = ({
   const { start, stop, step, reset, isRunning, isAnimating } = useSimulation();
   const { locale, setLocale, t } = useLocale();
   const { applyLayout } = useAutoLayout();
+  const isDebugMode = useStore((state) => state.isDebugMode);
+  const setIsDebugMode = useStore((state) => state.setIsDebugMode);
 
   return (
-    <Panel position="top-left" className={cn("z-50 animate-scale-in", className)}>
-      <div className="flex items-center gap-4 rounded-full border border-neutral-200/80 bg-white/75 px-4 py-2 shadow-[0_8px_30px_rgb(0,0,0,0.06)] backdrop-blur-md transition-all duration-300 hover:bg-white/90">
+    <Panel position="bottom-center" className={cn("z-50 mb-2 transition-transform duration-500 translate-y-[calc(100%-12px)] hover:translate-y-0 pb-4", className)}>
+      <div className="flex items-center gap-4 rounded-full border border-neutral-200/80 bg-white/75 px-4 py-2 shadow-[0_8px_30px_rgb(0,0,0,0.06)] backdrop-blur-md transition-colors duration-300 hover:bg-white/95">
         
         {/* SECTION 1: Canvas Mode Toggle & Layout */}
         <div className="flex items-center gap-2 border-r border-neutral-200/80 pr-4">
@@ -183,6 +187,28 @@ export const UnifiedCanvasHud = ({
               </TooltipTrigger>
               <TooltipContent side="bottom" className="text-xs">
                 <span>{t("resetSimulation")}</span>
+              </TooltipContent>
+            </Tooltip>
+
+            {/* Debug Mode Toggle */}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => setIsDebugMode(!isDebugMode)}
+                  className={cn(
+                    "h-8 w-8 rounded-full transition-all duration-300 ml-2",
+                    isDebugMode 
+                      ? "bg-purple-100 text-purple-600 hover:bg-purple-200" 
+                      : "hover:bg-purple-50 hover:text-purple-600"
+                  )}
+                >
+                  <Bug className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom" className="text-xs">
+                <span>Debug Mode</span>
               </TooltipContent>
             </Tooltip>
           </TooltipProvider>

@@ -86,7 +86,7 @@ export const createSourceNode = (
     name: name,
     label: name,
     generationRate: 1,
-    distributionType: "deterministic",
+    distributionType: "temporal",
     triggerEvent: "",
   },
 });
