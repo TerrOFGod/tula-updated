@@ -28,11 +28,23 @@ export const NodeShell: React.FC<NodeShellProps> = ({
   showSource = true,
 }) => {
   const verifyResults = useStore(s => s.autoVerificationResults[nodeId]);
+  const simTraceFreq = useStore(s => s.frequencies?.[nodeId]);
+  const isSimulating = useStore(s => s.isSimulating);
   
   let dotColor = "";
   if (verifyResults && verifyResults.length > 0) {
     const allSatisfied = verifyResults.every(r => r.satisfied);
     dotColor = allSatisfied ? "bg-emerald-500" : "bg-red-500";
+  }
+
+  const heatmapStyle: React.CSSProperties = {};
+  if (simTraceFreq !== undefined && !isSimulating) {
+    // 60 is yellow, 0 is red. freq is 0 to 1.
+    const hue = (1 - simTraceFreq) * 60;
+    // Saturation 100%, Lightness 50% to 90% (lower freq = lighter)
+    const lightness = 90 - (simTraceFreq * 40);
+    heatmapStyle.backgroundColor = `hsl(${hue}, 100%, ${lightness}%)`;
+    heatmapStyle.borderColor = `hsl(${hue}, 100%, ${lightness - 20}%)`;
   }
 
   return (
@@ -65,7 +77,7 @@ export const NodeShell: React.FC<NodeShellProps> = ({
         position={Position.Right} 
         className="w-3 h-3 bg-neutral-300 border-2 border-white transition-all opacity-0 group-hover:opacity-100 hover:!bg-blue-500 hover:scale-125"
       />
-      <div className={cn(styleClasses, "relative")} style={{ ...sizeStyle, ...modifierStyle }}>
+      <div className={cn(styleClasses, "relative transition-colors duration-500")} style={{ ...sizeStyle, ...modifierStyle, ...heatmapStyle }}>
         {dotColor && (
           <div className="absolute -top-1.5 -right-1.5 z-50">
             <TooltipProvider>

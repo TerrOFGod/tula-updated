@@ -24,3 +24,9 @@ export function analyzeScenario({ nodes, edges, scenarioScript }: { nodes: Node[
   const graph = parseScenario(scenarioScript);
   return analyzeReachability(graph);
 }
+
+export function generateSimTraceAnalytics({ nodes, edges, K, N }: { nodes: any[]; edges: any[]; K: number; N: number }) {
+  const { SimTraceAnalyzer } = require('@tula/simulation-engine');
+  const analyzer = new SimTraceAnalyzer(nodes, edges);
+  return analyzer.generateAnalytics(K, N);
+}

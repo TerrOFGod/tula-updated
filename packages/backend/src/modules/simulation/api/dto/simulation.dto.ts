@@ -47,3 +47,23 @@ export class ScenarioAnalysisDto {
   @IsNotEmpty()
   scenarioScript: string;
 }
+
+export class SimTraceRequestDto {
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => GraphNodeDto)
+  nodes: GraphNodeDto[];
+
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => GraphEdgeDto)
+  edges: GraphEdgeDto[];
+
+  @IsInt()
+  @Min(1)
+  kSteps: number;
+
+  @IsInt()
+  @Min(1)
+  nIterations: number;
+}

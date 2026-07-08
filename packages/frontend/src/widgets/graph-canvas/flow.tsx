@@ -81,6 +81,41 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
     [nodes],
   );
 
+  const topKPaths = useStore(s => s.topKPaths);
+  const isSimulating = useStore(s => s.isSimulating);
+
+  const displayedEdges = useMemo(() => {
+    if (isSimulating || !topKPaths || topKPaths.length === 0) {
+      return edges;
+    }
+    
+    const topPathEdges = new Set(topKPaths[0] || []);
+    const otherPathsEdges = new Set(topKPaths.slice(1).flat());
+
+    return edges.map(edge => {
+      if (topPathEdges.has(edge.id)) {
+        return {
+          ...edge,
+          animated: true,
+          style: { ...edge.style, strokeWidth: 4, stroke: '#ef4444' },
+          zIndex: 1000,
+        };
+      } else if (otherPathsEdges.has(edge.id)) {
+         return {
+          ...edge,
+          animated: true,
+          style: { ...edge.style, strokeWidth: 2, stroke: '#f97316' },
+          zIndex: 900,
+        };
+      } else {
+        return {
+          ...edge,
+          style: { ...edge.style, opacity: 0.3 },
+        };
+      }
+    });
+  }, [edges, topKPaths, isSimulating]);
+
   const activeCanvasValue = useMemo(() => ({
     screenToFlowPosition: (pos: XYPosition) => screenToFlowPosition(pos),
     addNode: (struct: StructType, position: XYPosition) => addNode(struct, position),
@@ -140,7 +175,7 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
                       <ReactFlow
                       nodes={visibleNodes}
                       nodeTypes={nodeTypes}
-                      edges={edges}
+                      edges={displayedEdges}
                       edgeTypes={edgeTypes}
                       onNodesChange={onNodesChange}
                       onEdgesChange={onEdgesChange}

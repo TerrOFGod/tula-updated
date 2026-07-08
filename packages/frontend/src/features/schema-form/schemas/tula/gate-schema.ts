@@ -14,6 +14,7 @@ export const gateSchema: NodeFormSchema = {
         options: [
           { value: "probabilistic", label: "Probabilistic" },
           { value: "conditional", label: "Conditional" },
+          { value: "deterministic", label: "Deterministic" },
         ],
       },
     },

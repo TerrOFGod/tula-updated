@@ -177,7 +177,7 @@ export function useSimulation() {
       const animator = new TreeAnimator(
         {
           animateEdge: async (edgeId: string, unitId: string) => {
-            edgeAnimationBus.emit({ edgeId, unitId });
+            edgeAnimationBus.emit({ edgeId, unitId, duration: ANIMATION_DURATION });
             await wait(ANIMATION_DURATION);
           },
 
@@ -213,7 +213,7 @@ export function useSimulation() {
       // 3. Emit "miss" animations for probabilistic edges that didn't trigger
       if (plan.missedEdges && plan.missedEdges.length > 0) {
         plan.missedEdges.forEach(edgeId => {
-          edgeAnimationBus.emit({ edgeId, unitId: `miss-${Math.random()}`, missed: true });
+          edgeAnimationBus.emit({ edgeId, unitId: `miss-${Math.random()}`, missed: true, duration: ANIMATION_DURATION });
         });
       }
 

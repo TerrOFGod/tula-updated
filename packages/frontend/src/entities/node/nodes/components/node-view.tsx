@@ -41,6 +41,9 @@ export const NodeView: React.FC<NodeViewProps> = ({
   const triggerEventId = node.data.triggerEvent as string | undefined;
   const targetSourceId = (node.data.targetSourceId as string) || triggerEventId;
   const targetNode = useStore((state) => targetSourceId ? state.nodes.find(n => n.id === targetSourceId) : undefined);
+  
+  const endProb = useStore(s => s.endProbabilities?.[node.id]);
+  const isSimulating = useStore(s => s.isSimulating);
 
   const renderExtraInfo = () => {
     const data = node.data;
@@ -52,7 +55,16 @@ export const NodeView: React.FC<NodeViewProps> = ({
       case StructType.Gate:
         return data.gateType ? <div className="text-[10px] text-neutral-500 mt-1 font-mono">{data.gateType as string}</div> : null;
       case StructType.End:
-        return data.endType ? <div className="text-[10px] text-neutral-500 mt-1 font-mono">{data.endType as string}</div> : null;
+        return (
+          <div className="flex flex-col items-center">
+            {data.endType ? <div className="text-[10px] text-neutral-500 mt-1 font-mono">{data.endType as string}</div> : null}
+            {endProb && !isSimulating && (
+              <div className="text-[10px] font-bold text-blue-600 mt-1 font-mono bg-blue-50 px-1 rounded border border-blue-200 shadow-sm">
+                p̂ = {endProb.p_N.toFixed(3)} ± {endProb.ci.toFixed(3)}
+              </div>
+            )}
+          </div>
+        );
       case StructType.Pool:
         let poolInfo = data.type as string;
         if (data.type === 'int' && data.range) {

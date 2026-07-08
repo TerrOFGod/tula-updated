@@ -66,4 +66,14 @@ export class SimulationController {
     const edges = GraphMapper.toDomainEdges(body.edges);
     return this.simulationService.run(nodes as any, edges as any, body.steps);
   }
+
+  @Post('simtrace')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Run Monte-Carlo SimTrace Analytics' })
+  @ApiResponse({ status: 200, description: 'Runs N iterations of K steps and returns analytics.' })
+  simtrace(@Body() body: any) {
+    const nodes = GraphMapper.toDomainNodes(body.nodes);
+    const edges = GraphMapper.toDomainEdges(body.edges);
+    return this.workerService.generateSimTraceAnalytics(nodes as any, edges as any, body.kSteps, body.nIterations);
+  }
 }

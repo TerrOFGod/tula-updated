@@ -7,3 +7,4 @@ export * from './tree/tree-types';
 export * from './tree/tree-executor.service';
 export * from './tree/tree-builder.service';
 export * from './utils';
+export * from './core/simtrace-analyzer';

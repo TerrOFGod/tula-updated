@@ -288,6 +288,46 @@ function buildOutgoingAllocations(
     const allEdges = Array.from(ctx.graph.edges.values());
     const allNodes = Array.from(ctx.graph.nodes.values());
 
+    const isDeterministic = getNodeType(sourceNode) === "gate" && String(sourceNode.data?.gateType) === "deterministic";
+
+    if (isDeterministic) {
+      let remainingAmount = amount;
+      const allEdges = Array.from(ctx.graph.edges.values());
+      const allNodes = Array.from(ctx.graph.nodes.values());
+
+      for (let unit = 0; unit < amount; unit++) {
+        const rand = getRandom(ctx);
+        let cumulative = 0;
+        let selectedEdge = null;
+
+        for (const edge of sortedEdges) {
+          cumulative += getEdgeWeight(edge);
+          if (rand <= cumulative) {
+            selectedEdge = edge;
+            break;
+          }
+        }
+
+        if (selectedEdge) {
+          let desired = remainingAmount; // Default take all remaining for this unit
+          if (getNodeType(sourceNode) === "pool") {
+            desired = resolveEdgeValue(selectedEdge, allEdges, allNodes);
+          }
+          const toTake = Math.min(Math.max(0, desired), 1); // take 1 unit per iteration
+          if (toTake > 0) {
+            allocations.push({ edge: selectedEdge, amount: toTake, isTrigger: false });
+            remainingAmount -= toTake;
+          }
+          sortedEdges.forEach(e => {
+            if (e.id !== selectedEdge!.id) ctx.missedEdges?.push(e.id);
+          });
+        } else {
+          sortedEdges.forEach(e => ctx.missedEdges?.push(e.id));
+        }
+      }
+      return allocations;
+    }
+
     for (let i = 0; i < sortedEdges.length; i++) {
       const edge = sortedEdges[i];
       if (remainingAmount <= 0) {
@@ -383,7 +423,9 @@ function buildSubtreeForEdge(
   };
   treeNode.skipWithdraw = treeNode.isTrigger;
 
-  if (ancestry.includes(targetNode.id)) {
+  // Allow loops within a single step, but prevent infinite recursion
+  // Increased to 1000 to allow deep probabilistic loops to resolve naturally without artificial stops
+  if (ancestry.filter(id => id === targetNode.id).length > 1000) {
     return treeNode;
   }
 

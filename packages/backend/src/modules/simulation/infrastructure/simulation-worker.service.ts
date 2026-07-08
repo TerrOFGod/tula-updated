@@ -35,4 +35,8 @@ export class SimulationWorkerService implements OnModuleInit, OnModuleDestroy {
   async analyzeScenario(nodes: Node[], edges: Edge[], scenarioScript: string) {
     return this.piscina.run({ nodes, edges, scenarioScript }, { name: 'analyzeScenario' });
   }
+
+  async generateSimTraceAnalytics(nodes: any[], edges: any[], K: number, N: number) {
+    return this.piscina.run({ nodes, edges, K, N }, { name: 'generateSimTraceAnalytics' });
+  }
 }

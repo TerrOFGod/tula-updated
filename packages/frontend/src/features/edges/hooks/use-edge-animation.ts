@@ -23,7 +23,7 @@ export function useEdgeAnimation(edgeId: string, duration = 1000) {
         id: e.unitId,
         progress: 0,
         startTime: performance.now(),
-        duration,
+        duration: e.duration ?? duration,
         missed: e.missed,
       };
       particleMapRef.current = { ...particleMapRef.current, [e.unitId]: newParticle };

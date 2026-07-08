@@ -22,6 +22,7 @@ interface ScenarioReport {
   unreachableStates: string[];
   traps: string[];
 }
+import { SimTraceTab } from "@/features/simtrace-analytics/ui/simtrace-tab";
 import { useStore } from "@/state/store/store";
 import { useLocale } from '@/shared/i18n/locale-context';
 import { authenticatedFetch } from '@/infrastructure/api/api-client';
@@ -513,15 +514,16 @@ export const AnalyticsSidebar: React.FC = () => {
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col overflow-hidden">
-        <TabsList className="grid grid-cols-5 p-1 bg-neutral-100/60 mx-4 mt-3 rounded-lg border">
+        <TabsList className="grid grid-cols-6 p-1 bg-neutral-100/60 mx-4 mt-3 rounded-lg border">
           <TabsTrigger value="deadlocks" className="text-xs py-1.5 transition-all">{t("tabCycles")}</TabsTrigger>
           <TabsTrigger value="verify" className="text-xs py-1.5 transition-all">Manual</TabsTrigger>
           <TabsTrigger value="auto-verify" className="text-xs py-1.5 transition-all">Auto-Verify</TabsTrigger>
           <TabsTrigger value="balance" className="text-xs py-1.5 transition-all">{t("tabBalance")}</TabsTrigger>
           <TabsTrigger value="forecast" className="text-xs py-1.5 transition-all">{t("tabForecast")}</TabsTrigger>
+          <TabsTrigger value="simtrace" className="text-xs py-1.5 transition-all">SimTrace</TabsTrigger>
         </TabsList>
 
-        <ScrollArea className="flex-1 px-4 py-3">
+        <div className="flex-1 overflow-y-auto px-4 py-3 pb-8">
           {/* TAB 1: Deadlocks */}
           <TabsContent value="deadlocks" className="space-y-4 m-0">
             <Card className="shadow-sm">
@@ -750,7 +752,7 @@ export const AnalyticsSidebar: React.FC = () => {
                 {Object.keys(autoVerificationResults).length > 0 && (
                   <div className="space-y-2 pt-2">
                     <Label className="text-xs font-semibold">Results by Node</Label>
-                    <ScrollArea className="max-h-64 border rounded p-2 bg-neutral-50/50">
+                    <div className="max-h-64 overflow-y-auto border rounded p-2 bg-neutral-50/50">
                       <div className="space-y-2">
                         {Object.entries(autoVerificationResults).map(([nodeId, results]) => {
                           const node = nodes.find(n => n.id === nodeId);
@@ -771,7 +773,7 @@ export const AnalyticsSidebar: React.FC = () => {
                           );
                         })}
                       </div>
-                    </ScrollArea>
+                    </div>
                   </div>
                 )}
               </CardContent>
@@ -849,7 +851,7 @@ export const AnalyticsSidebar: React.FC = () => {
                       <div className="text-[10px] text-amber-700">{t("applyWeightsPrompt")}</div>
                     </div>
 
-                    <ScrollArea className="max-h-36 border rounded p-2 bg-neutral-50/50">
+                    <div className="max-h-36 overflow-y-auto border rounded p-2 bg-neutral-50/50">
                       <div className="space-y-1.5">
                         {Object.entries(balancingResult?.bestParams ?? {}).map(([id, val]) => {
                           const edge = edges.find((e) => e.id === id);
@@ -864,7 +866,7 @@ export const AnalyticsSidebar: React.FC = () => {
                           );
                         })}
                       </div>
-                    </ScrollArea>
+                    </div>
 
                     <Button onClick={applyBalancingParameters} variant="outline" size="sm" className="w-full mt-1">
                       {t("applyWeightsBtn")}
@@ -959,7 +961,11 @@ export const AnalyticsSidebar: React.FC = () => {
               </CardContent>
             </Card>
           </TabsContent>
-        </ScrollArea>
+          {/* TAB 6: SimTrace */}
+          <TabsContent value="simtrace" className="space-y-4 m-0">
+            <SimTraceTab />
+          </TabsContent>
+        </div>
       </Tabs>
     </div>
   );
