@@ -89,7 +89,9 @@ export const getEdgeStyle = (
   toBeDeleted: boolean,
   baseStrokeWidth = 2,
   deadlocked = false,
-  highlighted = false
+  highlighted = false,
+  simTraceFreq?: number,
+  isSimulating = false
 ): React.CSSProperties => {
   let strokeColor = '#94a3b8'; // Slate 400
   if (edgeSubtype === EdgeSubtype.Probabilistic) strokeColor = '#f43f5e'; // Rose 500
@@ -98,6 +100,13 @@ export const getEdgeStyle = (
 
   let finalStrokeColor = isActive ? '#3b82f6' : strokeColor;
   let finalStrokeWidth = isActive ? 4 : baseStrokeWidth;
+
+  if (simTraceFreq !== undefined && !isSimulating) {
+    const hue = 140;
+    const lightness = 95 - (simTraceFreq * 55);
+    finalStrokeColor = `hsl(${hue}, 80%, ${lightness}%)`;
+    finalStrokeWidth = Math.max(finalStrokeWidth, 2 + (simTraceFreq * 4));
+  }
 
   if (deadlocked) {
     finalStrokeColor = '#ef4444'; // Red 500

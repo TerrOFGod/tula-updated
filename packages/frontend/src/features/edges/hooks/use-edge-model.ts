@@ -3,6 +3,7 @@ import { EdgeProps } from '@xyflow/react';
 import { PositionableEdgeData } from '../model/edge.types';
 import { buildEdgePoints, buildEdgeSegments, getEdgeCenter, getEdgeStyle } from '../model/edge.model';
 import { EdgeBlock, EdgeSubtype } from '@tula/shared-types';
+import { useStore } from '@/state/store/store';
 
 export const useEdgeModel = (props: EdgeProps, isActiveTransfer: boolean) => {
   const data = props.data as PositionableEdgeData | undefined;
@@ -12,10 +13,36 @@ export const useEdgeModel = (props: EdgeProps, isActiveTransfer: boolean) => {
   const edgeSubtype = (data?.edgeSubtype ?? EdgeSubtype.Default) as EdgeSubtype;
   const toBeDeleted = data?.toBeDeleted ?? false;
 
-  const points = useMemo(
-    () => buildEdgePoints(props.sourceX, props.sourceY, props.targetX, props.targetY, handlers),
-    [props.sourceX, props.sourceY, props.targetX, props.targetY, handlers]
+  const isBidirectional = useStore((s) => 
+    s.edges.some((e) => e.source === props.target && e.target === props.source)
   );
+
+  const simTraceFreq = useStore((s) => s.frequencies?.[props.id]);
+  const isSimulating = useStore((s) => s.isSimulating);
+
+  const points = useMemo(() => {
+    let sx = props.sourceX;
+    let sy = props.sourceY;
+    let tx = props.targetX;
+    let ty = props.targetY;
+
+    if (isBidirectional && handlers.length === 0) {
+      const dx = tx - sx;
+      const dy = ty - sy;
+      const len = Math.hypot(dx, dy);
+      if (len > 0) {
+        // Offset normal vector
+        const nx = -dy / len;
+        const ny = dx / len;
+        const offset = 12; // 12px offset
+        sx += nx * offset;
+        sy += ny * offset;
+        tx += nx * offset;
+        ty += ny * offset;
+      }
+    }
+    return buildEdgePoints(sx, sy, tx, ty, handlers);
+  }, [props.sourceX, props.sourceY, props.targetX, props.targetY, handlers, isBidirectional]);
 
   const segments = useMemo(
     () => buildEdgeSegments(points, type, props.sourcePosition, props.targetPosition),
@@ -28,8 +55,8 @@ export const useEdgeModel = (props: EdgeProps, isActiveTransfer: boolean) => {
   const highlighted = data?.highlighted ?? false;
 
   const edgeStyle = useMemo(
-    () => getEdgeStyle(edgeBlock, edgeSubtype, isActiveTransfer, toBeDeleted, props.style?.strokeWidth as number, deadlocked, highlighted),
-    [edgeBlock, edgeSubtype, isActiveTransfer, toBeDeleted, props.style?.strokeWidth, deadlocked, highlighted]
+    () => getEdgeStyle(edgeBlock, edgeSubtype, isActiveTransfer, toBeDeleted, props.style?.strokeWidth as number, deadlocked, highlighted, simTraceFreq, isSimulating),
+    [edgeBlock, edgeSubtype, isActiveTransfer, toBeDeleted, props.style?.strokeWidth, deadlocked, highlighted, simTraceFreq, isSimulating]
   );
 
   return {

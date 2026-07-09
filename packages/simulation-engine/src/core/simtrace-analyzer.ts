@@ -55,9 +55,38 @@ export class SimTraceAnalyzer {
       const runEdges = new Set<string>();
       const runNodes = new Set<string>();
 
-      // Run K steps
-      for (let step = 0; step < K; step++) {
+      let substepsTaken = 0;
+      while (substepsTaken < K) {
         const stepResult = engine.step();
+        
+        if (stepResult.trees.length === 0) {
+          // If no trees are generated, advance time to see if delays trigger anything
+          engine.advanceTime();
+          // Avoid infinite loops if graph is dead
+          if (engine.getTime() > K * 2) break;
+          continue;
+        }
+
+        let currentLevel = stepResult.trees;
+
+        // Traverse tree level by level
+        while (currentLevel.length > 0 && substepsTaken < K) {
+          const nextLevel: TransferTreeNode[] = [];
+          for (const node of currentLevel) {
+            runEdges.add(node.edgeId);
+            const edge = this.edges.find(e => e.id === node.edgeId);
+            if (edge) {
+              runNodes.add(edge.source);
+              runNodes.add(edge.target);
+            }
+            if (node.children) {
+              nextLevel.push(...node.children);
+            }
+          }
+          currentLevel = nextLevel;
+          substepsTaken++;
+        }
+
         engine.executeTrees(stepResult.trees);
         engine.advanceTime();
 
@@ -66,24 +95,14 @@ export class SimTraceAnalyzer {
           if (!firstTraceExample) firstTraceExample = { steps: [] };
           firstTraceExample.steps.push({ time: engine.getTime() });
         }
-
-        // Extract traversed edges and nodes
-        for (const tree of stepResult.trees) {
-          const edgesTraversed = extractEdgesFromTree(tree);
-          edgesTraversed.forEach(eId => {
-            runEdges.add(eId);
-            const edge = this.edges.find(e => e.id === eId);
-            if (edge) {
-              runNodes.add(edge.source);
-              runNodes.add(edge.target);
-            }
-          });
-        }
       }
 
       // Record frequencies
       runNodes.forEach(nId => {
         frequencies[nId] = (frequencies[nId] || 0) + 1;
+      });
+      runEdges.forEach(eId => {
+        frequencies[eId] = (frequencies[eId] || 0) + 1;
       });
 
       // Record end node hits

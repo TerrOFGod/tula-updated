@@ -39,12 +39,18 @@ export const NodeShell: React.FC<NodeShellProps> = ({
 
   const heatmapStyle: React.CSSProperties = {};
   if (simTraceFreq !== undefined && !isSimulating) {
-    // 60 is yellow, 0 is red. freq is 0 to 1.
-    const hue = (1 - simTraceFreq) * 60;
-    // Saturation 100%, Lightness 50% to 90% (lower freq = lighter)
-    const lightness = 90 - (simTraceFreq * 40);
-    heatmapStyle.backgroundColor = `hsl(${hue}, 100%, ${lightness}%)`;
-    heatmapStyle.borderColor = `hsl(${hue}, 100%, ${lightness - 20}%)`;
+    // Hue 140 is a nice green (emerald)
+    const hue = 140;
+    // Saturation 80%, Lightness 95% (almost white/very pale green) to 40% (deep green)
+    // When simTraceFreq is 0 (no hits), lightness is 95%
+    // When simTraceFreq is 1 (all runs hit), lightness is 40%
+    const lightness = 95 - (simTraceFreq * 55);
+    heatmapStyle.backgroundColor = `hsl(${hue}, 80%, ${lightness}%)`;
+    heatmapStyle.borderColor = `hsl(${hue}, 80%, ${lightness - 20}%)`;
+    // If lightness <= 65%, make text and icons white for better contrast
+    if (lightness <= 65) {
+      heatmapStyle.color = "white";
+    }
   }
 
   return (

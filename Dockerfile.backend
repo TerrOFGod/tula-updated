@@ -1,5 +1,5 @@
 # Dockerfile.backend
-FROM mirror.gcr.io/library/node:20-bookworm-slim AS base
+FROM node:20-bookworm-slim AS base
 RUN npm install -g pnpm@9
 
 FROM base AS builder
