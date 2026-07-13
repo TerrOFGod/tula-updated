@@ -74,10 +74,16 @@ export class SimTraceAnalyzer {
           const nextLevel: TransferTreeNode[] = [];
           for (const node of currentLevel) {
             runEdges.add(node.edgeId);
+            // Count every traversal for accurate relative heatmap
+            frequencies[node.edgeId] = (frequencies[node.edgeId] || 0) + 1;
+
             const edge = this.edges.find(e => e.id === node.edgeId);
             if (edge) {
               runNodes.add(edge.source);
               runNodes.add(edge.target);
+              
+              frequencies[edge.source] = (frequencies[edge.source] || 0) + 1;
+              frequencies[edge.target] = (frequencies[edge.target] || 0) + 1;
             }
             if (node.children) {
               nextLevel.push(...node.children);
@@ -96,14 +102,6 @@ export class SimTraceAnalyzer {
           firstTraceExample.steps.push({ time: engine.getTime() });
         }
       }
-
-      // Record frequencies
-      runNodes.forEach(nId => {
-        frequencies[nId] = (frequencies[nId] || 0) + 1;
-      });
-      runEdges.forEach(eId => {
-        frequencies[eId] = (frequencies[eId] || 0) + 1;
-      });
 
       // Record end node hits
       endNodes.forEach(endNode => {
@@ -145,9 +143,10 @@ export class SimTraceAnalyzer {
       endProbabilities[endNode.id] = { p_N, ci };
     });
 
-    // Normalize frequencies
+    // Normalize frequencies relative to the most traversed path
+    const maxFreq = Math.max(...Object.values(frequencies), 1);
     for (const nId in frequencies) {
-      frequencies[nId] = frequencies[nId] / N;
+      frequencies[nId] = frequencies[nId] / maxFreq;
     }
 
     // Determine Top K Paths (e.g. Top 3)

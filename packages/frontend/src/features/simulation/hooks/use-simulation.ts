@@ -50,7 +50,7 @@ export function useSimulation() {
 
   const getSocket = useCallback((): Socket => {
     if (!socketRef.current) {
-      const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:5555";
+      const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:3001";
       socketRef.current = io(`${backendUrl}/simulation`, {
         autoConnect: false,
         transports: ["websocket"],

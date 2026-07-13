@@ -24,7 +24,7 @@ services:
       context: .
       dockerfile: Dockerfile.backend
     ports:
-      - "5555:5000"
+      - "3001:5000"
     environment:
       - PORT=5000
       - NODE_ENV=development

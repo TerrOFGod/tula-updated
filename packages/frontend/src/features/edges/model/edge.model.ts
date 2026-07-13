@@ -103,9 +103,11 @@ export const getEdgeStyle = (
 
   if (simTraceFreq !== undefined && !isSimulating) {
     const hue = 140;
-    const lightness = 95 - (simTraceFreq * 55);
+    // Base lightness 80% (visible light green) to 35% (deep green)
+    const lightness = 80 - (simTraceFreq * 45);
     finalStrokeColor = `hsl(${hue}, 80%, ${lightness}%)`;
-    finalStrokeWidth = Math.max(finalStrokeWidth, 2 + (simTraceFreq * 4));
+    // Dominant route (freq ~ 1.0) gets a very thick stroke line (e.g. up to 10px)
+    finalStrokeWidth = Math.max(finalStrokeWidth, 2 + (simTraceFreq * 8));
   }
 
   if (deadlocked) {
