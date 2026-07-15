@@ -115,6 +115,10 @@ export interface TransferTreeNode {
   edgeSubtype?: string;
   path?: string;
   bufferEntryId?: string;
+  isConditional?: boolean;
+  conditionOperator?: string;
+  conditionValue?: string;
+  aborted?: boolean;
 }
 
 export interface TreeBuildContext {

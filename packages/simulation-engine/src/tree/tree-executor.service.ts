@@ -2,6 +2,8 @@ import { TransferTreeNode, TreeCommitEvent } from "./tree-types";
 import { NodeBehaviorEngineContext } from "./strategies/node-behavior.interface";
 import { NodeBehaviorRegistry } from "./strategies/behavior-registry";
 import { clampInt, getNodeType } from "../utils";
+import { evaluateEdgeCondition } from "../core/edge-strategies/condition-utils";
+import { SimEdge } from "../core/types";
 
 export class TreeExecutorService {
   public withdrawUnit(
@@ -94,6 +96,35 @@ export class TreeExecutorService {
     context: NodeBehaviorEngineContext,
     tree: TransferTreeNode
   ): void {
+    if (tree.isConditional) {
+      const sourceNode = context.getNode(tree.sourceId);
+      if (sourceNode && getNodeType(sourceNode) === "pool") {
+        const state = context.getNodeState(tree.sourceId);
+        let poolValue = 0;
+        if (state && state.type === "pool") {
+          poolValue = state.value;
+        } else {
+          poolValue = typeof sourceNode.data?.value === "number" ? sourceNode.data.value : 0;
+        }
+        
+        const dummyEdge = {
+          id: tree.edgeId,
+          source: tree.sourceId,
+          target: tree.targetId,
+          data: {
+            edgeSubtype: "conditional",
+            conditionOperator: tree.conditionOperator,
+            conditionValue: tree.conditionValue,
+          }
+        } as SimEdge;
+
+        if (!evaluateEdgeCondition(dummyEdge, poolValue, String(sourceNode.data?.type ?? "int"), context)) {
+          tree.aborted = true;
+          return; // Lazy evaluation: condition failed, abort this branch
+        }
+      }
+    }
+
     if (!tree.skipWithdraw) {
       this.withdrawUnit(context, tree.sourceId, tree.amount, tree.bufferEntryId);
     }

@@ -229,6 +229,7 @@ function buildOutgoingAllocations(
     edge: SimEdge;
     amount: number;
     isTrigger: boolean;
+    isConditional?: boolean;
   }> = [];
 
   for (const edge of triggerEdges) {
@@ -240,7 +241,7 @@ function buildOutgoingAllocations(
         continue;
       }
     }
-    allocations.push({ edge, amount: 1, isTrigger: true });
+    allocations.push({ edge, amount: 1, isTrigger: true, isConditional: isConditionalEdge(edge) });
   }
 
   // ---- Modifiers: apply immediately and exclude from resourceEdges ----
@@ -257,25 +258,6 @@ function buildOutgoingAllocations(
   }
 
   if (nonModifierEdges.length === 0) {
-    return allocations;
-  }
-
-  const activeConditionalEdges = nonModifierEdges.filter(
-    (edge) =>
-      isConditionalEdge(edge) &&
-      evaluateEdgeCondition(
-        edge,
-        amount,
-        String(sourceNode.data?.type ?? "int"),
-      ),
-  );
-  if (activeConditionalEdges.length > 0) {
-    const shares = splitEqually(amount, activeConditionalEdges.length);
-    activeConditionalEdges.forEach((edge, idx) => {
-      const share = shares[idx] ?? 0;
-      if (share > 0)
-        allocations.push({ edge, amount: share, isTrigger: false });
-    });
     return allocations;
   }
 
@@ -315,7 +297,7 @@ function buildOutgoingAllocations(
           }
           const toTake = Math.min(Math.max(0, desired), 1); // take 1 unit per iteration
           if (toTake > 0) {
-            allocations.push({ edge: selectedEdge, amount: toTake, isTrigger: false });
+            allocations.push({ edge: selectedEdge, amount: toTake, isTrigger: false, isConditional: isConditionalEdge(selectedEdge) });
             remainingAmount -= toTake;
           }
           sortedEdges.forEach(e => {
@@ -345,7 +327,7 @@ function buildOutgoingAllocations(
         }
         const toTake = Math.min(Math.max(0, desired), remainingAmount);
         if (toTake > 0) {
-          allocations.push({ edge, amount: toTake, isTrigger: false });
+          allocations.push({ edge, amount: toTake, isTrigger: false, isConditional: isConditionalEdge(edge) });
           remainingAmount -= toTake;
         } else {
           ctx.missedEdges?.push(edge.id);
@@ -359,7 +341,7 @@ function buildOutgoingAllocations(
 
   if (getNodeType(sourceNode) === "source") {
     nonModifierEdges.forEach((edge) => {
-      allocations.push({ edge, amount: clampInt(amount), isTrigger: false });
+      allocations.push({ edge, amount: clampInt(amount), isTrigger: false, isConditional: isConditionalEdge(edge) });
     });
     return allocations;
   }
@@ -368,9 +350,10 @@ function buildOutgoingAllocations(
     const edgeDesired = nonModifierEdges.map(edge => resolveEdgeValue(edge, Array.from(ctx.graph.edges.values()), Array.from(ctx.graph.nodes.values())));
     const targets = nonModifierEdges.map((edge, idx) => ({ edge, desired: edgeDesired[idx] }));
     const allocated = splitProportionally(amount, targets);
+
     nonModifierEdges.forEach((edge) => {
       const share = allocated.get(edge.id) ?? 0;
-      if (share > 0) allocations.push({ edge, amount: share, isTrigger: false });
+      if (share > 0) allocations.push({ edge, amount: share, isTrigger: false, isConditional: isConditionalEdge(edge) });
     });
     return allocations;
   }
@@ -378,7 +361,7 @@ function buildOutgoingAllocations(
   const shares = splitEqually(amount, nonModifierEdges.length);
   nonModifierEdges.forEach((edge, idx) => {
     const share = shares[idx] ?? 0;
-    if (share > 0) allocations.push({ edge, amount: share, isTrigger: false });
+    if (share > 0) allocations.push({ edge, amount: share, isTrigger: false, isConditional: isConditionalEdge(edge) });
   });
 
   return allocations;
@@ -414,12 +397,15 @@ function buildSubtreeForEdge(
     isTrigger: Boolean(
       isTriggerEdge(edge) || targetType === "trigger",
     ),
+    isConditional: isConditionalEdge(edge),
     children: [],
     sourceType: getNodeType(sourceNode),
     targetType,
     edgeBlock: String(edge.data?.edgeBlock ?? EdgeBlock.Resource),
     edgeSubtype: String(edge.data?.edgeSubtype ?? EdgeSubtype.Default),
     path: currentPath,
+    conditionOperator: typeof edge.data?.conditionOperator === 'string' ? edge.data.conditionOperator : undefined,
+    conditionValue: typeof edge.data?.conditionValue === 'string' ? edge.data.conditionValue : undefined,
   };
   treeNode.skipWithdraw = treeNode.isTrigger;
 

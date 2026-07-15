@@ -1,0 +1,369 @@
+Вот исправленная модель. Четыре проблемы закрыты конструктивно.
+Исправленная модель КДР
+Что изменилось принципиально
+Проблема 1 → TRIALS_POOL.
+ Добавлен POOL-узел 
+TRIALS_POOL
+ с начальным уровнем n_trials. Каждый раунд уменьшается на 1. Параметр θ остаётся 
+(p_req, p_rel, C)
+, n_trials — фиксированная структурная константа (например, 20).
+Проблема 2 → Разделение ресурсных и исполняемых рёбер.
+ В Tula рёбра из/в POOL-узел — это ресурсные потоки, не переходы исполнения. 
+ACQUIRE_A
+ имеет одно исходящее исполняемое ребро (в следующий узел пути) и отдельный ресурсный поток из 
+RESOURCE_POOL
+ (−1). 
+RELEASE_A
+ аналогично: исполняемый путь продолжается, ресурсный поток возвращает +1. В таблице рёбер эти два вида помечены явно.
+Проблема 3 → 4 точки входа в раунд.
+ Состояние удержания кодируется через четыре отдельных входных узла раунда: 
+ROUND_II
+, 
+ROUND_IH
+, 
+ROUND_HI
+, 
+ROUND_HH
+ — буквы означают (A: Idle/Hold, B: Idle/Hold). Маршрутизация в нужный узел следующего раунда зависит от исходов текущего раунда.
+Проблема 4 → Семантика resource_exhausted уточнена.
+ Терминация происходит когда 
+pool_level = 0
+ в момент проверки 
+CHECK_POOL
+ — то есть после всех действий раунда оба агента не вернули ресурс и пул пуст. В тексте статьи добавляется оговорка: это событие «пул достиг нуля» (не обязательно навсегда), что соответствует семантике SLA в инженерной интерпретации.
+Вершины (34 штуки)
+№
+Имя
+Тип
+Описание
+1
+START
+SOURCE
+2
+RESOURCE_POOL
+POOL
+Уровень = C
+3
+TRIALS_POOL
+POOL
+Уровень = n_trials
+4
+ROUND_II
+EVENT
+Вход в раунд: A idle, B idle
+5
+ROUND_IH
+EVENT
+Вход в раунд: A idle, B holding
+6
+ROUND_HI
+EVENT
+Вход в раунд: A holding, B idle
+7
+ROUND_HH
+EVENT
+Вход в раунд: A holding, B holding
+8
+DECIDE_REQ_A
+RANDOM
+A запрашивает?
+9
+DECIDE_REL_A
+RANDOM
+A освобождает?
+10
+CHECK_A
+GATE
+pool_level > 0?
+11
+ACQUIRE_A
+EVENT
+A получает ресурс [ресурсный поток: RESOURCE_POOL −1]
+12
+BLOCKED_A
+EVENT
+A заблокирован
+13
+IDLE_A
+EVENT
+A не запрашивал
+14
+RELEASE_A
+EVENT
+A возвращает ресурс [ресурсный поток: RESOURCE_POOL +1]
+15
+KEEP_A
+EVENT
+A удерживает ресурс (переходит в holding)
+16
+DECIDE_REQ_B
+RANDOM
+B запрашивает?
+17
+DECIDE_REL_B
+RANDOM
+B освобождает?
+18
+CHECK_B
+GATE
+pool_level > 0?
+19
+ACQUIRE_B
+EVENT
+B получает ресурс [ресурсный поток: RESOURCE_POOL −1]
+20
+BLOCKED_B
+EVENT
+B заблокирован
+21
+IDLE_B
+EVENT
+B не запрашивал
+22
+RELEASE_B
+EVENT
+B возвращает ресурс [ресурсный поток: RESOURCE_POOL +1]
+23
+KEEP_B
+EVENT
+B удерживает ресурс
+24
+END_ROUND
+EVENT
+Конец раунда [ресурсный поток: TRIALS_POOL −1]
+25
+CHECK_TRIALS
+GATE
+trials_level > 0?
+26
+CHECK_POOL
+GATE
+pool_level = 0?
+27
+ROUTE_II
+GATE
+Маршрутизация → ROUND_II
+28
+ROUTE_IH
+GATE
+Маршрутизация → ROUND_IH
+29
+ROUTE_HI
+GATE
+Маршрутизация → ROUND_HI
+30
+ROUTE_HH
+GATE
+Маршрутизация → ROUND_HH
+31
+resource_exhausted
+END
+32
+session_complete
+END
+Итого: 32 вершины.
+ Реальный счёт из Tula уточнит цифру для статьи.
+Рёбра — исполняемый путь
+#
+Откуда
+Куда
+Вес / условие
+1
+START
+ROUND_II
+1.0
+Вход в раунд — A idle
+2
+ROUND_II
+DECIDE_REQ_A
+1.0
+3
+ROUND_IH
+DECIDE_REQ_A
+1.0
+Вход в раунд — A holding
+4
+ROUND_HI
+DECIDE_REL_A
+1.0
+5
+ROUND_HH
+DECIDE_REL_A
+1.0
+Ход A (idle)
+6
+DECIDE_REQ_A
+CHECK_A
+p_req
+7
+DECIDE_REQ_A
+IDLE_A
+1 − p_req
+8
+CHECK_A
+ACQUIRE_A
+cond: pool_level > 0
+9
+CHECK_A
+BLOCKED_A
+cond: pool_level = 0
+Ход A (holding)
+10
+DECIDE_REL_A
+RELEASE_A
+p_rel
+11
+DECIDE_REL_A
+KEEP_A
+1 − p_rel
+A → переход к ходу B (с учётом нового состояния A)
+12
+ACQUIRE_A
+DECIDE_REQ_B
+ (→ A теперь holding)
+1.0
+13
+BLOCKED_A
+DECIDE_REQ_B
+ (→ A idle)
+1.0
+14
+IDLE_A
+DECIDE_REQ_B
+ (→ A idle)
+1.0
+15
+RELEASE_A
+DECIDE_REQ_B
+ (→ A теперь idle)
+1.0
+16
+KEEP_A
+DECIDE_REQ_B
+ (→ A holding)
+1.0
+Ход B (idle — если B был idle)
+17
+DECIDE_REQ_B
+CHECK_B
+p_req
+18
+DECIDE_REQ_B
+IDLE_B
+1 − p_req
+19
+CHECK_B
+ACQUIRE_B
+cond: pool_level > 0
+20
+CHECK_B
+BLOCKED_B
+cond: pool_level = 0
+Ход B (holding — если B был holding)
+21
+DECIDE_REL_B
+RELEASE_B
+p_rel
+22
+DECIDE_REL_B
+KEEP_B
+1 − p_rel
+Конец хода B → END_ROUND
+23
+ACQUIRE_B
+END_ROUND
+1.0
+24
+BLOCKED_B
+END_ROUND
+1.0
+25
+IDLE_B
+END_ROUND
+1.0
+26
+RELEASE_B
+END_ROUND
+1.0
+27
+KEEP_B
+END_ROUND
+1.0
+Конец раунда
+28
+END_ROUND
+CHECK_TRIALS
+1.0
+29
+CHECK_TRIALS
+CHECK_POOL
+cond: trials_level > 0
+30
+CHECK_TRIALS
+session_complete
+cond: trials_level = 0, pool_level > 0
+31
+CHECK_TRIALS
+resource_exhausted
+cond: trials_level = 0, pool_level = 0
+32
+CHECK_POOL
+resource_exhausted
+cond: pool_level = 0
+Маршрутизация в следующий раунд
+33
+CHECK_POOL
+ROUTE_II
+cond: A_idle, B_idle
+34
+CHECK_POOL
+ROUTE_IH
+cond: A_idle, B_holding
+35
+CHECK_POOL
+ROUTE_HI
+cond: A_holding, B_idle
+36
+CHECK_POOL
+ROUTE_HH
+cond: A_holding, B_holding
+37
+ROUTE_II
+ROUND_II
+1.0
+38
+ROUTE_IH
+ROUND_IH
+1.0
+39
+ROUTE_HI
+ROUND_HI
+1.0
+40
+ROUTE_HH
+ROUND_HH
+1.0
+Ресурсные потоки (отдельно от исполняемого пути):
+Узел
+Поток
+R1
+ACQUIRE_A
+RESOURCE_POOL −1
+R2
+RELEASE_A
+RESOURCE_POOL +1
+R3
+ACQUIRE_B
+RESOURCE_POOL −1
+R4
+RELEASE_B
+RESOURCE_POOL +1
+R5
+END_ROUND
+TRIALS_POOL −1
+Примечание по маршрутизации (рёбра 33–36)
+Условия 
+A_idle / A_holding
+ в ROUTE-узлах в Tula задаются через guard-условия на уровень 
+RESOURCE_POOL
+ после обработки раунда. Альтернатива — дополнительные промежуточные GATE-узлы после каждого исхода для A и B, которые явно кодируют комбинацию состояний. Конкретную реализацию уточнит сборка в Tula.

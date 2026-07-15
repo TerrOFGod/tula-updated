@@ -3,6 +3,7 @@ import { TreeCommitEvent } from "../tree-types";
 
 export interface NodeBehaviorEngineContext {
   getNode(nodeId: string): SimNode | undefined;
+  getNodesByName(name: string): Array<{ id: string; state: NodeState | undefined }>;
   getNodeState(nodeId: string): NodeState | undefined;
   setNodeState(nodeId: string, state: NodeState): void;
   commitNodePatch(nodeId: string, data: Record<string, unknown>): void;

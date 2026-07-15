@@ -77,6 +77,29 @@ export class SimulationService {
       console.log(`[Simulation Debug] Processed trees: ${plan.processedTrees}`);
       console.dir(plan.trees, { depth: null, colors: true });
       engine.executeTrees(plan.trees);
+
+      // Filter out trees that were aborted during lazy evaluation
+      const abortedEdges: string[] = [];
+      const removeAbortedTrees = (trees: TransferTreeNode[]): TransferTreeNode[] => {
+        return trees
+          .filter(tree => {
+            if (tree.aborted) {
+              if (tree.edgeId) abortedEdges.push(tree.edgeId);
+              return false;
+            }
+            return true;
+          })
+          .map(tree => ({
+            ...tree,
+            children: removeAbortedTrees(tree.children)
+          }));
+      };
+      
+      plan.trees = removeAbortedTrees(plan.trees);
+      plan.groups = groupTreesByPriority(plan.trees);
+      if (abortedEdges.length > 0) {
+        plan.missedEdges = [...(plan.missedEdges || []), ...abortedEdges];
+      }
     }
 
     engine.advanceTime();

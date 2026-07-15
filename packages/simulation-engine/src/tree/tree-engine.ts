@@ -273,6 +273,9 @@ updateGraph(nodes: SimNode[], edges: SimEdge[]): void {
   private getBehaviorContext(): NodeBehaviorEngineContext {
     return {
       getNode: (id) => this.getNode(id),
+      getNodesByName: (name: string) => Array.from(this.graph.nodes.values())
+          .filter((n: any) => String(n.data?.name) === name)
+          .map((n: any) => ({ id: n.id, state: this.getNodeState(n.id) })),
       getNodeState: (id) => this.getNodeState(id),
       setNodeState: (id, state) => this.setNodeState(id, state),
       commitNodePatch: (id, data) => this.commitNodePatch(id, data),
