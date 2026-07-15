@@ -307,6 +307,7 @@ packages/
           edge-animation-bus.ts
           index.tsx
         graph-import/
+          use-graph-io.ts
         node-details/
           components/
             generate-event-graph-button.tsx
@@ -550,9 +551,11 @@ packages/
 20
 backend.log
 doc_content.txt
+doc_extracted.txt
 docker-compose.yml
 Dockerfile.backend
 Dockerfile.frontend
+extracted.txt
 logs.txt
 model.pm
 model.props
@@ -561,6 +564,7 @@ pnpm-workspace.yaml
 test-transpile.js
 test-transpile2.js
 test.js
+пример - исправлено.docx
 ```
 
 
@@ -3863,6 +3867,29 @@ export class SimulationService {
       console.log(`[Simulation Debug] Processed trees: ${plan.processedTrees}`);
       console.dir(plan.trees, { depth: null, colors: true });
       engine.executeTrees(plan.trees);
+
+      // Filter out trees that were aborted during lazy evaluation
+      const abortedEdges: string[] = [];
+      const removeAbortedTrees = (trees: TransferTreeNode[]): TransferTreeNode[] => {
+        return trees
+          .filter(tree => {
+            if (tree.aborted) {
+              if (tree.edgeId) abortedEdges.push(tree.edgeId);
+              return false;
+            }
+            return true;
+          })
+          .map(tree => ({
+            ...tree,
+            children: removeAbortedTrees(tree.children)
+          }));
+      };
+      
+      plan.trees = removeAbortedTrees(plan.trees);
+      plan.groups = groupTreesByPriority(plan.trees);
+      if (abortedEdges.length > 0) {
+        plan.missedEdges = [...(plan.missedEdges || []), ...abortedEdges];
+      }
     }
 
     engine.advanceTime();
@@ -4665,7 +4692,7 @@ async function bootstrap() {
   const document = SwaggerModule.createDocument(app, config);
   SwaggerModule.setup('api/docs', app, document);
 
-  const port = process.env.PORT || 5555;
+  const port = process.env.PORT || 3001;
   await app.listen(port);
   console.log(`NestJS Backend Server is running on: http://localhost:${port}`);
   console.log(`Swagger documentation is available at: http://localhost:${port}/api/docs`);
@@ -7237,12 +7264,15 @@ export const NodeShell: React.FC<NodeShellProps> = ({
 
   const heatmapStyle: React.CSSProperties = {};
   if (simTraceFreq !== undefined && !isSimulating) {
-    // 60 is yellow, 0 is red. freq is 0 to 1.
-    const hue = (1 - simTraceFreq) * 60;
-    // Saturation 100%, Lightness 50% to 90% (lower freq = lighter)
-    const lightness = 90 - (simTraceFreq * 40);
-    heatmapStyle.backgroundColor = `hsl(${hue}, 100%, ${lightness}%)`;
-    heatmapStyle.borderColor = `hsl(${hue}, 100%, ${lightness - 20}%)`;
+    const hue = 140;
+    // Base lightness 80% (visible light green) to 35% (deep green)
+    const lightness = 80 - (simTraceFreq * 45);
+    heatmapStyle.backgroundColor = `hsl(${hue}, 80%, ${lightness}%)`;
+    heatmapStyle.borderColor = `hsl(${hue}, 80%, ${lightness - 20}%)`;
+    // If lightness <= 65%, make text and icons white for better contrast
+    if (lightness <= 65) {
+      heatmapStyle.color = "white";
+    }
   }
 
   return (
@@ -12131,7 +12161,7 @@ export function useEdgeAnimation(edgeId: string, duration = 1000) {
         id: e.unitId,
         progress: 0,
         startTime: performance.now(),
-        duration,
+        duration: e.duration ?? duration,
         missed: e.missed,
       };
       particleMapRef.current = { ...particleMapRef.current, [e.unitId]: newParticle };
@@ -12340,6 +12370,7 @@ import { EdgeProps } from '@xyflow/react';
 import { PositionableEdgeData } from '../model/edge.types';
 import { buildEdgePoints, buildEdgeSegments, getEdgeCenter, getEdgeStyle } from '../model/edge.model';
 import { EdgeBlock, EdgeSubtype } from '@tula/shared-types';
+import { useStore } from '@/state/store/store';
 
 export const useEdgeModel = (props: EdgeProps, isActiveTransfer: boolean) => {
   const data = props.data as PositionableEdgeData | undefined;
@@ -12349,10 +12380,36 @@ export const useEdgeModel = (props: EdgeProps, isActiveTransfer: boolean) => {
   const edgeSubtype = (data?.edgeSubtype ?? EdgeSubtype.Default) as EdgeSubtype;
   const toBeDeleted = data?.toBeDeleted ?? false;
 
-  const points = useMemo(
-    () => buildEdgePoints(props.sourceX, props.sourceY, props.targetX, props.targetY, handlers),
-    [props.sourceX, props.sourceY, props.targetX, props.targetY, handlers]
+  const isBidirectional = useStore((s) => 
+    s.edges.some((e) => e.source === props.target && e.target === props.source)
   );
+
+  const simTraceFreq = useStore((s) => s.frequencies?.[props.id]);
+  const isSimulating = useStore((s) => s.isSimulating);
+
+  const points = useMemo(() => {
+    let sx = props.sourceX;
+    let sy = props.sourceY;
+    let tx = props.targetX;
+    let ty = props.targetY;
+
+    if (isBidirectional && handlers.length === 0) {
+      const dx = tx - sx;
+      const dy = ty - sy;
+      const len = Math.hypot(dx, dy);
+      if (len > 0) {
+        // Offset normal vector
+        const nx = -dy / len;
+        const ny = dx / len;
+        const offset = 12; // 12px offset
+        sx += nx * offset;
+        sy += ny * offset;
+        tx += nx * offset;
+        ty += ny * offset;
+      }
+    }
+    return buildEdgePoints(sx, sy, tx, ty, handlers);
+  }, [props.sourceX, props.sourceY, props.targetX, props.targetY, handlers, isBidirectional]);
 
   const segments = useMemo(
     () => buildEdgeSegments(points, type, props.sourcePosition, props.targetPosition),
@@ -12365,8 +12422,8 @@ export const useEdgeModel = (props: EdgeProps, isActiveTransfer: boolean) => {
   const highlighted = data?.highlighted ?? false;
 
   const edgeStyle = useMemo(
-    () => getEdgeStyle(edgeBlock, edgeSubtype, isActiveTransfer, toBeDeleted, props.style?.strokeWidth as number, deadlocked, highlighted),
-    [edgeBlock, edgeSubtype, isActiveTransfer, toBeDeleted, props.style?.strokeWidth, deadlocked, highlighted]
+    () => getEdgeStyle(edgeBlock, edgeSubtype, isActiveTransfer, toBeDeleted, props.style?.strokeWidth as number, deadlocked, highlighted, simTraceFreq, isSimulating),
+    [edgeBlock, edgeSubtype, isActiveTransfer, toBeDeleted, props.style?.strokeWidth, deadlocked, highlighted, simTraceFreq, isSimulating]
   );
 
   return {
@@ -12548,7 +12605,9 @@ export const getEdgeStyle = (
   toBeDeleted: boolean,
   baseStrokeWidth = 2,
   deadlocked = false,
-  highlighted = false
+  highlighted = false,
+  simTraceFreq?: number,
+  isSimulating = false
 ): React.CSSProperties => {
   let strokeColor = '#94a3b8'; // Slate 400
   if (edgeSubtype === EdgeSubtype.Probabilistic) strokeColor = '#f43f5e'; // Rose 500
@@ -12557,6 +12616,15 @@ export const getEdgeStyle = (
 
   let finalStrokeColor = isActive ? '#3b82f6' : strokeColor;
   let finalStrokeWidth = isActive ? 4 : baseStrokeWidth;
+
+  if (simTraceFreq !== undefined && !isSimulating) {
+    const hue = 140;
+    // Base lightness 80% (visible light green) to 35% (deep green)
+    const lightness = 80 - (simTraceFreq * 45);
+    finalStrokeColor = `hsl(${hue}, 80%, ${lightness}%)`;
+    // Dominant route (freq ~ 1.0) gets a very thick stroke line (e.g. up to 10px)
+    finalStrokeWidth = Math.max(finalStrokeWidth, 2 + (simTraceFreq * 8));
+  }
 
   if (deadlocked) {
     finalStrokeColor = '#ef4444'; // Red 500
@@ -12665,6 +12733,7 @@ type EdgeAnimationEvent = {
   edgeId: string
   unitId: string
   missed?: boolean
+  duration?: number
 }
 
 type Listener = (e: EdgeAnimationEvent) => void
@@ -12853,6 +12922,61 @@ export const PositionableEdge = memo<EdgeProps>((props) => {
 
 export const edgeTypes = {
   "positionable-edge": PositionableEdge,
+};
+```
+
+
+## packages\frontend\src\features\graph-import\use-graph-io.ts
+
+```ts
+import { useCallback } from "react";
+import { useStore } from "@/state/store/store";
+
+export const useGraphIO = () => {
+  const exportGraph = useCallback(() => {
+    const state = useStore.getState();
+    const graphData = {
+      nodes: state.nodes,
+      edges: state.edges,
+    };
+
+    const jsonString = JSON.stringify(graphData, null, 2);
+    const blob = new Blob([jsonString], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `tula-graph-${new Date().toISOString().split("T")[0]}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }, []);
+
+  const importGraph = useCallback((file: File) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      try {
+        const content = e.target?.result as string;
+        const data = JSON.parse(content);
+
+        if (Array.isArray(data.nodes) && Array.isArray(data.edges)) {
+          const state = useStore.getState();
+          state.setNodes(data.nodes);
+          state.setEdges(data.edges);
+        } else {
+          console.error("Invalid graph format: missing nodes or edges array");
+          alert("Invalid graph format. File must contain nodes and edges arrays.");
+        }
+      } catch (err) {
+        console.error("Failed to parse JSON", err);
+        alert("Failed to parse graph file.");
+      }
+    };
+    reader.readAsText(file);
+  }, []);
+
+  return { exportGraph, importGraph };
 };
 ```
 
@@ -13934,6 +14058,7 @@ export const gateSchema: NodeFormSchema = {
         options: [
           { value: "probabilistic", label: "Probabilistic" },
           { value: "conditional", label: "Conditional" },
+          { value: "deterministic", label: "Deterministic" },
         ],
       },
     },
@@ -14600,7 +14725,7 @@ export function useSimulation() {
 
   const getSocket = useCallback((): Socket => {
     if (!socketRef.current) {
-      const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:5555";
+      const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:3001";
       socketRef.current = io(`${backendUrl}/simulation`, {
         autoConnect: false,
         transports: ["websocket"],
@@ -14727,7 +14852,7 @@ export function useSimulation() {
       const animator = new TreeAnimator(
         {
           animateEdge: async (edgeId: string, unitId: string) => {
-            edgeAnimationBus.emit({ edgeId, unitId });
+            edgeAnimationBus.emit({ edgeId, unitId, duration: ANIMATION_DURATION });
             await wait(ANIMATION_DURATION);
           },
 
@@ -14763,7 +14888,7 @@ export function useSimulation() {
       // 3. Emit "miss" animations for probabilistic edges that didn't trigger
       if (plan.missedEdges && plan.missedEdges.length > 0) {
         plan.missedEdges.forEach(edgeId => {
-          edgeAnimationBus.emit({ edgeId, unitId: `miss-${Math.random()}`, missed: true });
+          edgeAnimationBus.emit({ edgeId, unitId: `miss-${Math.random()}`, missed: true, duration: ANIMATION_DURATION });
         });
       }
 
@@ -22410,6 +22535,7 @@ import { useAutoLayout } from "../hooks/use-auto-layout";
 import { Button } from '@/shared/ui/button';
 import { Switch } from '@/shared/ui/switch';
 import { Label } from '@/shared/ui/label';
+import { useRef } from "react";
 import { 
   Play, 
   Square, 
@@ -22418,8 +22544,11 @@ import {
   MousePointerClick,
   RotateCcw,
   Wand2,
-  Bug
+  Bug,
+  Download,
+  Upload
 } from "lucide-react";
+import { useGraphIO } from "@/features/graph-import/use-graph-io";
 import { useStore } from "@/state/store/store";
 import { cn } from '@/shared/utils';
 import {
@@ -22446,6 +22575,22 @@ export const UnifiedCanvasHud = ({
   const { applyLayout } = useAutoLayout();
   const isDebugMode = useStore((state) => state.isDebugMode);
   const setIsDebugMode = useStore((state) => state.setIsDebugMode);
+  const { exportGraph, importGraph } = useGraphIO();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleImportClick = () => {
+    fileInputRef.current?.click();
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      importGraph(file);
+    }
+    if (e.target) {
+      e.target.value = '';
+    }
+  };
 
   return (
     <Panel position="bottom-center" className={cn("z-50 mb-2 transition-transform duration-500 translate-y-[calc(100%-12px)] hover:translate-y-0 pb-4", className)}>
@@ -22453,7 +22598,50 @@ export const UnifiedCanvasHud = ({
         
         {/* SECTION 1: Canvas Mode Toggle & Layout */}
         <div className="flex items-center gap-2 border-r border-neutral-200/80 pr-4">
+          <input
+            type="file"
+            accept=".json"
+            ref={fileInputRef}
+            onChange={handleFileChange}
+            className="hidden"
+          />
+
           <TooltipProvider delayDuration={150}>
+            {/* Import Button */}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={handleImportClick}
+                  className="h-8 w-8 rounded-full hover:bg-indigo-50 hover:text-indigo-600"
+                >
+                  <Upload className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom" className="text-xs">
+                <span>Import Graph</span>
+              </TooltipContent>
+            </Tooltip>
+
+            {/* Export Button */}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={exportGraph}
+                  className="h-8 w-8 rounded-full hover:bg-indigo-50 hover:text-indigo-600"
+                >
+                  <Download className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom" className="text-xs">
+                <span>Export Graph</span>
+              </TooltipContent>
+            </Tooltip>
+
+
             {/* Auto-Layout Button */}
             <Tooltip>
               <TooltipTrigger asChild>
@@ -24390,6 +24578,10 @@ export interface TransferTreeNode {
   edgeSubtype?: string;
   path?: string;
   bufferEntryId?: string;
+  isConditional?: boolean;
+  conditionOperator?: string;
+  conditionValue?: string;
+  aborted?: boolean;
 }
 
 export interface TreeBuildContext {
@@ -24590,24 +24782,86 @@ function evaluateEdgeCondition(edge, value, poolType) {
 ## packages\simulation-engine\src\core\edge-strategies\condition-utils.ts
 
 ```ts
-import { SimEdge } from "../../core/types";
+import { SimEdge, NodeState } from "../../core/types";
+import { NodeBehaviorEngineContext } from "../../tree/strategies/node-behavior.interface";
 
 /**
  * Checks whether the condition on the edge is satisfied for the given value.
  * @param edge edge containing conditionOperator and conditionValue.
- * @param value current value (number or string for enum).
+ * @param value current value of the origin pool.
  * @param poolType type of source pool ('int', 'enum', 'list').
+ * @param context Engine context to resolve cross-node variables by data.name.
  */
 export function evaluateEdgeCondition(
   edge: SimEdge,
   value: number | string,
-  poolType: string
+  poolType: string,
+  context?: NodeBehaviorEngineContext | {
+    getNodeState: (id: string) => NodeState | undefined;
+    getNodesByName: (name: string) => Array<{ id: string; state: NodeState | undefined }>;
+  }
 ): boolean {
-  if ((edge.data?.edgeSubtype as string | undefined) !== 'conditional') return true; // not conditional - pass through
+  if ((edge.data?.edgeSubtype as string | undefined) !== 'conditional') return true;
 
-  const operator = (edge.data?.conditionOperator as string | undefined) ?? '==';
   const conditionVal = (edge.data?.conditionValue as string | undefined) ?? '';
+  let operator = (edge.data?.conditionOperator as string | undefined) ?? '==';
 
+  // If complex expression (has && or variables), parse it
+  if (conditionVal.includes('&&') || /[a-zA-Z_]/.test(conditionVal)) {
+    const expressions = conditionVal.split('&&').map(s => s.trim()).filter(Boolean);
+
+    for (const expr of expressions) {
+      // Regex matches: [Variable Name] [Operator] [Value]
+      const match = expr.match(/^([a-zA-Z0-9_]+)\s*(==|!=|<=|>=|<|>)\s*(.+)$/);
+      if (!match) {
+        console.warn(`Condition Parser: Invalid expression format: "${expr}"`);
+        return false;
+      }
+
+      const [, varName, op, targetStr] = match;
+      const targetNum = parseFloat(targetStr);
+
+      let varValue: number | string | undefined;
+
+      // Check if variable is a node name and resolve it via context
+      if (context && 'getNodesByName' in context) {
+        const nodes = context.getNodesByName(varName);
+        if (nodes.length > 0) {
+          // Take the state of the first matched node
+          const state = nodes[0].state;
+          if (state?.type === 'pool') {
+            varValue = state.value;
+          }
+        }
+      }
+
+      // Fallback: if varName matches origin node's name or we have no context, assume it refers to the origin `value`
+      if (varValue === undefined) {
+         // (Strictly we should check if varName === edge.source.data.name, but we don't have source node here directly.
+         // For now, if we can't find it globally, we try to use the local `value`).
+         varValue = value;
+      }
+
+      const numValue = typeof varValue === 'number' ? varValue : parseFloat(String(varValue));
+      
+      if (isNaN(numValue) || isNaN(targetNum)) return false;
+
+      let exprResult = false;
+      switch (op) {
+        case '==': exprResult = numValue === targetNum; break;
+        case '!=': exprResult = numValue !== targetNum; break;
+        case '<':  exprResult = numValue < targetNum; break;
+        case '<=': exprResult = numValue <= targetNum; break;
+        case '>':  exprResult = numValue > targetNum; break;
+        case '>=': exprResult = numValue >= targetNum; break;
+      }
+
+      if (!exprResult) return false;
+    }
+    return true; // All expressions passed
+  }
+
+  // Legacy behavior (Simple condition from operator dropdown)
   if (poolType === 'int') {
     const numValue = typeof value === 'number' ? value : parseFloat(value as string);
     const targetNum = parseFloat(conditionVal);
@@ -24622,10 +24876,9 @@ export function evaluateEdgeCondition(
       default: return false;
     }
   } else if (poolType === 'enum') {
-    // For enum condition - exact match with the value from conditionValue
     return String(value) === conditionVal;
   }
-  // list is not supported
+  
   return false;
 }
 ```
@@ -24755,9 +25008,44 @@ export class SimTraceAnalyzer {
       const runEdges = new Set<string>();
       const runNodes = new Set<string>();
 
-      // Run K steps
-      for (let step = 0; step < K; step++) {
+      let substepsTaken = 0;
+      while (substepsTaken < K) {
         const stepResult = engine.step();
+        
+        if (stepResult.trees.length === 0) {
+          // If no trees are generated, advance time to see if delays trigger anything
+          engine.advanceTime();
+          // Avoid infinite loops if graph is dead
+          if (engine.getTime() > K * 2) break;
+          continue;
+        }
+
+        let currentLevel = stepResult.trees;
+
+        // Traverse tree level by level
+        while (currentLevel.length > 0 && substepsTaken < K) {
+          const nextLevel: TransferTreeNode[] = [];
+          for (const node of currentLevel) {
+            runEdges.add(node.edgeId);
+            // Count every traversal for accurate relative heatmap
+            frequencies[node.edgeId] = (frequencies[node.edgeId] || 0) + 1;
+
+            const edge = this.edges.find(e => e.id === node.edgeId);
+            if (edge) {
+              runNodes.add(edge.source);
+              runNodes.add(edge.target);
+              
+              frequencies[edge.source] = (frequencies[edge.source] || 0) + 1;
+              frequencies[edge.target] = (frequencies[edge.target] || 0) + 1;
+            }
+            if (node.children) {
+              nextLevel.push(...node.children);
+            }
+          }
+          currentLevel = nextLevel;
+          substepsTaken++;
+        }
+
         engine.executeTrees(stepResult.trees);
         engine.advanceTime();
 
@@ -24766,25 +25054,7 @@ export class SimTraceAnalyzer {
           if (!firstTraceExample) firstTraceExample = { steps: [] };
           firstTraceExample.steps.push({ time: engine.getTime() });
         }
-
-        // Extract traversed edges and nodes
-        for (const tree of stepResult.trees) {
-          const edgesTraversed = extractEdgesFromTree(tree);
-          edgesTraversed.forEach(eId => {
-            runEdges.add(eId);
-            const edge = this.edges.find(e => e.id === eId);
-            if (edge) {
-              runNodes.add(edge.source);
-              runNodes.add(edge.target);
-            }
-          });
-        }
       }
-
-      // Record frequencies
-      runNodes.forEach(nId => {
-        frequencies[nId] = (frequencies[nId] || 0) + 1;
-      });
 
       // Record end node hits
       endNodes.forEach(endNode => {
@@ -24826,9 +25096,10 @@ export class SimTraceAnalyzer {
       endProbabilities[endNode.id] = { p_N, ci };
     });
 
-    // Normalize frequencies
+    // Normalize frequencies relative to the most traversed path
+    const maxFreq = Math.max(...Object.values(frequencies), 1);
     for (const nId in frequencies) {
-      frequencies[nId] = frequencies[nId] / N;
+      frequencies[nId] = frequencies[nId] / maxFreq;
     }
 
     // Determine Top K Paths (e.g. Top 3)
@@ -25284,6 +25555,7 @@ import { TreeCommitEvent } from "../tree-types";
 
 export interface NodeBehaviorEngineContext {
   getNode(nodeId: string): SimNode | undefined;
+  getNodesByName(name: string): Array<{ id: string; state: NodeState | undefined }>;
   getNodeState(nodeId: string): NodeState | undefined;
   setNodeState(nodeId: string, state: NodeState): void;
   commitNodePatch(nodeId: string, data: Record<string, unknown>): void;
@@ -26338,19 +26610,8 @@ function buildOutgoingAllocations(
     edge: SimEdge;
     amount: number;
     isTrigger: boolean;
+    isConditional?: boolean;
   }> = [];
-
-  for (const edge of triggerEdges) {
-    if (isProbabilisticEdge(edge)) {
-      const prob = getEdgeWeight(edge);
-      const rand = getRandom(ctx);
-      if (rand > prob) {
-        ctx.missedEdges?.push(edge.id);
-        continue;
-      }
-    }
-    allocations.push({ edge, amount: 1, isTrigger: true });
-  }
 
   // ---- Modifiers: apply immediately and exclude from resourceEdges ----
   const modifierEdges = resourceEdges.filter(isModifierEdge);
@@ -26361,34 +26622,18 @@ function buildOutgoingAllocations(
     (edge) => !isModifierEdge(edge)
   );
 
-  if (nonModifierEdges.length === 0) {
-    return allocations; // only trigger and modifiers
+  // ---- Non-probabilistic Trigger Edges: apply unconditionally ----
+  const unconditionalTriggerEdges = triggerEdges.filter(e => !isProbabilisticEdge(e));
+  for (const edge of unconditionalTriggerEdges) {
+    allocations.push({ edge, amount: 1, isTrigger: true, isConditional: isConditionalEdge(edge) });
   }
 
-  if (nonModifierEdges.length === 0) {
-    return allocations;
-  }
+  // ---- Probabilistic Edges (BOTH Trigger and Resource) compete ----
+  const probabilisticEdges = [
+    ...triggerEdges.filter(isProbabilisticEdge),
+    ...nonModifierEdges.filter(isProbabilisticEdge)
+  ];
 
-  const activeConditionalEdges = nonModifierEdges.filter(
-    (edge) =>
-      isConditionalEdge(edge) &&
-      evaluateEdgeCondition(
-        edge,
-        amount,
-        String(sourceNode.data?.type ?? "int"),
-      ),
-  );
-  if (activeConditionalEdges.length > 0) {
-    const shares = splitEqually(amount, activeConditionalEdges.length);
-    activeConditionalEdges.forEach((edge, idx) => {
-      const share = shares[idx] ?? 0;
-      if (share > 0)
-        allocations.push({ edge, amount: share, isTrigger: false });
-    });
-    return allocations;
-  }
-
-  const probabilisticEdges = nonModifierEdges.filter(isProbabilisticEdge);
   if (probabilisticEdges.length > 0) {
     const sortedEdges = [...probabilisticEdges].sort(
       (a, b) => getEdgeWeight(b) - getEdgeWeight(a)
@@ -26397,6 +26642,46 @@ function buildOutgoingAllocations(
     const allEdges = Array.from(ctx.graph.edges.values());
     const allNodes = Array.from(ctx.graph.nodes.values());
 
+    const isDeterministic = getNodeType(sourceNode) === "gate" && String(sourceNode.data?.gateType) === "deterministic";
+
+    if (isDeterministic) {
+      for (let unit = 0; unit < amount; unit++) {
+        const rand = getRandom(ctx);
+        let cumulative = 0;
+        let selectedEdge = null;
+
+        for (const edge of sortedEdges) {
+          cumulative += getEdgeWeight(edge);
+          if (rand <= cumulative) {
+            selectedEdge = edge;
+            break;
+          }
+        }
+
+        if (selectedEdge) {
+          const isTrigger = isTriggerEdge(selectedEdge);
+          let desired = remainingAmount; // Default take all remaining for this unit
+          if (isTrigger) {
+            desired = 1;
+          } else if (getNodeType(sourceNode) === "pool") {
+            desired = resolveEdgeValue(selectedEdge, allEdges, allNodes);
+          }
+          const toTake = Math.min(Math.max(0, desired), 1); // take 1 unit per iteration
+          if (toTake > 0) {
+            allocations.push({ edge: selectedEdge, amount: toTake, isTrigger, isConditional: isConditionalEdge(selectedEdge) });
+            remainingAmount -= 1; // Routing token is consumed
+          }
+          sortedEdges.forEach(e => {
+            if (e.id !== selectedEdge!.id) ctx.missedEdges?.push(e.id);
+          });
+        } else {
+          sortedEdges.forEach(e => ctx.missedEdges?.push(e.id));
+        }
+      }
+      return allocations;
+    }
+
+    // Standard stochastic probabilities
     for (let i = 0; i < sortedEdges.length; i++) {
       const edge = sortedEdges[i];
       if (remainingAmount <= 0) {
@@ -26406,16 +26691,20 @@ function buildOutgoingAllocations(
       const prob = getEdgeWeight(edge);
       const rand = getRandom(ctx);
       if (rand <= prob) {
+        const isTrigger = isTriggerEdge(edge);
         let desired = remainingAmount;
-        if (getNodeType(sourceNode) === "pool") {
-           desired = resolveEdgeValue(edge, allEdges, allNodes);
+        if (isTrigger) {
+          desired = 1;
+        } else if (getNodeType(sourceNode) === "pool") {
+          desired = resolveEdgeValue(edge, allEdges, allNodes);
         } else if (getNodeType(sourceNode) === "source") {
-           desired = amount;
+          desired = amount;
         }
-        const toTake = Math.min(Math.max(0, desired), remainingAmount);
+
+        const toTake = isTrigger ? 1 : Math.min(Math.max(0, desired), remainingAmount);
         if (toTake > 0) {
-          allocations.push({ edge, amount: toTake, isTrigger: false });
-          remainingAmount -= toTake;
+          allocations.push({ edge, amount: toTake, isTrigger, isConditional: isConditionalEdge(edge) });
+          remainingAmount -= isTrigger ? 1 : toTake;
         } else {
           ctx.missedEdges?.push(edge.id);
         }
@@ -26426,28 +26715,36 @@ function buildOutgoingAllocations(
     return allocations;
   }
 
+  // ---- Non-probabilistic Resource Edges ----
+  const nonProbabilisticResourceEdges = nonModifierEdges.filter(e => !isProbabilisticEdge(e));
+
+  if (nonProbabilisticResourceEdges.length === 0) {
+    return allocations;
+  }
+
   if (getNodeType(sourceNode) === "source") {
-    nonModifierEdges.forEach((edge) => {
-      allocations.push({ edge, amount: clampInt(amount), isTrigger: false });
+    nonProbabilisticResourceEdges.forEach((edge) => {
+      allocations.push({ edge, amount: clampInt(amount), isTrigger: false, isConditional: isConditionalEdge(edge) });
     });
     return allocations;
   }
 
   if (getNodeType(sourceNode) === "pool") {
-    const edgeDesired = nonModifierEdges.map(edge => resolveEdgeValue(edge, Array.from(ctx.graph.edges.values()), Array.from(ctx.graph.nodes.values())));
-    const targets = nonModifierEdges.map((edge, idx) => ({ edge, desired: edgeDesired[idx] }));
+    const edgeDesired = nonProbabilisticResourceEdges.map(edge => resolveEdgeValue(edge, Array.from(ctx.graph.edges.values()), Array.from(ctx.graph.nodes.values())));
+    const targets = nonProbabilisticResourceEdges.map((edge, idx) => ({ edge, desired: edgeDesired[idx] }));
     const allocated = splitProportionally(amount, targets);
-    nonModifierEdges.forEach((edge) => {
+
+    nonProbabilisticResourceEdges.forEach((edge) => {
       const share = allocated.get(edge.id) ?? 0;
-      if (share > 0) allocations.push({ edge, amount: share, isTrigger: false });
+      if (share > 0) allocations.push({ edge, amount: share, isTrigger: false, isConditional: isConditionalEdge(edge) });
     });
     return allocations;
   }
 
-  const shares = splitEqually(amount, nonModifierEdges.length);
-  nonModifierEdges.forEach((edge, idx) => {
+  const shares = splitEqually(amount, nonProbabilisticResourceEdges.length);
+  nonProbabilisticResourceEdges.forEach((edge, idx) => {
     const share = shares[idx] ?? 0;
-    if (share > 0) allocations.push({ edge, amount: share, isTrigger: false });
+    if (share > 0) allocations.push({ edge, amount: share, isTrigger: false, isConditional: isConditionalEdge(edge) });
   });
 
   return allocations;
@@ -26483,16 +26780,21 @@ function buildSubtreeForEdge(
     isTrigger: Boolean(
       isTriggerEdge(edge) || targetType === "trigger",
     ),
+    isConditional: isConditionalEdge(edge),
     children: [],
     sourceType: getNodeType(sourceNode),
     targetType,
     edgeBlock: String(edge.data?.edgeBlock ?? EdgeBlock.Resource),
     edgeSubtype: String(edge.data?.edgeSubtype ?? EdgeSubtype.Default),
     path: currentPath,
+    conditionOperator: typeof edge.data?.conditionOperator === 'string' ? edge.data.conditionOperator : undefined,
+    conditionValue: typeof edge.data?.conditionValue === 'string' ? edge.data.conditionValue : undefined,
   };
   treeNode.skipWithdraw = treeNode.isTrigger;
 
-  if (ancestry.includes(targetNode.id)) {
+  // Allow loops within a single step, but prevent infinite recursion
+  // Increased to 1000 to allow deep probabilistic loops to resolve naturally without artificial stops
+  if (ancestry.filter(id => id === targetNode.id).length > 1000) {
     return treeNode;
   }
 
@@ -26517,7 +26819,7 @@ function buildSubtreeForEdge(
   if (targetType === "converter") {
     const outgoingEdges = getOutgoingEdges(ctx, targetNode.id).filter(e => !isModifierEdge(e) && !isTriggerEdge(e));
     const childTrees: TransferTreeNode[] = [];
-    
+
     for (const outEdge of outgoingEdges) {
       const outAmount = getConverterOutgoingAmountForEdge(targetNode, edge, outEdge, incomingAmount, ctx);
       if (outAmount > 0) {
@@ -26537,7 +26839,7 @@ function buildSubtreeForEdge(
         }
       }
     }
-    
+
     const triggerEdges = getOutgoingEdges(ctx, targetNode.id).filter(isTriggerEdge);
     for (const trigEdge of triggerEdges) {
       const targetChild = ctx.graph.nodes.get(trigEdge.target);
@@ -26555,7 +26857,7 @@ function buildSubtreeForEdge(
         if (subtree) childTrees.push(subtree);
       }
     }
-    
+
     treeNode.children = childTrees;
     return treeNode;
   }
@@ -26564,7 +26866,7 @@ function buildSubtreeForEdge(
 
   if (targetType === "trigger") {
     const childTrees: TransferTreeNode[] = [];
-    
+
     // 1. Physical outgoing trigger edges
     const triggerEdges = getOutgoingEdges(ctx, targetNode.id);
     for (const trigEdge of triggerEdges) {
@@ -26856,7 +27158,7 @@ export function buildTransferForest(ctx: EngineTreeBuildContext): TransferTreeNo
         return edge ? isTriggerEdge(edge) : false;
       });
       const isEvent = String(node.data?.distributionType ?? "temporal").toLowerCase() === "deterministic";
-      
+
       if (hasIncomingTrigger || isEvent) {
         continue; // Will be triggered passively
       }
@@ -27589,6 +27891,9 @@ updateGraph(nodes: SimNode[], edges: SimEdge[]): void {
   private getBehaviorContext(): NodeBehaviorEngineContext {
     return {
       getNode: (id) => this.getNode(id),
+      getNodesByName: (name: string) => Array.from(this.graph.nodes.values())
+          .filter((n: any) => String(n.data?.name) === name)
+          .map((n: any) => ({ id: n.id, state: this.getNodeState(n.id) })),
       getNodeState: (id) => this.getNodeState(id),
       setNodeState: (id, state) => this.setNodeState(id, state),
       commitNodePatch: (id, data) => this.commitNodePatch(id, data),
@@ -27840,6 +28145,8 @@ import { TransferTreeNode, TreeCommitEvent } from "./tree-types";
 import { NodeBehaviorEngineContext } from "./strategies/node-behavior.interface";
 import { NodeBehaviorRegistry } from "./strategies/behavior-registry";
 import { clampInt, getNodeType } from "../utils";
+import { evaluateEdgeCondition } from "../core/edge-strategies/condition-utils";
+import { SimEdge } from "../core/types";
 
 export class TreeExecutorService {
   public withdrawUnit(
@@ -27932,6 +28239,35 @@ export class TreeExecutorService {
     context: NodeBehaviorEngineContext,
     tree: TransferTreeNode
   ): void {
+    if (tree.isConditional) {
+      const sourceNode = context.getNode(tree.sourceId);
+      if (sourceNode && getNodeType(sourceNode) === "pool") {
+        const state = context.getNodeState(tree.sourceId);
+        let poolValue = 0;
+        if (state && state.type === "pool") {
+          poolValue = state.value;
+        } else {
+          poolValue = typeof sourceNode.data?.value === "number" ? sourceNode.data.value : 0;
+        }
+        
+        const dummyEdge = {
+          id: tree.edgeId,
+          source: tree.sourceId,
+          target: tree.targetId,
+          data: {
+            edgeSubtype: "conditional",
+            conditionOperator: tree.conditionOperator,
+            conditionValue: tree.conditionValue,
+          }
+        } as SimEdge;
+
+        if (!evaluateEdgeCondition(dummyEdge, poolValue, String(sourceNode.data?.type ?? "int"), context)) {
+          tree.aborted = true;
+          return; // Lazy evaluation: condition failed, abort this branch
+        }
+      }
+    }
+
     if (!tree.skipWithdraw) {
       this.withdrawUnit(context, tree.sourceId, tree.amount, tree.bufferEntryId);
     }
@@ -29459,6 +29795,13 @@ ____________________________________________________________________________
 ```
 
 
+## doc_extracted.txt
+
+```txt
+Вот исправленная модель. Четыре проблемы закрыты конструктивно.Исправленная модель КДРЧто изменилось принципиальноПроблема 1 → TRIALS_POOL. Добавлен POOL-узел TRIALS_POOL с начальным уровнем n_trials. Каждый раунд уменьшается на 1. Параметр θ остаётся (p_req, p_rel, C), n_trials — фиксированная структурная константа (например, 20).Проблема 2 → Разделение ресурсных и исполняемых рёбер. В Tula рёбра из/в POOL-узел — это ресурсные потоки, не переходы исполнения. ACQUIRE_A имеет одно исходящее исполняемое ребро (в следующий узел пути) и отдельный ресурсный поток из RESOURCE_POOL (−1). RELEASE_A аналогично: исполняемый путь продолжается, ресурсный поток возвращает +1. В таблице рёбер эти два вида помечены явно.Проблема 3 → 4 точки входа в раунд. Состояние удержания кодируется через четыре отдельных входных узла раунда: ROUND_II, ROUND_IH, ROUND_HI, ROUND_HH — буквы означают (A: Idle/Hold, B: Idle/Hold). Маршрутизация в нужный узел следующего раунда зависит от исходов текущего раунда.Проблема 4 → Семантика resource_exhausted уточнена. Терминация происходит когда pool_level = 0 в момент проверки CHECK_POOL — то есть после всех действий раунда оба агента не вернули ресурс и пул пуст. В тексте статьи добавляется оговорка: это событие «пул достиг нуля» (не обязательно навсегда), что соответствует семантике SLA в инженерной интерпретации.Вершины (34 штуки)№ИмяТипОписание1STARTSOURCE2RESOURCE_POOLPOOLУровень = C3TRIALS_POOLPOOLУровень = n_trials4ROUND_IIEVENTВход в раунд: A idle, B idle5ROUND_IHEVENTВход в раунд: A idle, B holding6ROUND_HIEVENTВход в раунд: A holding, B idle7ROUND_HHEVENTВход в раунд: A holding, B holding8DECIDE_REQ_ARANDOMA запрашивает?9DECIDE_REL_ARANDOMA освобождает?10CHECK_AGATEpool_level > 0?11ACQUIRE_AEVENTA получает ресурс [ресурсный поток: RESOURCE_POOL −1]12BLOCKED_AEVENTA заблокирован13IDLE_AEVENTA не запрашивал14RELEASE_AEVENTA возвращает ресурс [ресурсный поток: RESOURCE_POOL +1]15KEEP_AEVENTA удерживает ресурс (переходит в holding)16DECIDE_REQ_BRANDOMB запрашивает?17DECIDE_REL_BRANDOMB освобождает?18CHECK_BGATEpool_level > 0?19ACQUIRE_BEVENTB получает ресурс [ресурсный поток: RESOURCE_POOL −1]20BLOCKED_BEVENTB заблокирован21IDLE_BEVENTB не запрашивал22RELEASE_BEVENTB возвращает ресурс [ресурсный поток: RESOURCE_POOL +1]23KEEP_BEVENTB удерживает ресурс24END_ROUNDEVENTКонец раунда [ресурсный поток: TRIALS_POOL −1]25CHECK_TRIALSGATEtrials_level > 0?26CHECK_POOLGATEpool_level = 0?27ROUTE_IIGATEМаршрутизация → ROUND_II28ROUTE_IHGATEМаршрутизация → ROUND_IH29ROUTE_HIGATEМаршрутизация → ROUND_HI30ROUTE_HHGATEМаршрутизация → ROUND_HH31resource_exhaustedEND32session_completeENDИтого: 32 вершины. Реальный счёт из Tula уточнит цифру для статьи.Рёбра — исполняемый путь#ОткудаКудаВес / условие1STARTROUND_II1.0Вход в раунд — A idle2ROUND_IIDECIDE_REQ_A1.03ROUND_IHDECIDE_REQ_A1.0Вход в раунд — A holding4ROUND_HIDECIDE_REL_A1.05ROUND_HHDECIDE_REL_A1.0Ход A (idle)6DECIDE_REQ_ACHECK_Ap_req7DECIDE_REQ_AIDLE_A1 − p_req8CHECK_AACQUIRE_Acond: pool_level > 09CHECK_ABLOCKED_Acond: pool_level = 0Ход A (holding)10DECIDE_REL_ARELEASE_Ap_rel11DECIDE_REL_AKEEP_A1 − p_relA → переход к ходу B (с учётом нового состояния A)12ACQUIRE_ADECIDE_REQ_B (→ A теперь holding)1.013BLOCKED_ADECIDE_REQ_B (→ A idle)1.014IDLE_ADECIDE_REQ_B (→ A idle)1.015RELEASE_ADECIDE_REQ_B (→ A теперь idle)1.016KEEP_ADECIDE_REQ_B (→ A holding)1.0Ход B (idle — если B был idle)17DECIDE_REQ_BCHECK_Bp_req18DECIDE_REQ_BIDLE_B1 − p_req19CHECK_BACQUIRE_Bcond: pool_level > 020CHECK_BBLOCKED_Bcond: pool_level = 0Ход B (holding — если B был holding)21DECIDE_REL_BRELEASE_Bp_rel22DECIDE_REL_BKEEP_B1 − p_relКонец хода B → END_ROUND23ACQUIRE_BEND_ROUND1.024BLOCKED_BEND_ROUND1.025IDLE_BEND_ROUND1.026RELEASE_BEND_ROUND1.027KEEP_BEND_ROUND1.0Конец раунда28END_ROUNDCHECK_TRIALS1.029CHECK_TRIALSCHECK_POOLcond: trials_level > 030CHECK_TRIALSsession_completecond: trials_level = 0, pool_level > 031CHECK_TRIALSresource_exhaustedcond: trials_level = 0, pool_level = 032CHECK_POOLresource_exhaustedcond: pool_level = 0Маршрутизация в следующий раунд33CHECK_POOLROUTE_IIcond: A_idle, B_idle34CHECK_POOLROUTE_IHcond: A_idle, B_holding35CHECK_POOLROUTE_HIcond: A_holding, B_idle36CHECK_POOLROUTE_HHcond: A_holding, B_holding37ROUTE_IIROUND_II1.038ROUTE_IHROUND_IH1.039ROUTE_HIROUND_HI1.040ROUTE_HHROUND_HH1.0Ресурсные потоки (отдельно от исполняемого пути):УзелПотокR1ACQUIRE_ARESOURCE_POOL −1R2RELEASE_ARESOURCE_POOL +1R3ACQUIRE_BRESOURCE_POOL −1R4RELEASE_BRESOURCE_POOL +1R5END_ROUNDTRIALS_POOL −1Примечание по маршрутизации (рёбра 33–36)Условия A_idle / A_holding в ROUTE-узлах в Tula задаются через guard-условия на уровень RESOURCE_POOL после обработки раунда. Альтернатива — дополнительные промежуточные GATE-узлы после каждого исхода для A и B, которые явно кодируют комбинацию состояний. Конкретную реализацию уточнит сборка в Tula.
+```
+
+
 ## docker-compose.yml
 
 ```yml
@@ -29488,7 +29831,7 @@ services:
       context: .
       dockerfile: Dockerfile.backend
     ports:
-      - "5555:5000"
+      - "3001:5000"
     environment:
       - PORT=5000
       - NODE_ENV=development
@@ -29529,7 +29872,7 @@ volumes:
 
 ```backend
 # Dockerfile.backend
-FROM mirror.gcr.io/library/node:20-bookworm-slim AS base
+FROM node:20-bookworm-slim AS base
 RUN npm install -g pnpm@9
 
 FROM base AS builder
@@ -29567,11 +29910,15 @@ RUN apt-get update && apt-get install -y \
     && rm -rf /var/lib/apt/lists/*
 
 # Install NuSMV
-RUN wget -qO- https://nusmv.fbk.eu/distrib/NuSMV-2.6.0-linux64.tar.gz | tar xz -C /opt && \
+RUN wget -q --tries=5 --retry-connrefused --waitretry=3 https://nusmv.fbk.eu/distrib/NuSMV-2.6.0-linux64.tar.gz -O /tmp/nusmv.tar.gz && \
+    tar xz -C /opt -f /tmp/nusmv.tar.gz && \
+    rm /tmp/nusmv.tar.gz && \
     ln -s /opt/NuSMV-2.6.0-Linux/bin/NuSMV /usr/local/bin/NuSMV
 
 # Install PRISM
-RUN wget -qO- https://github.com/prismmodelchecker/prism/releases/download/v4.8.1/prism-4.8.1-linux64-x86.tar.gz | tar xz -C /opt && \
+RUN wget -q --tries=5 --retry-connrefused --waitretry=3 https://github.com/prismmodelchecker/prism/releases/download/v4.8.1/prism-4.8.1-linux64-x86.tar.gz -O /tmp/prism.tar.gz && \
+    tar xz -C /opt -f /tmp/prism.tar.gz && \
+    rm /tmp/prism.tar.gz && \
     cd /opt/prism-4.8.1-linux64-x86 && ./install.sh && \
     ln -s /opt/prism-4.8.1-linux64-x86/bin/prism /usr/local/bin/prism
 
@@ -29591,7 +29938,7 @@ CMD ["pnpm", "--filter", "tula-backend", "run", "start"]
 
 ```frontend
 # Dockerfile.frontend
-FROM mirror.gcr.io/library/node:20-alpine AS base
+FROM node:20-alpine AS base
 RUN npm install -g pnpm@9
 
 FROM base AS builder
@@ -29626,6 +29973,381 @@ COPY --from=builder /app/packages ./packages
 EXPOSE 3000
 
 CMD ["pnpm", "--filter", "tula-platform", "run", "start"]
+```
+
+
+## extracted.txt
+
+```txt
+Вот исправленная модель. Четыре проблемы закрыты конструктивно.
+Исправленная модель КДР
+Что изменилось принципиально
+Проблема 1 → TRIALS_POOL.
+ Добавлен POOL-узел 
+TRIALS_POOL
+ с начальным уровнем n_trials. Каждый раунд уменьшается на 1. Параметр θ остаётся 
+(p_req, p_rel, C)
+, n_trials — фиксированная структурная константа (например, 20).
+Проблема 2 → Разделение ресурсных и исполняемых рёбер.
+ В Tula рёбра из/в POOL-узел — это ресурсные потоки, не переходы исполнения. 
+ACQUIRE_A
+ имеет одно исходящее исполняемое ребро (в следующий узел пути) и отдельный ресурсный поток из 
+RESOURCE_POOL
+ (−1). 
+RELEASE_A
+ аналогично: исполняемый путь продолжается, ресурсный поток возвращает +1. В таблице рёбер эти два вида помечены явно.
+Проблема 3 → 4 точки входа в раунд.
+ Состояние удержания кодируется через четыре отдельных входных узла раунда: 
+ROUND_II
+, 
+ROUND_IH
+, 
+ROUND_HI
+, 
+ROUND_HH
+ — буквы означают (A: Idle/Hold, B: Idle/Hold). Маршрутизация в нужный узел следующего раунда зависит от исходов текущего раунда.
+Проблема 4 → Семантика resource_exhausted уточнена.
+ Терминация происходит когда 
+pool_level = 0
+ в момент проверки 
+CHECK_POOL
+ — то есть после всех действий раунда оба агента не вернули ресурс и пул пуст. В тексте статьи добавляется оговорка: это событие «пул достиг нуля» (не обязательно навсегда), что соответствует семантике SLA в инженерной интерпретации.
+Вершины (34 штуки)
+№
+Имя
+Тип
+Описание
+1
+START
+SOURCE
+2
+RESOURCE_POOL
+POOL
+Уровень = C
+3
+TRIALS_POOL
+POOL
+Уровень = n_trials
+4
+ROUND_II
+EVENT
+Вход в раунд: A idle, B idle
+5
+ROUND_IH
+EVENT
+Вход в раунд: A idle, B holding
+6
+ROUND_HI
+EVENT
+Вход в раунд: A holding, B idle
+7
+ROUND_HH
+EVENT
+Вход в раунд: A holding, B holding
+8
+DECIDE_REQ_A
+RANDOM
+A запрашивает?
+9
+DECIDE_REL_A
+RANDOM
+A освобождает?
+10
+CHECK_A
+GATE
+pool_level > 0?
+11
+ACQUIRE_A
+EVENT
+A получает ресурс [ресурсный поток: RESOURCE_POOL −1]
+12
+BLOCKED_A
+EVENT
+A заблокирован
+13
+IDLE_A
+EVENT
+A не запрашивал
+14
+RELEASE_A
+EVENT
+A возвращает ресурс [ресурсный поток: RESOURCE_POOL +1]
+15
+KEEP_A
+EVENT
+A удерживает ресурс (переходит в holding)
+16
+DECIDE_REQ_B
+RANDOM
+B запрашивает?
+17
+DECIDE_REL_B
+RANDOM
+B освобождает?
+18
+CHECK_B
+GATE
+pool_level > 0?
+19
+ACQUIRE_B
+EVENT
+B получает ресурс [ресурсный поток: RESOURCE_POOL −1]
+20
+BLOCKED_B
+EVENT
+B заблокирован
+21
+IDLE_B
+EVENT
+B не запрашивал
+22
+RELEASE_B
+EVENT
+B возвращает ресурс [ресурсный поток: RESOURCE_POOL +1]
+23
+KEEP_B
+EVENT
+B удерживает ресурс
+24
+END_ROUND
+EVENT
+Конец раунда [ресурсный поток: TRIALS_POOL −1]
+25
+CHECK_TRIALS
+GATE
+trials_level > 0?
+26
+CHECK_POOL
+GATE
+pool_level = 0?
+27
+ROUTE_II
+GATE
+Маршрутизация → ROUND_II
+28
+ROUTE_IH
+GATE
+Маршрутизация → ROUND_IH
+29
+ROUTE_HI
+GATE
+Маршрутизация → ROUND_HI
+30
+ROUTE_HH
+GATE
+Маршрутизация → ROUND_HH
+31
+resource_exhausted
+END
+32
+session_complete
+END
+Итого: 32 вершины.
+ Реальный счёт из Tula уточнит цифру для статьи.
+Рёбра — исполняемый путь
+#
+Откуда
+Куда
+Вес / условие
+1
+START
+ROUND_II
+1.0
+Вход в раунд — A idle
+2
+ROUND_II
+DECIDE_REQ_A
+1.0
+3
+ROUND_IH
+DECIDE_REQ_A
+1.0
+Вход в раунд — A holding
+4
+ROUND_HI
+DECIDE_REL_A
+1.0
+5
+ROUND_HH
+DECIDE_REL_A
+1.0
+Ход A (idle)
+6
+DECIDE_REQ_A
+CHECK_A
+p_req
+7
+DECIDE_REQ_A
+IDLE_A
+1 − p_req
+8
+CHECK_A
+ACQUIRE_A
+cond: pool_level > 0
+9
+CHECK_A
+BLOCKED_A
+cond: pool_level = 0
+Ход A (holding)
+10
+DECIDE_REL_A
+RELEASE_A
+p_rel
+11
+DECIDE_REL_A
+KEEP_A
+1 − p_rel
+A → переход к ходу B (с учётом нового состояния A)
+12
+ACQUIRE_A
+DECIDE_REQ_B
+ (→ A теперь holding)
+1.0
+13
+BLOCKED_A
+DECIDE_REQ_B
+ (→ A idle)
+1.0
+14
+IDLE_A
+DECIDE_REQ_B
+ (→ A idle)
+1.0
+15
+RELEASE_A
+DECIDE_REQ_B
+ (→ A теперь idle)
+1.0
+16
+KEEP_A
+DECIDE_REQ_B
+ (→ A holding)
+1.0
+Ход B (idle — если B был idle)
+17
+DECIDE_REQ_B
+CHECK_B
+p_req
+18
+DECIDE_REQ_B
+IDLE_B
+1 − p_req
+19
+CHECK_B
+ACQUIRE_B
+cond: pool_level > 0
+20
+CHECK_B
+BLOCKED_B
+cond: pool_level = 0
+Ход B (holding — если B был holding)
+21
+DECIDE_REL_B
+RELEASE_B
+p_rel
+22
+DECIDE_REL_B
+KEEP_B
+1 − p_rel
+Конец хода B → END_ROUND
+23
+ACQUIRE_B
+END_ROUND
+1.0
+24
+BLOCKED_B
+END_ROUND
+1.0
+25
+IDLE_B
+END_ROUND
+1.0
+26
+RELEASE_B
+END_ROUND
+1.0
+27
+KEEP_B
+END_ROUND
+1.0
+Конец раунда
+28
+END_ROUND
+CHECK_TRIALS
+1.0
+29
+CHECK_TRIALS
+CHECK_POOL
+cond: trials_level > 0
+30
+CHECK_TRIALS
+session_complete
+cond: trials_level = 0, pool_level > 0
+31
+CHECK_TRIALS
+resource_exhausted
+cond: trials_level = 0, pool_level = 0
+32
+CHECK_POOL
+resource_exhausted
+cond: pool_level = 0
+Маршрутизация в следующий раунд
+33
+CHECK_POOL
+ROUTE_II
+cond: A_idle, B_idle
+34
+CHECK_POOL
+ROUTE_IH
+cond: A_idle, B_holding
+35
+CHECK_POOL
+ROUTE_HI
+cond: A_holding, B_idle
+36
+CHECK_POOL
+ROUTE_HH
+cond: A_holding, B_holding
+37
+ROUTE_II
+ROUND_II
+1.0
+38
+ROUTE_IH
+ROUND_IH
+1.0
+39
+ROUTE_HI
+ROUND_HI
+1.0
+40
+ROUTE_HH
+ROUND_HH
+1.0
+Ресурсные потоки (отдельно от исполняемого пути):
+Узел
+Поток
+R1
+ACQUIRE_A
+RESOURCE_POOL −1
+R2
+RELEASE_A
+RESOURCE_POOL +1
+R3
+ACQUIRE_B
+RESOURCE_POOL −1
+R4
+RELEASE_B
+RESOURCE_POOL +1
+R5
+END_ROUND
+TRIALS_POOL −1
+Примечание по маршрутизации (рёбра 33–36)
+Условия 
+A_idle / A_holding
+ в ROUTE-узлах в Tula задаются через guard-условия на уровень 
+RESOURCE_POOL
+ после обработки раунда. Альтернатива — дополнительные промежуточные GATE-узлы после каждого исхода для A и B, которые явно кодируют комбинацию состояний. Конкретную реализацию уточнит сборка в Tula.
 ```
 
 
@@ -42787,5 +43509,80 @@ fetch('http://localhost:3000/api/verify', {
   headers: { 'Content-Type': 'application/json' }, 
   body: JSON.stringify({ nodes: [], edges: [], formulas: ['P>=1.0 [ F "coins" > 0 ]'] }) 
 }).then(r => r.json()).then(console.log).catch(console.error);
+```
+
+
+## пример - исправлено.docx
+
+```docx
+PK     ! ߤ�lZ      [Content_Types].xml �(�                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 ���n�0E�����Ub袪*�>�-R�{V��Ǽ��QU�
+l"%3��3Vƃ�ښl	�w%�=���^i7+���-d&�0�A�6�l4��L60#�Ò�S
+O����X� �*��V$z�3��3������%p)O�^����5}nH"d�s�Xg�L�`���|�ԟ�|�P�rۃs��?�PW��tt4Q+��"�wa���|T\y���,N���U�%���-D/��ܚ��X�ݞ�(���<E��)�� ;�N�L?�F�˼��܉��<Fk�	�h�y����ڜ���q�i��?�ޯl��i� 1��]�H�g��m�@����m�  �� PK     ! ���   N   _rels/.rels �(�                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 ���j�0@���ѽQ���N/c���[IL��j���<��]�aG��ӓ�zs�Fu��]��U��	��^�[��x ����1x�p����f��#I)ʃ�Y���������*D��i")��c$���qU���~3��1��jH[{�=E����~
+f?��3-���޲]�Tꓸ2�j)�,l0/%��b�
+���z���ŉ�,	�	�/�|f\Z���?6�!Y�_�o�]A�  �� PK     ! �d�Q�   1   word/_rels/document.xml.rels �(�                                                                                                                                                                                                                                                                 ���j�0E�����}-;}PB�lJ!��� E?�,	��`HI��`��r��sπ6����w��{���r茯{�*x���AkWk�*�`[^^l��jNK���D�8R�1���d:4e>�K/����4�Vm^u�r��w2NP�0ŮVw�5�j��o����7o:>S!?p����8JX[d�0KD��EVK���c2�P,���ũ�a���]���.���ﰘs�Yҡ�+�����(!O>z�  �� PK     ! a阂p   �=    word/document.xml��o�F���p�����ؒ�3�:���F�I*'���@I����m'��v�I���k�8,�Ŷ��þ�7�5j�������g��e[Rd;rD����8��3���ə_��A���S-��Ɂ�`l@��](��&������Qu�r���99�Ь���?�ӯג;�R2ˮ�$���Z%?9�캕��P5�l���`��w쪽���Ґ��X̛Ck�SJ��1����y�Z�ߛ6ʫFu�O.����
+��F's�#C�e�q��i�O���Ѝ���	%ΐ]a"~2��S'56Ĺ:��ș�\�Hi�l)�������8����R>����R:!��I���Lm�d���,���J�:%\1�b�h݇�fl���Q,�?C�� ��p��)���i�ؓ+N9�=8�����������g��n�\��6�u�);}���XT�9�E�h����J�JgM�.7Y�T �%�o����ڹ�]�	v�}��J��y��.j����&G���)����T4M����4H�H`,ov�X4Ҙ���Z7�S�Ҭ��Z�t�����LSՂ[X>U*�F��k,�@蜢y�L��=,5�Qe�|��c�TS+�/��C���pr��|�j6���2��lT�S��ɹ���9�rD�!H�B� �Px���T8׵`3p��*g�"֒De���@,6�J$F��;N��s�X�ܓG�4���8��V�<e�"�L�y�l<�s�njŵ�(t�ÍE�t�Xj�X�!N���;���n�#V�E��ŒY��5��KF��0�������S�j���Փ���N����J�t�e�+<�%g�z�:IZ�%�]q(%�S畉r��!CAy9-K?zW��to�r����m�_�u�-w䮬�=���m	�F�˗��=���mz�(bM�������L�Wt�ko��o��k:��m�κ��l�:��'�9�Έ.���Az"116�;�$z����^qپ������P��b�4��t̼+���>�ѿl1KP_����.�C�~�w9926>8>Zq?Z6�K�nr0�;��}]�^1�<b2��t�c��Dvr�1���'�A����.e���՗Ţe�m˦����;�}�".�׫/���{m��*���U�Q�ｵ����j;5V��0<���<	�x�/��Z�?v�	���F~��ے>3�D��'1~R�0�υ��2��k����Q�S'+�'{���N\��>��m�%��h�%��ph�ݨ������qq������K�/d�ܾ=�_џeգ��eKd@�l:���MA$�XЌ
+.���{�m�8oyM�+N�t��-�c�p95u�=��&��.u�$(�阞��H�I����7�{�,���d���u��aU�ж�O�%��Y0Α���K:A�K�s�)��1���=�j:�;����FZ�W��ڤ����n�^�d���o�kb���U��k����7����k�W�}�n���1*�e��`q\�W���P,��k"�z��:���
+���$�W�?�wj�k�y2����ԑ��)�]
+���t�"}Mɒ!��N���e�e���ɝc����.���W��<BO%�Z֯q��j*�<�C�M��+��D��Rӟޛˤ�)���^U���%� ۞B 5j�my_�����k��T�O��5�ʥ�$)E'֙�z���������S�W�x�~n2eC�v+ig���e��躴�����/�W��Hg>�Z�Wl�����ç�Gr}O�-&[�rS�����D9�O�]�kosn;�y%wT_�K}��w�_�a��{���m���r�/�W�i���JW�R����3A9���w�W�_y���DeX�WF��IίY�;L����9�������;y������7���xɣ#t�1"ǮC��+�5x���q'�QzW��.U�a���$Zߖ���{�f�ssP�Q�^�\:�er�\���,��r
+����(��?�]"B�g<F��q/����iWRI1W�̡Y�*\SM{W��'���=e�ROB���ǚ�vA�#b1��1Pvl�F=P5D�~�zG�F�j����G�}&�M:�5%�*��<����E�G�����]u[�N�-()r�y3k>X6V��Y��tQ�9�v�4��U�������H^��Z�{��r:h6[�b�V�2WMKL��v\h;��m���fCc;J~<�Q���lz���iGc�)gN�c�<���Em��q�ɟ����7?�������!��,yG�`׺d(�%m6�٫{���=�OI7F����j�"�ʕ����{���؝��+�N� lp|~�N���?��ƫ�50Rr��U�$������s�?ӭ�ӥ����k�{r�3<����Y�oz�m]kba>�l�ۉ�Tk�
+���Y�R [uM];?^^�x��K�2��7������7���q��7�^p��=UM�3qexDxO�!\f£/7��Y��O$g��c��O[�a�$n�`u6��iY�P���a���H��:U��]\�\t;�ٮk�:Dp�ʹ=�W}439k޶��4�R��X$?��9޵���m��x����F��R�g��r!��L�)��yJ�c�X�K��4tև���&	�C	���9<:vC�N�^�g��n��w���ېXΚ5���F����y����$��7�Z�ud�X0�.��i������o��>�<2{>�����q*�A�Pt-�(�x[5D%Q��_���!�(���<�����*�����>)(�.�؉�/ݿ?-]>�镽�#����(ߘ\���܅v�Y�ֳ�W!!�PI�����c	�0b	��d�0<l?yX�k�ʿ5���Ť�n/W��ӂ�RZ�fXLT,f��Bhn7�0�
+d�@!г"sc*����>;(�.r��D�pF��A�!$�S�A�p���\ӟ�o�(��������蔪I�łe^Sj�^¼�I�֥� Ѱ��X�(|< :�}t�G���B����m�@0�^żѩץ���0����<8:�}l�}���B���h��1C�!�ݐ�������h�Gù���P(���!i�l魶4O�!JϤ��f��L��l
+���[�Iݚ��;H�[�������ٶZ�f��j��oګ�7�젠�T��ù�x3<���/a�3$
+���y���&���%<�p`8o1�x~�Bz��MOp��zC�\?N��Z!h�
+�b�V�2WMK|��~$b�eX,�/cm=�ry95�齹L�}��ؽ�g(�����/w�G�=��O?׼
+X�6Ŀ6��=��Y��m�Y����
+V�������;o��Eܥ6��0��07V+s�����oO��sG_�`n(
+����?�]fhY�Waٖ{�e�}zPR]J�ˉ:c�B�s�ynfc���f(
+=7��Z��
+w��7��������ӱ�܌Y.��Y�c,�S�i���f�X�HF�Τ�өP5/�
+�B�A����+������?�+<���u��ꇠ�0R�'�� w���B�О!��H�$�^�?Όw��_s����Z�)��i�@}���y�'(�.����E��," ;���4�$۷��A�}.�)�AÁᜁ��"�9��<z���Aϐ($�Cz�$�0Ω�����H�zj�3�k�:WLB���@1	5,s*^ƒ���0�rcj3�k��W<���B�0	5L&w�&��B�`�02wcj07�+�
+�B��l4&����rNe9	��t#:�I�����f(
+=37cj�L�����a��T�`g�W�3
+����1�4�Fw�ԍ5A�a�n5�4����B�gE�N5�^����E֥� �0�� 4VH@��ӷf����n�@�p�`h(
+=�B�r���37oP��\xo����K�/�D�;�ƪ� �0���8O�{H�o=,fσ@�Z��S4�*�σ��f��f�ul/6���
+h�@!г�i��I�2��ҙ���!x9����}�n:;7�»��!P�L�s�In{��S�{�m�:O��=�uoK<~!�s�,otZA�u�7P4�(2�UA�!��Y���B����N�7:��غ�(f��ڇ���R�,Ƣ�]A�(�;���dy��
+��K���aFQ1�a�f�1Ec,��B�=�h�EÌ`F�(���H��2�7��ec��~�o�l32�L��E�N�(,b1?�ba�jV�E���ۥ�e�&d/T�>{����YR�� !s���1%��"9�Q����� ��;I����]qNNW{�Z��<�?���N�ʌ5C�u��z��׹T>W<(Yʌ�v*�tV́�B~/k�Ȼ�ܟ����x_{���7��+�!�݇}�ܓu^d�oA��oJ�����s6嶷I�ԏ�v�s����̥��'�����}Ǳ���_��+�<id5�yW��1��-�c��ap�����"���rrdl|p|��~�l����`�wJU��:~�b:��'c*LG:�M�a'���"�	Tu)�����,-+o[6�}`��?�ر�qѿ^}����kki��V�lίZ�*O��f���JSl�����.{�{A���ｯ���8X���o�W���� mQc��_p�[�y��ħN����N]�.�!���iP{6j�����v8��]�.u���i{\�usfrּm��m$�.u�H~)cs"�k����i�Z)���7T��=;e���gzOٻ�CP�;�]�-���>��s$8>�]Ƒ��x�e��ʏ�l��;��5���F������PvG?Ϸ�L�"�ށ�����T������Y��z��՚�ې6�%iYC�ѓ�^DP���u��厬�Z{��F�Z����'��ޛ�pg�]��U��:#�����T�C�a��ۧƅ|�!�0��`�� x��Eҥ���0��v@�/���Rȝ����=ǔ(,<!.-��zTCDZ���# N��H�.׬�@
+���Z�@��o�;����Ig3�O�)H|з|�1<�L���Á�AИ��BC�� 4L&��s��}�_���?TrF���p'�x�z��i��ڥ�� �AN\mX���+�J��x�Ƌ��C�ƃ��D:��(8$��;�/ �a"0�NW�ӟ���?�>xJ\᷿�¹�J����nz��[��8�V"Y�TD>���ǉ�����0$�c	OϦ�?�z����A%똿o�P��A�t�&04�$*F2 CC�EKxnf>�F_�!���8x�B �a*0����9($���<�7��MMzo.���1��r!)*�me-sմćK�G���l`6���:�H�B��ީ��ӟ�g����7JH=	���D�fr����gYtn�,L�,�1��)�4XSlA�/n���ݭp�5ԣ»[����#XN��H�.ד%h�<1_$	���I���n�_�����S��By�c�ҥ���0��`t>���!ዖ�'���7��3�o��a*�0�����ܥ)q�����Ț�N�������=S⊷!�G��ko���G���Q�oC�{|�ۢuoK�p=\��Q�6:���j��n%����	0ON\-^܅~��^�i���#�T�xP��U�%2�
+E6�Usসr@�甠�oMw����������L&��D���Al!$6������>���S�=�H�Ld�BBÄ�ohŋ���ot/н��D�DF��Ah!$4L� ���q��Bw,��N��Et7`"!3�1xp�Zq�[@��/�\��x#��z0��������5��-S�
+���o��yrW�)P��=��Y
+��QC=�!�F�z<o=�D�[�d�r��8��E'�6��E�0$	O�Eǡ^�A��OD���
+华J�jD�H"��� @4$	_����/�� X�$S��t2�����b����1�?�8�_8���BRTl��Z�i��܏6���l:�M���@�ѐ'��z�J����_�A��z@������煽�忝��.��Ji��zTCx��x�z��i�������)0Dr�jC���<FI �PJ�1�3�B�_B�gO��
+华J�jF�H"��	�p00��/Z�j�b�xпxp�H�	S���^� �V��=Y���W.�Ŕ8x�B�o�d3��ݚ����QC=�!�G=��� pڭD�v���	9q�x��~{�_��!��E0�HG�����@��-���~���b�%&�LУ�� ��T�xC+^�3� �|�������A !$�����_�A���e	����D:�8<8$����!�Њ�6 >�a"t�9�y����m�����p�R0j�G5��P��G`�v+��]�Q�	0>N\->�_跗��V����̥� aB���`"0��}��!��#�;�o�C�@��E��].$������U�.�	�5���p�;X�y��!aH��$\5�բ]���R�2]2(���'E욨ض�!���%�8�<p�	C�-a�@ʛY����Ru��T3sO�aE����������q�nC� ���m�5l&z6�ӟ��W�Or�[����#oS��+�,�ޖ�;�ې��&_ұ��/���M�/�e��QC=�!̽�z<o=M�[�d��E�f�r�t��cɜrL�UĔ1<���ʉ�ň �T����ss�/��O��1���yML�m{��F��Q��l�f"s�}.D���!����Գ�/� 4H�l[B����>7(�.����D��G��%�j�Xk���@5���ڧi�U�l`6]P��:�TC�+`��1V<Uc���y;X�ñ�KB�%x,��|o�@��@�!�,t��t�g� 	1?c\�1?C���3�&V~�B� ���3�6�|C�ϐo��~?�D�j"#X b~� �b~�|��g���T5�ꜹh;��xL��M�1�Q���dA,�w,�*+H��8�?{�(����mx��uoC�y�dM�_侷)��kYW����&w��rO��N�)�ܥ������#�E/nq5���������Ww�M"��V{6[X�����v8��]�.u�����'���939k޶��7�R��Xt�n��DxW���{��mk�Tn:�PQ���Q.{��=e�:A	��u�������蘾�#����o�G��7�n��N�fM�`:��u�V-��D��7N5J��y�Uf��4�i���o��{������'��x�^تiUуrzM<u���r�l�xd]?��!������2�l
+��{�_��^�}/3�Vs����/:�[ 	,�I��HB$��|:�  �{��
+8{��t��	#�4�G��_�א��G`1���X�Y��H�# �װ 	�G`/�����*�#ađ����z���{�[�z73��_8��o��^z"116}5�����}Ǳ���_���*�<)g5�yW��1��-�c	bL�k~@T݇���b�]N�����V܏�M~,9�Rվ��_����dL��H���8 ��c���
+���MWW_����-��>0b��s���M���_���f� g۫�Q��*���U~KM������bN����oъ�ao�������y�.�Ț�Dn�=��_����{O�O��*_��c���
+�Z�@gn������ڢ�	�m�BH�A�R� QT(�鬚7�߼�+�厬{[�j�P<Ѽ?�V�C��ܝ����"!w��W�����.y�/8��ev��%}�mz$2�5�5�J,�N�N:"B�ۂ� P!5��=�0�:M�$��JWԀ���Y��^v�,x�ĺ���?yB:��$��~�dx����(���-H����/��1�N	�O
+�I���ǩ� �gG���JVM�Q'���v(+�c�d)
+S�8�z=�����(Wjڍ�*~]��W<������x_	�=�Mu��b���R���{�5[ ���4j���C����r��91.�u�}øߎ9S#��p+��h��֝@�MGUzKlTjB��1�>�>61<�Ϯ,����]��q�G��q�ir`bT�����(O�A{�1�A�j��Ɂ���.ڶ�"wi�U��f�[�v�+������08m��)�y���:i�q��k�.<T_蔕��n�?   �� PK     ! Pz���  �      word/theme/theme1.xml�Y[�7~/�?���6�K�챝�n���<jmyF�fd$y7�B�ԗ�BZ��@ۗ>�҅�4�����o$��#z��=#[n�f��ֺ|���9GG�3g�݉���� ,i��S%��ɀI����B�u�D�Q���;��=w���Π�2�1v@>�Qˍ���.� ��8�&8���1���aq���i�R*Պ1"��$(�G��t��ѡsu4"�]��Q��H���(�x!�������=>:������'Zv8.�/1��>�-���]|G�EB�D�-�?�x�Lq)D�ٜ\_�����qE��po)�y�Wk/�k ��^�W�Ֆ�4 �󔋩�^	�96J���z�Z6�9��5|�W�Ai�[���Af�(m�kx���tM��6kk�z����^�"J����ת�b�KȈ�Vx���������hK�����ی�A@;I�8r6�#4 � Q�ǉ�E�q�&`�T)�KU��>�ni���ӡ�XR�1�d"[�%��� ϟ<yv���??{�����k��]@I�����O�~t���ǯ�z��/�������M�4h}~�����/>�㻇x���<|��X8W��s�ŰA�x����n�H^���%H�X�=�+3D����orH6���m��Nħ�X���� n3F;�[�tY����4	��iw�}�����{�	�bSDؠy���Q�,5��[�nb�u�8l$�[�� b5�.�3�)�@b���F�m�f���aԦ���M$�Dm*15�xM%���QL��-$#ɝ<bʜ�a���g�ːf�nߦ��DrI�6�b,��q�xb�L�(��(��ȹƤ�3O��P���7	6���}Ґ=@�̔ێf�y���6�m)�͉5::���-�):@C��mx61l���AV��m����XU���b��X"����!��g{��xf(�ߤ����\u�5^�`l�R�ա���*bc�^��V�/��:��^匁��� �_[�+�fQc�,`vT�t"��3u����*72m��J����J�㿽�*��_>�`��ޱߤ�ٔLV�M�ժ&`|H�������5��zRӜ�4���f�y>�dN*��J�.�*��xя�~�������;rF��e��\0�à�h%ˇP����\ȑn;����v"4�e�z�P�U�0����Vto�a:Z./�{� ��8b�q(�d:Z�g���u/�f����-f��ZH��/!�wv,,��~#�5�
+\VRO�}/e�!>T~J��=vOo2���e{M��x<m�ȅ�I"�\&�����f�R��2�:�z�m�Z%���@�������f�&-w?��O@�P��0i�97��,.d�(��t�1��;���y7�$�V����Qr�һg9��w2��@nɺ0�*�ξ!Xu�H�D�g�N�u���ee�!ri�!��ά����G�x�QD'��(�d��u{I'��tuWf���P9�oݗ��\��p��[Ӟ?��%�c��}�U��Ws]s��6�o~!�e��c�lԤv�An�ehn�#��6X�ZuA,�L�[{��nC�w�z�R)4U��Q�xe�f=��.w�3��~X��^P�B���
+^�+~�Zh�~���˥n�r�"���k���?��_�������>5`q���E-�_��+����-����]��e>�U��j�S+4��~��v�fP������w����u�}�������Z9
+^���7���W���z����w綆�/��ռ��  �� PK     ! �"J6  �     word/settings.xml�V�n�6}/�0�\G_��,�8n���E�E�)�������]��;�D�i�E����䜙3��pF>>q��m��(=I���T��ї�y��E#&�F;b�����a�b-��P��rU֪<�MY�̉TD ���#[��9ҏ�ꗒ+diA��8K�q���iTk��}NK-�\Yg��Պ����-~��,kN��cM� ���2���(�U �|�΂�6M�pܭ�xo��Ҳ$��q��s<|A��}��#z*0O�:�|tA��`\���8&-G��<�3���.���ǂ9 0���(�,�5v�Ȣ
+�}9Fr\P�=ݎw92�-U�@w��H7o�-^�k!5*��Ӄ�����/$���%y�r���z�W)yo�+�Kx(�(�FQ� LV�f�K+�ly�L���F�%z�P	5|%�Ւ=,���
+z��o-|G�V˦;��@�~�qC��浦oϯ3�����;��M5����kiw��!�%�J.�TK�������{�<�~�)2'�֐�wr�obΨZP�����ݜ�Պhp@�%(������ C��ֆ���P����Z�ov��\��M&�o|X�0��	�{)�^5\��ɚH�!��i:8}���a:I�!דl2���������tX������
+�BS�[�;�B?^R��@�!�Ȳ.��7�ሱ9�7 >5<�ԨY�5[ ��x[��:̧=��>D��e�t��j�5���akI���<�M],����x ��h��.=�����G�|y]]�￴E���Y ��:+��4bt]�ԕ���/%�)�Y�e��oP�N����eAv�7�A'ٰ���l���A6v�
+:�fT<Bɇ���$crK�M��5I0Rd�L(/�ڱ`z��<�� �Z� Usi���y���N����Ü�z��Fk���gƾ����N%�r\�x��ߚ�5� �'+u�~�X:���&{OV���bX��nT��o��,;��I0�����۴?]����jx���i_a��>�  �� PK     ! �q�t     docProps/core.xml �(�                                                                                                                                                                                                                                                                 ��QO�0��M�K�G7H�,c$jx�h"D�[moP�ڦ=|{������]�w����tv(�`�I��$D$ ŵ�j=%��<�#�C�+��)9�#���&�&���,Jp�WR.�fJ6�&�����<�|1׶d�S����-[Fј��L0d�M�HN����fg�F@p
+����x�3�`Kw���� K�GWѮ��'{���A5jP�L�O��UC�j�8�,<A�d)=�>r��/��������fɭv:��9�%�`��6tG��o�Xi+�׹�<&�q+�m�\x�`��s	������`�ka/뿒�ѧ���vI�7,i��*o����d�h8�I���8�&I}�{^�����V�Z�.?m�  �� PK     ! �w��  �     word/fontTable.xmlܓ͎�0�������n�d�n7R�����c¨�F'$o_�5����́����~x<�*���UF�%�P\砶����[�-S9��9
+$��ϟ�e�����+\J����z��K!�t-�K�Hfݭ�ƒ�߻��kY3�����0��.
+���;)����#j�%�x�5��m��h.�̲jy���1��$����#7L�Q@�򄆕���� �`��ac�1bWy΁|g�s ?㼭�3 �6/Qғ���2�J��9Qkj���;�|�}��a�ʑ�[�܋��_���/,�!��d���Y*&]��`c $j�4�����ʈ�aM��ϒ�	�+��F^2��Cڍ�LBu<E��6Q���)�g|�m
+a�;�Ќ<SJ�/�5i#���G&�]$��
+��.2�#�Gx��ۤ������gƭ�� F?E�h��#)�9S�Û2bw������w1�w��N�ؘ;����1dC�\���(� �[���b2~�9�~���WO�?#��t\�  �� PK     ! �o�       word/webSettings.xml���n� ��'�,��iUV�JQ�i�4M[� p�
+$N��;'�]Խ1�����Ze;��$� �0�4�%���|sO2��T�Kr�<�>z��^4�D��gH1��lI�l��uBS?+.��48u�\S���7��A6R�pȫ�X���C���L<�jaB��N($���D��C��q�	���<M�9c��HK��CfX̐QB��,R��p7P]L�1�F��1G�i�ř#���dF ��&Q�ӹ��K����D1-��3��iV�p�QH�[����_�?)����
+�˝Ƭ��WeY�o��m�64�OiqGvɣ���M��g���t��_�^�k�?:&��.F��1��'�-�L1�~t��P�̦9��2��u�ʧX�K���4����o���A�K�JA���������   �� PK     ! ���       word/styles.xml��r۸��;�w�誽plI��z��q�����x#���HHBM*?���k�l��>C� J�A�Xo�Ӌ���#��98�H~��c�4�OO�W{���!�X:?��|�y=��yJOO4|�������8/�b����Ix2X��xw74!�+���X9�YB
+�5��&$�+�;!O��`S��iw��w8И���f,��xX&4-��nFcA�i�`˼�=t�=�,Zf<�y.:�+^BX���(aa�s>+^���-R(a>�S��x8�F p�G�f�
+K��"�p�a��qk�ȣ"Z�(��_w�-)Ȃ��Hq�:X��GIx|1OyF�� 	�!\���q���H�ry�7""��3R�E.�fי����?xZ���1�C�nD�^&vx~��l �P��9#�+�C�0/��oY��r�w4K��{�Fբ�o����3٨�e1I������|k6�d@ӝۉ\4�:�lgr����1����Db����Yt&��>%��ƻ�c��Fw-Wߪ�����s��*���tv��;M
+��d�'�%�^\g�g"����F/�Є��(���a�`����mN���>�$���L���ѡ�;Σ��!]ʔ#֦D��Gi˭K�޹2�k�n�_P"�n0|�P�G!F�"7���Y>;v�jG����K���vt�R;:z��~�)�/�#�F"ū��n u��h�%��K,�9�PAs,���Xͱ�1�cqS���g[����}�p�nܸ�G 7�����ݞ�ݸ�ӹw{�v�nO�xn5�
+.D��E�(�q^���������T�T1�'=�y9H�*�選7-$��vQA�>����,���,Nz7���4�K�(<�������#.>���hR�����i�L=��̽�hy�%)����B	���		3޿i�x��,��W�-�zb}��b�տ6P��������a`h櫋4�SOi���4O�V���~�4O��i��M����+b���Yǰ���������1a�T�?�M��L�k��yF��@�nƚǌ��[=7>ƴ�׼^��<��Ҳ�n�|׊�)�V<O����+1M��s?�̤��A�H��vBⲚ���6R���u |`Y�-��<����J9}d�u+�7l��Vϳ���i��V�<��ϟ�4e�]o����F���"㕯�!?R�t
+���rAr�j�D�����ApE���:&,�������8�7�8���n�R���c� ����7�>��/t�G?<Ep���hO=�R�3�a��H<�D�L�2/c��}O���d��uF����qB�e5��["/>���a6�x&��|Ս�q�0/��a�T��^�}*u�QMu��?\�i���A�)��v��`7p��,&yά�P�y����>��ş��g�2�ׁ5�[�@o]��2Is�G�xX�|�G�Q<���O����`��P0_2(�/̫ ��c���Lǀ���N�40`�������*���g
+���̗�)�/?��l&&���������&-h��ɞ<!��tN<� �h��ɛ@xZ���R���=N�+�/��Щ��I��vy8#J�sO���������63u�F�&\�$�G4���V�˓%	�izp���i�K6_�d�:�ob��Z�����6��������F�L�)�ݍ�Go�7ȴ�g�-�>�[�g��G-�>_w�Tq�a��Hv��Gm����,�w��E+��ݶ9�ʲ��ڼh#T��0�W�:�b�n�-x���(�S0�d�t�+;�-�>�{&GvL�T�[�z�}5��9(yu�~�S���.��)�i��w�p��e���9�����9��2�����ιɎ蜤�t��#.[A{\���.�
+R\�U�Y��y:`G�"Ё�c�`G��;*��"Ё
+�@�0\�B{\�B{�@��@�t�B:P!��T�@����j����T�@*D�U�{*��*�w	THq	THA*D�"Ё
+�@�t�B*P��S�B
+:P!����VC�@���@��.�
+).�
+)�@�t�B:P!��T�@*0w
+THA*D�"Ё�.�Th�Th�������T�@*D�"Ё
+�@�T�s�@�t�B:P!��?�%J�������_�w�t��ټ��D����V�Y��Ex��]�x��X�� l3�NQ[.��\��ԅ�Og�w����]��B�k� ����S�osy�y�m�nZ�Y�~[�5-�0�ߖtU\�?J�0nK3���bޖ�s��m9�0�=ܖ�C��m��0<dr~n}б�W�/�6w4GvB�[B��t��hvBW�섮2�	(=���vZa;�MjfX���N�J	NR����,5D�I#VjH�J힜�'��]j�r��ܤ�CVjH�J	X�{�V����,5D�I'wX�!+5$`��'��]j�r��ܤU2ZjH�J	X�!�Ij�q������6��Y��Q
+�I�a��C\r6�%�ڱZ2��Ԫ�W-���	]ճ��h'���b���Qh��(7�q�R���j'`��UKV�q�R�Ըj�Uj\�d�W-5I�����vO�v��Ըj�Uj\��*5�Z�K������UKMR㪥&�{�V��Ըj�Uj\�d�W-5I������UKMR�%�Ըj�Uj\��*5�Z�K������UKMR㪥&�qՒUj\��*5�Zj�W-]	��P��dE��yq�$_���	oӌ�<��Q��P/QG�����+�Vo�����Ѝە��	��6�$��`%�W|�W���+��Δ͖���#�]��J��D�'�j-ѝ#z�^4Ҟ���z���u���\�z����t4�]tY�p-�ny�L�S�DÇ{�n���iYp���"2+h��J}{�����L��q��Z�����nXB��#}>�(Z�S�a�z�[�0���.��?��_��o�g���k���^����n]�8���o)O����n(�[}G_���;�ߨ����|g�ۍw��/�;�B8O��g�n{��,O¶x�j����6�q�ZK+9���phI��Xl�b���&�1�+'.R���5�U�G>b���+Rm͗�Mc:+���=�(�g��S=�����Y������;C����$[W�1�~t`�^��a��nQ��󶍠�~������뿿�S��I��YLx����?7��z�h�[�=����/븓�c��z �_��WR��#�G6�3ܨYߔ��J�&��R��V}���7��P��ۄS��*�p~su	A.��qG��m-�t�ˌ�L�@W_zf"��\�<��ҋ�L�2ص����   �� PK     ! X��}  �   docProps/app.xml �(�                                                                                                                                                                                                                                                                 �R�N�0�#�Q��i�@��!<*5��eoǶlSѿgCh�FN������p�њl�!jg��tR�Z锶�2ߖw'�y��Jgq��1������yIc̈��eޤ����V�	�-M*Z��5sU�%�:�ޢMlV�?Z����y�x�K�%UNv��K���ǡ����?u�f�\j�(�.	S�yA���Z�����WT�����U#����g��� 7�-E�p����EW���Kq� r�A�t�wB�-<hK
+N醾"mA�A�&�i�)Z�HapE	�J���~ X��K�l���-n}�n�0�W~�#��:5/$i������6��"���{�-�tЮ�Q��t���O�'}_�02><�	  �� PK-      ! ߤ�lZ                      [Content_Types].xmlPK-      ! ���   N               �  _rels/.relsPK-      ! �d�Q�   1               �  word/_rels/document.xml.relsPK-      ! a阂p   �=              �  word/document.xmlPK-      ! Pz���  �                �)  word/theme/theme1.xmlPK-      ! �"J6  �               �0  word/settings.xmlPK-      ! �q�t                 �4  docProps/core.xmlPK-      ! �w��  �               �7  word/fontTable.xmlPK-      ! �o�                 �9  word/webSettings.xmlPK-      ! ���                 �;  word/styles.xmlPK-      ! X��}  �               I  docProps/app.xmlPK      �  �K    
 ```
 

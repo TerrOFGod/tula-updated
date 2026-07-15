@@ -6,6 +6,7 @@ import { useAutoLayout } from "../hooks/use-auto-layout";
 import { Button } from '@/shared/ui/button';
 import { Switch } from '@/shared/ui/switch';
 import { Label } from '@/shared/ui/label';
+import { useRef } from "react";
 import { 
   Play, 
   Square, 
@@ -14,8 +15,11 @@ import {
   MousePointerClick,
   RotateCcw,
   Wand2,
-  Bug
+  Bug,
+  Download,
+  Upload
 } from "lucide-react";
+import { useGraphIO } from "@/features/graph-import/use-graph-io";
 import { useStore } from "@/state/store/store";
 import { cn } from '@/shared/utils';
 import {
@@ -42,6 +46,22 @@ export const UnifiedCanvasHud = ({
   const { applyLayout } = useAutoLayout();
   const isDebugMode = useStore((state) => state.isDebugMode);
   const setIsDebugMode = useStore((state) => state.setIsDebugMode);
+  const { exportGraph, importGraph } = useGraphIO();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleImportClick = () => {
+    fileInputRef.current?.click();
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      importGraph(file);
+    }
+    if (e.target) {
+      e.target.value = '';
+    }
+  };
 
   return (
     <Panel position="bottom-center" className={cn("z-50 mb-2 transition-transform duration-500 translate-y-[calc(100%-12px)] hover:translate-y-0 pb-4", className)}>
@@ -49,7 +69,50 @@ export const UnifiedCanvasHud = ({
         
         {/* SECTION 1: Canvas Mode Toggle & Layout */}
         <div className="flex items-center gap-2 border-r border-neutral-200/80 pr-4">
+          <input
+            type="file"
+            accept=".json"
+            ref={fileInputRef}
+            onChange={handleFileChange}
+            className="hidden"
+          />
+
           <TooltipProvider delayDuration={150}>
+            {/* Import Button */}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={handleImportClick}
+                  className="h-8 w-8 rounded-full hover:bg-indigo-50 hover:text-indigo-600"
+                >
+                  <Upload className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom" className="text-xs">
+                <span>Import Graph</span>
+              </TooltipContent>
+            </Tooltip>
+
+            {/* Export Button */}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={exportGraph}
+                  className="h-8 w-8 rounded-full hover:bg-indigo-50 hover:text-indigo-600"
+                >
+                  <Download className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom" className="text-xs">
+                <span>Export Graph</span>
+              </TooltipContent>
+            </Tooltip>
+
+
             {/* Auto-Layout Button */}
             <Tooltip>
               <TooltipTrigger asChild>

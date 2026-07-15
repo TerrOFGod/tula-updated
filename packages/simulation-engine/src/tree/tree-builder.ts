@@ -269,16 +269,13 @@ function buildOutgoingAllocations(
     let remainingAmount = amount;
     const allEdges = Array.from(ctx.graph.edges.values());
     const allNodes = Array.from(ctx.graph.nodes.values());
+    const isGate = getNodeType(sourceNode) === "gate";
 
-    const isDeterministic = getNodeType(sourceNode) === "gate" && String(sourceNode.data?.gateType) === "deterministic";
-
-    if (isDeterministic) {
-      let remainingAmount = amount;
-      const allEdges = Array.from(ctx.graph.edges.values());
-      const allNodes = Array.from(ctx.graph.nodes.values());
-
+    // For Gates (both probabilistic and deterministic), mutually exclusive selection proportional to weight
+    if (isGate) {
+      const totalWeight = sortedEdges.reduce((sum, e) => sum + getEdgeWeight(e), 0);
       for (let unit = 0; unit < amount; unit++) {
-        const rand = getRandom(ctx);
+        const rand = getRandom(ctx) * totalWeight;
         let cumulative = 0;
         let selectedEdge = null;
 
