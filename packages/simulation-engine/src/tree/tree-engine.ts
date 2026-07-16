@@ -305,7 +305,18 @@ updateGraph(nodes: SimNode[], edges: SimEdge[]): void {
     if (pendingTasks.length === 0) {
       this.advanceTime();
       ctx.time = this.time;
-      pendingTasks = this.builder.generateRootTasks(ctx);
+    }
+    
+    // Always generate root tasks — pools need to react to state changes
+    // from the previous micro-step (e.g., SIG_ACQUIRE_A becoming > 0)
+    const rootTasks = this.builder.generateRootTasks(ctx);
+    
+    // Merge: pending tasks first, then any new root tasks that aren't duplicates
+    const pendingSourceIds = new Set(pendingTasks.map(t => t.sourceId));
+    for (const rt of rootTasks) {
+      if (!pendingSourceIds.has(rt.sourceId)) {
+        pendingTasks.push(rt);
+      }
     }
 
     const allTrees = new Map<string, TransferTreeNode>();

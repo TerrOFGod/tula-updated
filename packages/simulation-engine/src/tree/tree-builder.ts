@@ -570,8 +570,8 @@ export function generateRootTasks(
     if ((unconditionalIncomingByNode.get(node.id) ?? 0) > 0) return false;
     const state = ctx.nodeStates.get(node.id);
     const value = state && state.type === "pool" ? state.value : (typeof node.data?.value === "number" ? node.data.value : 0);
-    const outgoing = allEdges.filter(e => e.source === node.id && !isTriggerEdge(e) && !isModifierEdge(e));
-    const totalDesired = outgoing.reduce((sum, e) => sum + resolveEdgeValue(e, allEdges, allNodes), 0);
+    const outgoing = allEdges.filter(e => e.source === node.id && !isModifierEdge(e));
+    const totalDesired = outgoing.reduce((sum, e) => sum + (isTriggerEdge(e) ? 1 : resolveEdgeValue(e, allEdges, allNodes)), 0);
     return (totalDesired > 0 && value > 0);
   });
   
