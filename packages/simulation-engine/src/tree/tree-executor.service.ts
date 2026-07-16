@@ -96,34 +96,9 @@ export class TreeExecutorService {
     context: NodeBehaviorEngineContext,
     tree: TransferTreeNode
   ): void {
-    if (tree.isConditional) {
-      const sourceNode = context.getNode(tree.sourceId);
-      if (sourceNode && getNodeType(sourceNode) === "pool") {
-        const state = context.getNodeState(tree.sourceId);
-        let poolValue = 0;
-        if (state && state.type === "pool") {
-          poolValue = state.value;
-        } else {
-          poolValue = typeof sourceNode.data?.value === "number" ? sourceNode.data.value : 0;
-        }
-        
-        const dummyEdge = {
-          id: tree.edgeId,
-          source: tree.sourceId,
-          target: tree.targetId,
-          data: {
-            edgeSubtype: "conditional",
-            conditionOperator: tree.conditionOperator,
-            conditionValue: tree.conditionValue,
-          }
-        } as SimEdge;
+    // Condition evaluation for Pools is already handled by TreeBuilder during task generation
+    // Re-evaluating it here causes race conditions with other root tasks that might have mutated the state
 
-        if (!evaluateEdgeCondition(dummyEdge, poolValue, String(sourceNode.data?.type ?? "int"), context)) {
-          tree.aborted = true;
-          return; // Lazy evaluation: condition failed, abort this branch
-        }
-      }
-    }
 
     if (!tree.skipWithdraw) {
       this.withdrawUnit(context, tree.sourceId, tree.amount, tree.bufferEntryId);
@@ -136,11 +111,13 @@ export class TreeExecutorService {
       targetPoolId = typeof raw === "string" && raw.trim().length > 0 ? raw.trim() : undefined;
     }
 
-    this.depositUnit(context, tree.targetId, tree.amount, {
-      sourceNodeId: tree.sourceId,
-      skipWithdraw: tree.skipWithdraw,
-      targetPoolId,
-    });
+    if (!tree.isTrigger) {
+      this.depositUnit(context, tree.targetId, tree.amount, {
+        sourceNodeId: tree.sourceId,
+        skipWithdraw: tree.skipWithdraw,
+        targetPoolId,
+      });
+    }
 
     void this.finalizeTree(context, tree);
 

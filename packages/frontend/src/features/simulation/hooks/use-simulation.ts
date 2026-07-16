@@ -68,7 +68,7 @@ export function useSimulation() {
     };
   }, []);
 
-  const runStep = useCallback(async (): Promise<StepResult | null> => {
+  const runStep = useCallback(async (mode: 'turn' | 'micro' = 'turn'): Promise<StepResult | null> => {
     const nodes = useStore.getState().nodes;
     const edges = useStore.getState().edges;
 
@@ -107,10 +107,18 @@ export function useSimulation() {
         socket.emit("step", {
           nodes: toSimNodes(nodes as any),
           edges: toSimEdges(edges as any),
+          mode,
+          pendingTasks: useStore.getState().pendingTasks,
+          limit: useStore.getState().turnLimit,
         });
       });
 
       console.log("[SIMULATION STEP] Received plan from backend:", plan);
+      useStore.getState().setPendingTasks((plan as any).pendingTasks || []);
+      if (mode === 'micro') {
+        useStore.getState().setMicroStepCount(c => c + 1);
+      }
+      
       if (plan.missedEdges && plan.missedEdges.length > 0) {
         console.log("[SIMULATION STEP] Missed edges:", plan.missedEdges);
       }
@@ -257,32 +265,28 @@ export function useSimulation() {
     }
   }, []);
 
-  const step = useCallback(async (): Promise<StepResult | null> => {
+  const step = useCallback(async (mode: 'turn' | 'micro' = 'turn') => {
     if (animatingRef.current || runningRef.current) return null;
-    return runStep();
+    return runStep(mode);
   }, [runStep]);
 
-  const start = useCallback((interval = 1000) => {
+  const start = useCallback(async (mode: 'turn' | 'micro' = 'turn') => {
     if (runningRef.current || animatingRef.current) return;
-
     runningRef.current = true;
     setIsRunning(true);
+    
+    // We clear tasks on start so it starts fresh? Or maybe we keep them?
+    // Let's keep them if it's continuing from paused.
 
-    const loop = async () => {
+    const runLoop = async () => {
       while (runningRef.current) {
-        await runStep();
-        if (!runningRef.current) break;
-        await wait(interval);
+        await runStep(mode);
+        await wait(ANIMATION_DURATION);
       }
-      setIsRunning(false);
     };
-
-    loop().catch((error) => {
-      console.error("Simulation loop failed", error);
-      runningRef.current = false;
-      setIsRunning(false);
-      animatingRef.current = false;
-      setIsAnimating(false);
+    runLoop().catch((err) => {
+      console.error("[SIMULATION LOOP ERROR]", err.message);
+      stop();
     });
   }, [runStep]);
 
@@ -292,7 +296,13 @@ export function useSimulation() {
   }, []);
 
   const reset = useCallback(() => {
+    useStore.getState().setPendingTasks([]);
+    useStore.getState().setMicroStepCount(0);
     stop();
+    setIsAnimating(false);
+    animatingRef.current = false;
+    useStore.getState().setResolvedEdgeValues({});
+    
     const { nodes, updateNodesData } = useStore.getState();
     const updates = nodes
       .map((node) => {

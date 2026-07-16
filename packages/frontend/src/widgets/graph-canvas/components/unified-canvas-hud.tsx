@@ -7,10 +7,12 @@ import { Button } from '@/shared/ui/button';
 import { Switch } from '@/shared/ui/switch';
 import { Label } from '@/shared/ui/label';
 import { useRef } from "react";
-import { 
-  Play, 
+import {
+  Play,
   Square, 
-  SkipForward, 
+  SkipForward,
+  FastForward,
+  StepForward,
   Eraser, 
   MousePointerClick,
   RotateCcw,
@@ -42,10 +44,13 @@ export const UnifiedCanvasHud = ({
   className,
 }: UnifiedCanvasHudProps) => {
   const { start, stop, step, reset, isRunning, isAnimating } = useSimulation();
-  const { locale, setLocale, t } = useLocale();
   const { applyLayout } = useAutoLayout();
+  const { locale, setLocale, t } = useLocale();
   const isDebugMode = useStore((state) => state.isDebugMode);
   const setIsDebugMode = useStore((state) => state.setIsDebugMode);
+  const microStepCount = useStore((state) => state.microStepCount);
+  const turnLimit = useStore((state) => state.turnLimit);
+  const setTurnLimit = useStore((state) => state.setTurnLimit);
   const { exportGraph, importGraph } = useGraphIO();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -176,21 +181,56 @@ export const UnifiedCanvasHud = ({
           </div>
 
           <TooltipProvider delayDuration={150}>
-            {/* Step Button */}
+            {/* Micro Step Counter */}
+            <div className="flex items-center text-xs font-medium text-neutral-600 mr-2 bg-neutral-100 px-2 py-1 rounded-md">
+              W: {microStepCount}
+            </div>
+
+            {/* Micro Step Button */}
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
                   variant="ghost"
                   size="icon"
-                  onClick={step}
+                  onClick={() => step('micro')}
                   disabled={isRunning || isAnimating}
                   className="h-8 w-8 rounded-full hover:bg-indigo-50 hover:text-indigo-600 disabled:opacity-40"
                 >
-                  <SkipForward className="h-4 w-4" />
+                  <StepForward className="h-4 w-4" />
                 </Button>
               </TooltipTrigger>
               <TooltipContent side="bottom" className="text-xs">
-                <span>{t("executeStep")}</span>
+                <span>Micro Step</span>
+              </TooltipContent>
+            </Tooltip>
+
+            {/* Turn Limit Input */}
+            <div className="flex items-center gap-1 ml-1 mr-1">
+              <input
+                type="number"
+                min="1"
+                max="1000"
+                value={turnLimit}
+                onChange={(e) => setTurnLimit(Number(e.target.value) || 100)}
+                className="w-12 h-6 text-xs text-center border border-neutral-300 rounded focus:outline-none focus:border-indigo-500 bg-white/50"
+              />
+            </div>
+
+            {/* Turn Button */}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => step('turn')}
+                  disabled={isRunning || isAnimating}
+                  className="h-8 w-8 rounded-full hover:bg-indigo-50 hover:text-indigo-600 disabled:opacity-40"
+                >
+                  <FastForward className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom" className="text-xs">
+                <span>Execute Turn</span>
               </TooltipContent>
             </Tooltip>
 

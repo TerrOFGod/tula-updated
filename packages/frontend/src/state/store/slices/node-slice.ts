@@ -35,13 +35,25 @@ export interface NodeSlice {
   clearVerificationHighlight: () => void;
   isDebugMode: boolean;
   setIsDebugMode: (val: boolean) => void;
+  microStepCount: number;
+  setMicroStepCount: (val: number | ((prev: number) => number)) => void;
+  turnLimit: number;
+  setTurnLimit: (val: number) => void;
+  pendingTasks: any[];
+  setPendingTasks: (tasks: any[]) => void;
 }
 
 export const createNodeSlice: StateCreator<NodeSlice> = (set, get, api) => ({
   nodes: [],
   edges: [],
   isDebugMode: false,
+  microStepCount: 0,
+  turnLimit: 100,
+  pendingTasks: [],
   setIsDebugMode: (val: boolean) => set({ isDebugMode: val }),
+  setMicroStepCount: (val) => set((state) => ({ microStepCount: typeof val === 'function' ? val(state.microStepCount) : val })),
+  setTurnLimit: (val) => set({ turnLimit: val }),
+  setPendingTasks: (tasks) => set({ pendingTasks: tasks }),
   addNodes: (payload: Node | Node[]) => {
     console.log("🟢 GLOBAL addNodes called", payload);
     const newNodes = Array.isArray(payload) ? payload : [payload];

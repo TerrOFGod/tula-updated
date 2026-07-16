@@ -16,6 +16,8 @@ import {
   TreeEngineOptions,
   TransferTreeNode,
   TreeStoreCommitCallback,
+  SimulationStepRequest,
+  PendingTransferTask,
 } from "./tree-types";
 import { NodeBehaviorEngineContext } from "./strategies/node-behavior.interface";
 import { NodeBehaviorRegistry } from "./strategies/behavior-registry";
@@ -283,7 +285,14 @@ updateGraph(nodes: SimNode[], edges: SimEdge[]): void {
     };
   }
 
-  collectRootTrees(missedEdges: string[]): TransferTreeNode[] {
+  
+  step(request?: SimulationStepRequest): StepResult {
+    const missedEdges: string[] = [];
+    const mode = request?.mode || 'turn';
+    const limit = request?.limit || (mode === 'micro' ? 1 : 100);
+    
+    let pendingTasks = request?.pendingTasks ? [...request.pendingTasks] : [];
+    
     const ctx: EngineTreeBuildContext = {
       graph: this.graph,
       nodeStates: this.nodeStates,
@@ -293,25 +302,65 @@ updateGraph(nodes: SimNode[], edges: SimEdge[]): void {
       missedEdges,
     };
 
-    return this.builder.buildForest(ctx);
-  }
+    if (pendingTasks.length === 0) {
+      this.advanceTime();
+      ctx.time = this.time;
+      pendingTasks = this.builder.generateRootTasks(ctx);
+    }
 
-  step(): StepResult {
-    const missedEdges: string[] = [];
-    const trees = this.collectRootTrees(missedEdges);
-    const groups = this.builder.groupTrees(trees);
+    const allTrees = new Map<string, TransferTreeNode>();
+    const rootTrees: TransferTreeNode[] = [];
+    let iterations = 0;
+    
+    while (pendingTasks.length > 0) {
+      if (iterations >= limit) {
+        console.warn(`[SimulationEngine] Reached execution limit of ${limit} iterations. Yielding.`);
+        break;
+      }
+      
+      const waveTasks = [...pendingTasks];
+      pendingTasks = [];
+      const waveTrees: TransferTreeNode[] = [];
+      
+      for (const task of waveTasks) {
+        const { treeNode, nextTasks } = this.builder.processWaveTask(task, ctx);
+        if (treeNode) {
+           allTrees.set(treeNode.id, treeNode);
+           waveTrees.push(treeNode);
+           if (task.parentTreeId) {
+             const parent = allTrees.get(task.parentTreeId);
+             if (parent) {
+               parent.children.push(treeNode);
+             } else {
+               rootTrees.push(treeNode);
+             }
+           } else {
+             rootTrees.push(treeNode);
+           }
+        }
+        pendingTasks.push(...nextTasks);
+      }
+      
+      iterations++;
+      
+      if (mode === 'micro') {
+        break;
+      }
+    }
+
+    const groups = this.builder.groupTrees(rootTrees);
 
     return {
-      trees,
+      trees: rootTrees,
       groups,
-      processedTrees: trees.length,
+      processedTrees: rootTrees.length,
       events: [],
       time: this.time,
       missedEdges,
+      pendingTasks,
     };
   }
-
-  consumeEvents(): TreeCommitEvent[] {
+consumeEvents(): TreeCommitEvent[] {
     const events = [...this.pendingEvents];
     this.pendingEvents = [];
     return events;

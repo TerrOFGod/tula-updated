@@ -30,12 +30,15 @@ export const NodeShell: React.FC<NodeShellProps> = ({
   const verifyResults = useStore(s => s.autoVerificationResults[nodeId]);
   const simTraceFreq = useStore(s => s.frequencies?.[nodeId]);
   const isSimulating = useStore(s => s.isSimulating);
+  const isNextMicroStep = useStore(s => s.pendingTasks?.some(t => t.sourceId === nodeId));
   
   let dotColor = "";
   if (verifyResults && verifyResults.length > 0) {
     const allSatisfied = verifyResults.every(r => r.satisfied);
     dotColor = allSatisfied ? "bg-emerald-500" : "bg-red-500";
   }
+
+  const activeHighlight = isNextMicroStep ? "ring-4 ring-indigo-500 ring-offset-2 animate-pulse shadow-[0_0_15px_rgba(99,102,241,0.5)] z-50 scale-105" : "";
 
   const heatmapStyle: React.CSSProperties = {};
   if (simTraceFreq !== undefined && !isSimulating) {
@@ -80,7 +83,7 @@ export const NodeShell: React.FC<NodeShellProps> = ({
         position={Position.Right} 
         className="w-3 h-3 bg-neutral-300 border-2 border-white transition-all opacity-0 group-hover:opacity-100 hover:!bg-blue-500 hover:scale-125"
       />
-      <div className={cn(styleClasses, "relative transition-colors duration-500")} style={{ ...sizeStyle, ...modifierStyle, ...heatmapStyle }}>
+      <div className={cn(styleClasses, activeHighlight, "relative transition-all duration-500")} style={{ ...sizeStyle, ...modifierStyle, ...heatmapStyle }}>
         {dotColor && (
           <div className="absolute -top-1.5 -right-1.5 z-50">
             <TooltipProvider>

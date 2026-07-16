@@ -38,11 +38,11 @@ export class SimulationGateway implements OnGatewayConnection, OnGatewayDisconne
 
   @SubscribeMessage('step')
   handleStep(
-    @MessageBody() data: { nodes: SimNode[]; edges: SimEdge[] },
+    @MessageBody() data: { nodes: SimNode[]; edges: SimEdge[]; mode?: 'turn' | 'micro'; limit?: number; pendingTasks?: any[] },
     @ConnectedSocket() client: Socket,
   ) {
     try {
-      const result = this.simulationService.step(data.nodes, data.edges);
+      const result = this.simulationService.step(data.nodes, data.edges, data.mode, data.limit, data.pendingTasks);
       client.emit('stepResult', result);
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Unknown error';

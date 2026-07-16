@@ -21,7 +21,7 @@ export class SimulationService {
    * @param nodes Current list of simulation nodes
    * @param edges Current list of simulation edges
    */
-  step(nodes: SimNode[], edges: SimEdge[]) {
+  step(nodes: SimNode[], edges: SimEdge[], mode?: 'turn' | 'micro', limit?: number, pendingTasks?: any[]) {
     const statePatches: Array<{ nodeId: string; data: any }> = [];
 
     const engine = new TreeBasedEngine(nodes, edges, {
@@ -30,9 +30,15 @@ export class SimulationService {
       },
     });
 
-    const plan = engine.step();
+    const plan = engine.step({
+      nodes,
+      edges,
+      mode,
+      limit,
+      pendingTasks
+    });
     console.log(`[BACKEND SIMULATION] Step executed. Found ${plan.trees.length} trees. Missed edges: ${plan.missedEdges?.length || 0}`);
-    console.log(`[BACKEND SIMULATION] Trees detail:`, JSON.stringify(plan.trees.map(t => ({ id: t.id, amount: t.amount, isTrigger: t.isTrigger, children: t.children.map(c => ({ id: c.id, amount: c.amount, edgeId: c.edgeId })) })), null, 2));
+    console.log(`[BACKEND SIMULATION] Trees detail:`, JSON.stringify(plan.trees.map(t => ({ id: t.id, amount: t.amount, isTrigger: t.isTrigger, children: t.children?.map(c => ({ id: c.id, amount: c.amount, edgeId: c.edgeId })) })), null, 2));
 
     const mergeConsumerTrees = (trees: TransferTreeNode[]): TransferTreeNode[] => {
       const consumerMap = new Map<string, { amount: number; tree: TransferTreeNode }>();
@@ -120,6 +126,7 @@ export class SimulationService {
       time: engine.getTime(),
       resolvedEdgeValues,
       missedEdges: plan.missedEdges,
+      pendingTasks: plan.pendingTasks,
     };
   }
 

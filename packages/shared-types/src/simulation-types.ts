@@ -118,6 +118,7 @@ export interface TransferTreeNode {
   isConditional?: boolean;
   conditionOperator?: string;
   conditionValue?: string;
+  conditionMode?: string;
   aborted?: boolean;
 }
 
@@ -173,6 +174,29 @@ export interface StepResult {
   resolvedEdgeValues?: Record<string, number>;
   statePatches?: Array<{ nodeId: string; data: any }>;
   missedEdges?: string[];
+  pendingTasks?: PendingTransferTask[];
+}
+
+export interface PendingTransferTask {
+  sourceId: string;
+  targetId: string;
+  edgeId: string;
+  amount: number;
+  priority: TreeNodePriority;
+  skipWithdraw: boolean;
+  isTrigger: boolean;
+  depth: number;
+  ancestry: string[];
+  path: string;
+  parentTreeId?: string;
+}
+
+export interface SimulationStepRequest {
+  nodes: SimNode[];
+  edges: SimEdge[];
+  mode?: 'turn' | 'micro';
+  limit?: number;
+  pendingTasks?: PendingTransferTask[];
 }
 
 export interface TreeEngineOptions {
