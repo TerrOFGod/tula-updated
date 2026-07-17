@@ -107,15 +107,15 @@ export function useSimulation() {
         socket.emit("step", {
           nodes: toSimNodes(nodes as any),
           edges: toSimEdges(edges as any),
-          mode,
+          mode: 'micro', // always micro now since frontend drives the loop
+          limit: 1,
           pendingTasks: useStore.getState().pendingTasks,
-          limit: useStore.getState().turnLimit,
         });
       });
 
       console.log("[SIMULATION STEP] Received plan from backend:", plan);
       useStore.getState().setPendingTasks((plan as any).pendingTasks || []);
-      if (mode === 'micro') {
+      if (mode === 'micro' && (!plan.groups || plan.groups.length === 0)) {
         useStore.getState().setMicroStepCount(c => c + 1);
       }
       
@@ -226,10 +226,12 @@ export function useSimulation() {
       }
 
       // 4. Run the animations sequentially by priority groups
-      for (const group of plan.groups) {
-        await animator.animateForest(group);
+      if (plan.groups && plan.groups.length > 0) {
+        for (const group of plan.groups) {
+          await animator.animateForest(group);
+        }
+        useStore.getState().setMicroStepCount(c => c + 1);
       }
-
       // 4. Clear visualValue from all nodes to revert display to authoritative value
       useStore.getState().nodes.forEach((node) => {
         if (node.data?.visualValue !== undefined) {
@@ -267,33 +269,61 @@ export function useSimulation() {
 
   const step = useCallback(async (mode: 'turn' | 'micro' = 'turn') => {
     if (animatingRef.current || runningRef.current) return null;
-    return runStep(mode);
-  }, [runStep]);
-
-  const start = useCallback(async (mode: 'turn' | 'micro' = 'turn') => {
-    if (runningRef.current || animatingRef.current) return;
+    
+    if (mode === 'micro') {
+      return runStep('micro');
+    }
+    
+    // mode === 'turn'
     runningRef.current = true;
     setIsRunning(true);
+    let lastPlan = null;
+    const limit = useStore.getState().turnLimit || 20;
     
-    // We clear tasks on start so it starts fresh? Or maybe we keep them?
-    // Let's keep them if it's continuing from paused.
-
-    const runLoop = async () => {
-      while (runningRef.current) {
-        await runStep(mode);
-        await wait(ANIMATION_DURATION);
+    try {
+      for (let i = 0; i < limit; i++) {
+        if (!runningRef.current) break; // Stopped by user
+        
+        lastPlan = await runStep('micro');
+        // If turn finishes naturally (no pending tasks for the current wave)
+        if (!lastPlan || (lastPlan.pendingTasks && lastPlan.pendingTasks.length === 0)) {
+           break;
+        }
+        
+        if (i < limit - 1 && runningRef.current) {
+          await wait(ANIMATION_DURATION);
+        }
       }
-    };
-    runLoop().catch((err) => {
-      console.error("[SIMULATION LOOP ERROR]", err.message);
-      stop();
-    });
+    } finally {
+      runningRef.current = false;
+      setIsRunning(false);
+    }
+    return lastPlan;
   }, [runStep]);
 
   const stop = useCallback(() => {
     runningRef.current = false;
     setIsRunning(false);
   }, []);
+
+  const start = useCallback(async (mode: 'turn' | 'micro' = 'turn') => {
+    if (runningRef.current || animatingRef.current) return;
+    runningRef.current = true;
+    setIsRunning(true);
+
+    const runLoop = async () => {
+      while (runningRef.current) {
+        await runStep('micro');
+        if (runningRef.current) {
+          await wait(ANIMATION_DURATION);
+        }
+      }
+    };
+    runLoop().catch((err) => {
+      console.error("[SIMULATION LOOP ERROR]", err.message);
+      stop();
+    });
+  }, [runStep, stop]);
 
   const reset = useCallback(() => {
     useStore.getState().setPendingTasks([]);

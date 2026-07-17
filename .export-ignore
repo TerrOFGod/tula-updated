@@ -22,3 +22,11 @@ next-env.d.ts
 next.config.ts
 tailwind.config.ts
 *.md
+*.txt
+*.yml
+*.log
+*.py
+*.pm
+*.md
+*.js
+*.docx

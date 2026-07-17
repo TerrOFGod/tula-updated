@@ -56,45 +56,48 @@ export class SimTraceAnalyzer {
       const runNodes = new Set<string>();
 
       let substepsTaken = 0;
+      let currentPending: any[] = [];
+      let microstepMisses = 0;
+
       while (substepsTaken < K) {
-        const stepResult = engine.step();
+        const stepResult = engine.step({ nodes: this.nodes, edges: this.edges, mode: 'micro', pendingTasks: currentPending });
         
-        if (stepResult.trees.length === 0) {
+        if (stepResult.trees.length === 0 && currentPending.length === 0) {
           // If no trees are generated, advance time to see if delays trigger anything
           engine.advanceTime();
+          microstepMisses++;
           // Avoid infinite loops if graph is dead
-          if (engine.getTime() > K * 2) break;
+          if (microstepMisses > K * 2) break;
           continue;
+        } else {
+          microstepMisses = 0;
         }
 
-        let currentLevel = stepResult.trees;
+        for (const node of stepResult.trees) {
+          runEdges.add(node.edgeId);
+          frequencies[node.edgeId] = (frequencies[node.edgeId] || 0) + 1;
 
-        // Traverse tree level by level
-        while (currentLevel.length > 0 && substepsTaken < K) {
-          const nextLevel: TransferTreeNode[] = [];
-          for (const node of currentLevel) {
-            runEdges.add(node.edgeId);
-            // Count every traversal for accurate relative heatmap
-            frequencies[node.edgeId] = (frequencies[node.edgeId] || 0) + 1;
-
-            const edge = this.edges.find(e => e.id === node.edgeId);
-            if (edge) {
-              runNodes.add(edge.source);
-              runNodes.add(edge.target);
-              
-              frequencies[edge.source] = (frequencies[edge.source] || 0) + 1;
-              frequencies[edge.target] = (frequencies[edge.target] || 0) + 1;
-            }
-            if (node.children) {
-              nextLevel.push(...node.children);
-            }
+          const edge = this.edges.find(e => e.id === node.edgeId);
+          if (edge) {
+            runNodes.add(edge.source);
+            runNodes.add(edge.target);
+            
+            frequencies[edge.source] = (frequencies[edge.source] || 0) + 1;
+            frequencies[edge.target] = (frequencies[edge.target] || 0) + 1;
           }
-          currentLevel = nextLevel;
-          substepsTaken++;
         }
 
         engine.executeTrees(stepResult.trees);
-        engine.advanceTime();
+        
+        // Wait, SimTrace should probably only advance time when pending is empty
+        if (stepResult.pendingTasks && stepResult.pendingTasks.length > 0) {
+           currentPending = stepResult.pendingTasks;
+        } else {
+           currentPending = [];
+           engine.advanceTime();
+        }
+        
+        substepsTaken++;
 
         // Track frequencies for the first trace example
         if (run === 1) {

@@ -300,6 +300,7 @@ updateGraph(nodes: SimNode[], edges: SimEdge[]): void {
       random: this.random,
       commitStore: this.commitStore,
       missedEdges,
+      gateWaveSelections: new Map(),
     };
 
     if (pendingTasks.length === 0) {
@@ -323,12 +324,7 @@ updateGraph(nodes: SimNode[], edges: SimEdge[]): void {
     const rootTrees: TransferTreeNode[] = [];
     let iterations = 0;
     
-    while (pendingTasks.length > 0) {
-      if (iterations >= limit) {
-        console.warn(`[SimulationEngine] Reached execution limit of ${limit} iterations. Yielding.`);
-        break;
-      }
-      
+    if (pendingTasks.length > 0) {
       const waveTasks = [...pendingTasks];
       pendingTasks = [];
       const waveTrees: TransferTreeNode[] = [];
@@ -350,12 +346,6 @@ updateGraph(nodes: SimNode[], edges: SimEdge[]): void {
            }
         }
         pendingTasks.push(...nextTasks);
-      }
-      
-      iterations++;
-      
-      if (mode === 'micro') {
-        break;
       }
     }
 
@@ -416,6 +406,18 @@ consumeEvents(): TreeCommitEvent[] {
     },
   ): void {
     this.executor.depositUnit(this.getBehaviorContext(), targetNodeId, amount, context);
+  }
+
+  public peekRootTasks(): PendingTransferTask[] {
+    const ctx: EngineTreeBuildContext = {
+      graph: this.graph,
+      nodeStates: this.nodeStates,
+      time: this.time,
+      random: this.random,
+      commitStore: this.commitStore,
+      gateWaveSelections: new Map(),
+    };
+    return this.builder.generateRootTasks(ctx);
   }
 
   async finalizeTree(tree: TransferTreeNode): Promise<TreeCommitEvent[]> {

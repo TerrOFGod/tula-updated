@@ -4,7 +4,6 @@
 .changeset/
 .github/
   workflows/
-    ci.yml
 .husky/
   _/
     applypatch-msg
@@ -25,8 +24,6 @@
     prepare-commit-msg
   pre-commit
 monitoring/
-  alerts.yml
-  prometheus.yml
 packages/
   backend/
     src/
@@ -169,7 +166,6 @@ packages/
         queue-load.spec.ts
       app.e2e-spec.ts
       verify.e2e-spec.ts
-    jest.config.js
   frontend/
     e2e/
       app.spec.ts
@@ -493,40 +489,25 @@ packages/
     src/
       core/
         edge-strategies/
-          condition-utils.js
           condition-utils.ts
-        graph.js
         graph.ts
         simtrace-analyzer.ts
-        types.js
         types.ts
       tree/
         strategies/
-          behavior-registry.js
           behavior-registry.ts
-          consumer.behavior.js
           consumer.behavior.ts
-          delay.behavior.js
           delay.behavior.ts
-          end.behavior.js
           end.behavior.ts
-          node-behavior.interface.js
           node-behavior.interface.ts
-          pool.behavior.js
           pool.behavior.ts
-        tree-builder.js
-        tree-builder.service.js
         tree-builder.service.ts
         tree-builder.ts
-        tree-engine.js
         tree-engine.ts
-        tree-executor.service.js
         tree-executor.service.ts
         tree-runtime.ts
-        tree-types.js
         tree-types.ts
       index.ts
-      utils.js
       utils.ts
     test.ts
   verification-engine/
@@ -549,83 +530,11 @@ packages/
 .dockerignore
 .prettierrc
 20
-backend.log
-doc_content.txt
-doc_extracted.txt
-docker-compose.yml
 Dockerfile.backend
 Dockerfile.frontend
-extracted.txt
-logs.txt
-model.pm
 model.props
 pnpm-lock.yaml
 pnpm-workspace.yaml
-test-transpile.js
-test-transpile2.js
-test.js
-пример - исправлено.docx
-```
-
-
-## .github\workflows\ci.yml
-
-```yml
-name: CI Pipeline
-
-on:
-  push:
-    branches: [ "main" ]
-  pull_request:
-    branches: [ "main" ]
-
-jobs:
-  build-and-test:
-    runs-on: ubuntu-latest
-
-    steps:
-    - uses: actions/checkout@v4
-    
-    - name: Install pnpm
-      uses: pnpm/action-setup@v3
-      with:
-        version: 9
-        
-    - name: Use Node.js
-      uses: actions/setup-node@v4
-      with:
-        node-version: '20.x'
-        cache: 'pnpm'
-        
-    - name: Install dependencies
-      run: pnpm install --frozen-lockfile
-
-    - name: Dependency Audit
-      run: pnpm audit
-
-    - name: Lint
-      run: pnpm lint
-
-    - name: Type Check
-      run: pnpm typecheck
-
-    - name: Build internal packages
-      run: pnpm --filter "@tula/*" build
-
-    - name: Build backend
-      run: pnpm --filter tula-backend build
-
-    - name: Build frontend
-      run: pnpm --filter tula-platform build
-
-    - name: Test backend
-      run: pnpm --filter tula-backend test
-
-    - name: Test Coverage
-      run: pnpm test:coverage
-
-    - name: E2E Tests
-      run: pnpm test:e2e
 ```
 
 
@@ -789,50 +698,6 @@ They WILL FAIL in v10.0.0
 ```
 #!/usr/bin/env sh
 npm run lint && npm run format
-```
-
-
-## monitoring\alerts.yml
-
-```yml
-groups:
-  - name: tula-alerts
-    rules:
-      - alert: InstanceDown
-        expr: up == 0
-        for: 1m
-        labels:
-          severity: critical
-        annotations:
-          summary: "Instance {{ $labels.instance }} is down"
-          description: "The Tula NestJS service has been offline for more than 1 minute."
-
-      - alert: HighMemory
-        expr: process_resident_memory_bytes > 500 * 1024 * 1024
-        for: 2m
-        labels:
-          severity: warning
-        annotations:
-          summary: "Instance {{ $labels.instance }} has high memory usage"
-          description: "The Tula NestJS service is consuming more than 500MB of RAM."
-```
-
-
-## monitoring\prometheus.yml
-
-```yml
-global:
-  scrape_interval: 15s
-  evaluation_interval: 15s
-
-rule_files:
-  - "alerts.yml"
-
-scrape_configs:
-  - job_name: 'tula-backend'
-    metrics_path: '/metrics'
-    static_configs:
-      - targets: ['localhost:5000']
 ```
 
 
@@ -3669,11 +3534,11 @@ export class SimulationGateway implements OnGatewayConnection, OnGatewayDisconne
 
   @SubscribeMessage('step')
   handleStep(
-    @MessageBody() data: { nodes: SimNode[]; edges: SimEdge[] },
+    @MessageBody() data: { nodes: SimNode[]; edges: SimEdge[]; mode?: 'turn' | 'micro'; limit?: number; pendingTasks?: any[] },
     @ConnectedSocket() client: Socket,
   ) {
     try {
-      const result = this.simulationService.step(data.nodes, data.edges);
+      const result = this.simulationService.step(data.nodes, data.edges, data.mode, data.limit, data.pendingTasks);
       client.emit('stepResult', result);
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Unknown error';
@@ -3811,7 +3676,7 @@ export class SimulationService {
    * @param nodes Current list of simulation nodes
    * @param edges Current list of simulation edges
    */
-  step(nodes: SimNode[], edges: SimEdge[]) {
+  step(nodes: SimNode[], edges: SimEdge[], mode?: 'turn' | 'micro', limit?: number, pendingTasks?: any[]) {
     const statePatches: Array<{ nodeId: string; data: any }> = [];
 
     const engine = new TreeBasedEngine(nodes, edges, {
@@ -3819,10 +3684,6 @@ export class SimulationService {
         statePatches.push({ nodeId, data });
       },
     });
-
-    const plan = engine.step();
-    console.log(`[BACKEND SIMULATION] Step executed. Found ${plan.trees.length} trees. Missed edges: ${plan.missedEdges?.length || 0}`);
-    console.log(`[BACKEND SIMULATION] Trees detail:`, JSON.stringify(plan.trees.map(t => ({ id: t.id, amount: t.amount, isTrigger: t.isTrigger, children: t.children.map(c => ({ id: c.id, amount: c.amount, edgeId: c.edgeId })) })), null, 2));
 
     const mergeConsumerTrees = (trees: TransferTreeNode[]): TransferTreeNode[] => {
       const consumerMap = new Map<string, { amount: number; tree: TransferTreeNode }>();
@@ -3857,16 +3718,20 @@ export class SimulationService {
       return merged;
     };
 
+    const plan = engine.step({
+      nodes,
+      edges,
+      mode: 'micro',
+      limit: 1,
+      pendingTasks: pendingTasks || []
+    });
+    
     const mergedTrees = mergeConsumerTrees(plan.trees);
-    const groups = groupTreesByPriority(mergedTrees);
-
-    plan.trees = mergedTrees;
-    plan.groups = groups;
-
+    let allTrees: TransferTreeNode[] = [];
+    let allMissedEdges: string[] = plan.missedEdges ? [...plan.missedEdges] : [];
+    
     if (plan.processedTrees > 0) {
-      console.log(`[Simulation Debug] Processed trees: ${plan.processedTrees}`);
-      console.dir(plan.trees, { depth: null, colors: true });
-      engine.executeTrees(plan.trees);
+      engine.executeTrees(mergedTrees);
 
       // Filter out trees that were aborted during lazy evaluation
       const abortedEdges: string[] = [];
@@ -3885,31 +3750,39 @@ export class SimulationService {
           }));
       };
       
-      plan.trees = removeAbortedTrees(plan.trees);
-      plan.groups = groupTreesByPriority(plan.trees);
+      allTrees = removeAbortedTrees(mergedTrees);
+      
       if (abortedEdges.length > 0) {
-        plan.missedEdges = [...(plan.missedEdges || []), ...abortedEdges];
+        allMissedEdges.push(...abortedEdges);
       }
     }
-
-    engine.advanceTime();
+    
+    // In all modes, if the turn is over, peek the next root tasks to highlight starting positions
+    let currentPending = plan.pendingTasks || [];
+    if (currentPending.length === 0) {
+       currentPending = engine.peekRootTasks();
+    }
+    
     const events = engine.consumeEvents();
-
+    
     const resolvedEdgeValues: Record<string, number> = {};
     const cache = new Map<string, number>();
     edges.forEach((edge) => {
       resolvedEdgeValues[edge.id] = resolveEdgeValue(edge, edges, nodes, new Set(), cache);
     });
 
+    const finalGroups = groupTreesByPriority(allTrees);
+
     return {
-      trees: plan.trees,
-      groups: plan.groups,
-      processedTrees: plan.processedTrees,
+      trees: allTrees,
+      groups: finalGroups,
+      processedTrees: allTrees.length,
       statePatches,
       events,
       time: engine.getTime(),
       resolvedEdgeValues,
-      missedEdges: plan.missedEdges,
+      missedEdges: allMissedEdges,
+      pendingTasks: currentPending,
     };
   }
 
@@ -4894,28 +4767,6 @@ describe('VerifyController (e2e)', () => {
       .expect(401);
   });
 });
-```
-
-
-## packages\backend\jest.config.js
-
-```js
-module.exports = {
-  moduleFileExtensions: ['js', 'json', 'ts'],
-  rootDir: 'src',
-  testRegex: '.*\\.spec\\.ts$',
-  transform: {
-    '^.+\\.(t|j)s$': 'ts-jest',
-  },
-  collectCoverageFrom: ['**/*.(t|j)s'],
-  coverageDirectory: '../coverage',
-  testEnvironment: 'node',
-  moduleNameMapper: {
-    '^shared$': '<rootDir>/../../shared/src/index.ts',
-    '^shared/(.*)$': '<rootDir>/../../shared/src/$1',
-    '^@/lib/(.*)$': '<rootDir>/core/$1',
-  },
-};
 ```
 
 
@@ -7255,12 +7106,15 @@ export const NodeShell: React.FC<NodeShellProps> = ({
   const verifyResults = useStore(s => s.autoVerificationResults[nodeId]);
   const simTraceFreq = useStore(s => s.frequencies?.[nodeId]);
   const isSimulating = useStore(s => s.isSimulating);
+  const isNextMicroStep = useStore(s => s.pendingTasks?.some(t => t.sourceId === nodeId));
   
   let dotColor = "";
   if (verifyResults && verifyResults.length > 0) {
     const allSatisfied = verifyResults.every(r => r.satisfied);
     dotColor = allSatisfied ? "bg-emerald-500" : "bg-red-500";
   }
+
+  const activeHighlight = isNextMicroStep ? "ring-4 ring-indigo-500 ring-offset-2 animate-pulse shadow-[0_0_15px_rgba(99,102,241,0.5)] z-50 scale-105" : "";
 
   const heatmapStyle: React.CSSProperties = {};
   if (simTraceFreq !== undefined && !isSimulating) {
@@ -7305,7 +7159,7 @@ export const NodeShell: React.FC<NodeShellProps> = ({
         position={Position.Right} 
         className="w-3 h-3 bg-neutral-300 border-2 border-white transition-all opacity-0 group-hover:opacity-100 hover:!bg-blue-500 hover:scale-125"
       />
-      <div className={cn(styleClasses, "relative transition-colors duration-500")} style={{ ...sizeStyle, ...modifierStyle, ...heatmapStyle }}>
+      <div className={cn(styleClasses, activeHighlight, "relative transition-all duration-500")} style={{ ...sizeStyle, ...modifierStyle, ...heatmapStyle }}>
         {dotColor && (
           <div className="absolute -top-1.5 -right-1.5 z-50">
             <TooltipProvider>
@@ -14743,7 +14597,7 @@ export function useSimulation() {
     };
   }, []);
 
-  const runStep = useCallback(async (): Promise<StepResult | null> => {
+  const runStep = useCallback(async (mode: 'turn' | 'micro' = 'turn'): Promise<StepResult | null> => {
     const nodes = useStore.getState().nodes;
     const edges = useStore.getState().edges;
 
@@ -14782,10 +14636,18 @@ export function useSimulation() {
         socket.emit("step", {
           nodes: toSimNodes(nodes as any),
           edges: toSimEdges(edges as any),
+          mode: 'micro', // always micro now since frontend drives the loop
+          limit: 1,
+          pendingTasks: useStore.getState().pendingTasks,
         });
       });
 
       console.log("[SIMULATION STEP] Received plan from backend:", plan);
+      useStore.getState().setPendingTasks((plan as any).pendingTasks || []);
+      if (mode === 'micro' && (!plan.groups || plan.groups.length === 0)) {
+        useStore.getState().setMicroStepCount(c => c + 1);
+      }
+      
       if (plan.missedEdges && plan.missedEdges.length > 0) {
         console.log("[SIMULATION STEP] Missed edges:", plan.missedEdges);
       }
@@ -14893,10 +14755,12 @@ export function useSimulation() {
       }
 
       // 4. Run the animations sequentially by priority groups
-      for (const group of plan.groups) {
-        await animator.animateForest(group);
+      if (plan.groups && plan.groups.length > 0) {
+        for (const group of plan.groups) {
+          await animator.animateForest(group);
+        }
+        useStore.getState().setMicroStepCount(c => c + 1);
       }
-
       // 4. Clear visualValue from all nodes to revert display to authoritative value
       useStore.getState().nodes.forEach((node) => {
         if (node.data?.visualValue !== undefined) {
@@ -14932,33 +14796,38 @@ export function useSimulation() {
     }
   }, []);
 
-  const step = useCallback(async (): Promise<StepResult | null> => {
+  const step = useCallback(async (mode: 'turn' | 'micro' = 'turn') => {
     if (animatingRef.current || runningRef.current) return null;
-    return runStep();
-  }, [runStep]);
-
-  const start = useCallback((interval = 1000) => {
-    if (runningRef.current || animatingRef.current) return;
-
+    
+    if (mode === 'micro') {
+      return runStep('micro');
+    }
+    
+    // mode === 'turn'
     runningRef.current = true;
     setIsRunning(true);
-
-    const loop = async () => {
-      while (runningRef.current) {
-        await runStep();
-        if (!runningRef.current) break;
-        await wait(interval);
+    let lastPlan = null;
+    const limit = useStore.getState().turnLimit || 20;
+    
+    try {
+      for (let i = 0; i < limit; i++) {
+        if (!runningRef.current) break; // Stopped by user
+        
+        lastPlan = await runStep('micro');
+        // If turn finishes naturally (no pending tasks for the current wave)
+        if (!lastPlan || (lastPlan.pendingTasks && lastPlan.pendingTasks.length === 0)) {
+           break;
+        }
+        
+        if (i < limit - 1 && runningRef.current) {
+          await wait(ANIMATION_DURATION);
+        }
       }
-      setIsRunning(false);
-    };
-
-    loop().catch((error) => {
-      console.error("Simulation loop failed", error);
+    } finally {
       runningRef.current = false;
       setIsRunning(false);
-      animatingRef.current = false;
-      setIsAnimating(false);
-    });
+    }
+    return lastPlan;
   }, [runStep]);
 
   const stop = useCallback(() => {
@@ -14966,8 +14835,33 @@ export function useSimulation() {
     setIsRunning(false);
   }, []);
 
+  const start = useCallback(async (mode: 'turn' | 'micro' = 'turn') => {
+    if (runningRef.current || animatingRef.current) return;
+    runningRef.current = true;
+    setIsRunning(true);
+
+    const runLoop = async () => {
+      while (runningRef.current) {
+        await runStep('micro');
+        if (runningRef.current) {
+          await wait(ANIMATION_DURATION);
+        }
+      }
+    };
+    runLoop().catch((err) => {
+      console.error("[SIMULATION LOOP ERROR]", err.message);
+      stop();
+    });
+  }, [runStep, stop]);
+
   const reset = useCallback(() => {
+    useStore.getState().setPendingTasks([]);
+    useStore.getState().setMicroStepCount(0);
     stop();
+    setIsAnimating(false);
+    animatingRef.current = false;
+    useStore.getState().setResolvedEdgeValues({});
+    
     const { nodes, updateNodesData } = useStore.getState();
     const updates = nodes
       .map((node) => {
@@ -20284,13 +20178,25 @@ export interface NodeSlice {
   clearVerificationHighlight: () => void;
   isDebugMode: boolean;
   setIsDebugMode: (val: boolean) => void;
+  microStepCount: number;
+  setMicroStepCount: (val: number | ((prev: number) => number)) => void;
+  turnLimit: number;
+  setTurnLimit: (val: number) => void;
+  pendingTasks: any[];
+  setPendingTasks: (tasks: any[]) => void;
 }
 
 export const createNodeSlice: StateCreator<NodeSlice> = (set, get, api) => ({
   nodes: [],
   edges: [],
   isDebugMode: false,
+  microStepCount: 0,
+  turnLimit: 100,
+  pendingTasks: [],
   setIsDebugMode: (val: boolean) => set({ isDebugMode: val }),
+  setMicroStepCount: (val) => set((state) => ({ microStepCount: typeof val === 'function' ? val(state.microStepCount) : val })),
+  setTurnLimit: (val) => set({ turnLimit: val }),
+  setPendingTasks: (tasks) => set({ pendingTasks: tasks }),
   addNodes: (payload: Node | Node[]) => {
     console.log("🟢 GLOBAL addNodes called", payload);
     const newNodes = Array.isArray(payload) ? payload : [payload];
@@ -22536,10 +22442,12 @@ import { Button } from '@/shared/ui/button';
 import { Switch } from '@/shared/ui/switch';
 import { Label } from '@/shared/ui/label';
 import { useRef } from "react";
-import { 
-  Play, 
+import {
+  Play,
   Square, 
-  SkipForward, 
+  SkipForward,
+  FastForward,
+  StepForward,
   Eraser, 
   MousePointerClick,
   RotateCcw,
@@ -22571,10 +22479,13 @@ export const UnifiedCanvasHud = ({
   className,
 }: UnifiedCanvasHudProps) => {
   const { start, stop, step, reset, isRunning, isAnimating } = useSimulation();
-  const { locale, setLocale, t } = useLocale();
   const { applyLayout } = useAutoLayout();
+  const { locale, setLocale, t } = useLocale();
   const isDebugMode = useStore((state) => state.isDebugMode);
   const setIsDebugMode = useStore((state) => state.setIsDebugMode);
+  const microStepCount = useStore((state) => state.microStepCount);
+  const turnLimit = useStore((state) => state.turnLimit);
+  const setTurnLimit = useStore((state) => state.setTurnLimit);
   const { exportGraph, importGraph } = useGraphIO();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -22705,21 +22616,56 @@ export const UnifiedCanvasHud = ({
           </div>
 
           <TooltipProvider delayDuration={150}>
-            {/* Step Button */}
+            {/* Micro Step Counter */}
+            <div className="flex items-center text-xs font-medium text-neutral-600 mr-2 bg-neutral-100 px-2 py-1 rounded-md">
+              W: {microStepCount}
+            </div>
+
+            {/* Micro Step Button */}
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
                   variant="ghost"
                   size="icon"
-                  onClick={step}
+                  onClick={() => step('micro')}
                   disabled={isRunning || isAnimating}
                   className="h-8 w-8 rounded-full hover:bg-indigo-50 hover:text-indigo-600 disabled:opacity-40"
                 >
-                  <SkipForward className="h-4 w-4" />
+                  <StepForward className="h-4 w-4" />
                 </Button>
               </TooltipTrigger>
               <TooltipContent side="bottom" className="text-xs">
-                <span>{t("executeStep")}</span>
+                <span>Micro Step</span>
+              </TooltipContent>
+            </Tooltip>
+
+            {/* Turn Limit Input */}
+            <div className="flex items-center gap-1 ml-1 mr-1">
+              <input
+                type="number"
+                min="1"
+                max="1000"
+                value={turnLimit}
+                onChange={(e) => setTurnLimit(Number(e.target.value) || 100)}
+                className="w-12 h-6 text-xs text-center border border-neutral-300 rounded focus:outline-none focus:border-indigo-500 bg-white/50"
+              />
+            </div>
+
+            {/* Turn Button */}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => step('turn')}
+                  disabled={isRunning || isAnimating}
+                  className="h-8 w-8 rounded-full hover:bg-indigo-50 hover:text-indigo-600 disabled:opacity-40"
+                >
+                  <FastForward className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom" className="text-xs">
+                <span>Execute Turn</span>
               </TooltipContent>
             </Tooltip>
 
@@ -24581,6 +24527,7 @@ export interface TransferTreeNode {
   isConditional?: boolean;
   conditionOperator?: string;
   conditionValue?: string;
+  conditionMode?: string;
   aborted?: boolean;
 }
 
@@ -24631,11 +24578,37 @@ export interface StepResult {
   trees: TransferTreeNode[];
   groups: TransferTreeNode[][];
   processedTrees: number;
-  events: TreeCommitEvent[];
+  statePatches?: {
+    nodeId: string;
+    data: Record<string, unknown>;
+  }[];
+  events?: TreeCommitEvent[];
   time: number;
   resolvedEdgeValues?: Record<string, number>;
-  statePatches?: Array<{ nodeId: string; data: any }>;
   missedEdges?: string[];
+  pendingTasks?: PendingTransferTask[];
+}
+
+export interface PendingTransferTask {
+  sourceId: string;
+  targetId: string;
+  edgeId: string;
+  amount: number;
+  priority: TreeNodePriority;
+  skipWithdraw: boolean;
+  isTrigger: boolean;
+  depth: number;
+  ancestry: string[];
+  path: string;
+  parentTreeId?: string;
+}
+
+export interface SimulationStepRequest {
+  nodes: SimNode[];
+  edges: SimEdge[];
+  mode?: 'turn' | 'micro';
+  limit?: number;
+  pendingTasks?: PendingTransferTask[];
 }
 
 export interface TreeEngineOptions {
@@ -24736,49 +24709,6 @@ export function resolveEdgeValue(
 ```
 
 
-## packages\simulation-engine\src\core\edge-strategies\condition-utils.js
-
-```js
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-exports.evaluateEdgeCondition = evaluateEdgeCondition;
-/**
- * Checks whether the condition on the edge is satisfied for the given value.
- * @param edge edge containing conditionOperator and conditionValue.
- * @param value current value (number or string for enum).
- * @param poolType type of source pool ('int', 'enum', 'list').
- */
-function evaluateEdgeCondition(edge, value, poolType) {
-    var _a, _b, _c, _d, _e;
-    if (((_a = edge.data) === null || _a === void 0 ? void 0 : _a.edgeSubtype) !== 'conditional')
-        return true; // not conditional - pass through
-    var operator = (_c = (_b = edge.data) === null || _b === void 0 ? void 0 : _b.conditionOperator) !== null && _c !== void 0 ? _c : '==';
-    var conditionVal = (_e = (_d = edge.data) === null || _d === void 0 ? void 0 : _d.conditionValue) !== null && _e !== void 0 ? _e : '';
-    if (poolType === 'int') {
-        var numValue = typeof value === 'number' ? value : parseFloat(value);
-        var targetNum = parseFloat(conditionVal);
-        if (isNaN(numValue) || isNaN(targetNum))
-            return false;
-        switch (operator) {
-            case '==': return numValue === targetNum;
-            case '!=': return numValue !== targetNum;
-            case '<': return numValue < targetNum;
-            case '<=': return numValue <= targetNum;
-            case '>': return numValue > targetNum;
-            case '>=': return numValue >= targetNum;
-            default: return false;
-        }
-    }
-    else if (poolType === 'enum') {
-        // For enum condition - exact match with the value from conditionValue
-        return String(value) === conditionVal;
-    }
-    // list is not supported
-    return false;
-}
-```
-
-
 ## packages\simulation-engine\src\core\edge-strategies\condition-utils.ts
 
 ```ts
@@ -24835,6 +24765,8 @@ export function evaluateEdgeCondition(
         }
       }
 
+      console.log(`Eval: ${varName} ${op} ${targetStr}, varValue=${varValue}`);
+
       // Fallback: if varName matches origin node's name or we have no context, assume it refers to the origin `value`
       if (varValue === undefined) {
          // (Strictly we should check if varName === edge.source.data.name, but we don't have source node here directly.
@@ -24880,35 +24812,6 @@ export function evaluateEdgeCondition(
   }
   
   return false;
-}
-```
-
-
-## packages\simulation-engine\src\core\graph.js
-
-```js
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-exports.buildGraph = buildGraph;
-function buildGraph(nodes, edges) {
-    var g = {
-        nodes: new Map(),
-        edges: new Map(),
-        outgoing: new Map(),
-        incoming: new Map(),
-    };
-    nodes.forEach(function (n) {
-        g.nodes.set(n.id, n);
-        g.outgoing.set(n.id, []);
-        g.incoming.set(n.id, []);
-    });
-    edges.forEach(function (e) {
-        var _a, _b;
-        g.edges.set(e.id, e);
-        (_a = g.outgoing.get(e.source)) === null || _a === void 0 ? void 0 : _a.push(e.id);
-        (_b = g.incoming.get(e.target)) === null || _b === void 0 ? void 0 : _b.push(e.id);
-    });
-    return g;
 }
 ```
 
@@ -25009,45 +24912,48 @@ export class SimTraceAnalyzer {
       const runNodes = new Set<string>();
 
       let substepsTaken = 0;
+      let currentPending: any[] = [];
+      let microstepMisses = 0;
+
       while (substepsTaken < K) {
-        const stepResult = engine.step();
+        const stepResult = engine.step({ nodes: this.nodes, edges: this.edges, mode: 'micro', pendingTasks: currentPending });
         
-        if (stepResult.trees.length === 0) {
+        if (stepResult.trees.length === 0 && currentPending.length === 0) {
           // If no trees are generated, advance time to see if delays trigger anything
           engine.advanceTime();
+          microstepMisses++;
           // Avoid infinite loops if graph is dead
-          if (engine.getTime() > K * 2) break;
+          if (microstepMisses > K * 2) break;
           continue;
+        } else {
+          microstepMisses = 0;
         }
 
-        let currentLevel = stepResult.trees;
+        for (const node of stepResult.trees) {
+          runEdges.add(node.edgeId);
+          frequencies[node.edgeId] = (frequencies[node.edgeId] || 0) + 1;
 
-        // Traverse tree level by level
-        while (currentLevel.length > 0 && substepsTaken < K) {
-          const nextLevel: TransferTreeNode[] = [];
-          for (const node of currentLevel) {
-            runEdges.add(node.edgeId);
-            // Count every traversal for accurate relative heatmap
-            frequencies[node.edgeId] = (frequencies[node.edgeId] || 0) + 1;
-
-            const edge = this.edges.find(e => e.id === node.edgeId);
-            if (edge) {
-              runNodes.add(edge.source);
-              runNodes.add(edge.target);
-              
-              frequencies[edge.source] = (frequencies[edge.source] || 0) + 1;
-              frequencies[edge.target] = (frequencies[edge.target] || 0) + 1;
-            }
-            if (node.children) {
-              nextLevel.push(...node.children);
-            }
+          const edge = this.edges.find(e => e.id === node.edgeId);
+          if (edge) {
+            runNodes.add(edge.source);
+            runNodes.add(edge.target);
+            
+            frequencies[edge.source] = (frequencies[edge.source] || 0) + 1;
+            frequencies[edge.target] = (frequencies[edge.target] || 0) + 1;
           }
-          currentLevel = nextLevel;
-          substepsTaken++;
         }
 
         engine.executeTrees(stepResult.trees);
-        engine.advanceTime();
+        
+        // Wait, SimTrace should probably only advance time when pending is empty
+        if (stepResult.pendingTasks && stepResult.pendingTasks.length > 0) {
+           currentPending = stepResult.pendingTasks;
+        } else {
+           currentPending = [];
+           engine.advanceTime();
+        }
+        
+        substepsTaken++;
 
         // Track frequencies for the first trace example
         if (run === 1) {
@@ -25139,66 +25045,10 @@ export class SimTraceAnalyzer {
 ```
 
 
-## packages\simulation-engine\src\core\types.js
-
-```js
-"use strict";
-var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
-    if (k2 === undefined) k2 = k;
-    var desc = Object.getOwnPropertyDescriptor(m, k);
-    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
-      desc = { enumerable: true, get: function() { return m[k]; } };
-    }
-    Object.defineProperty(o, k2, desc);
-}) : (function(o, m, k, k2) {
-    if (k2 === undefined) k2 = k;
-    o[k2] = m[k];
-}));
-var __exportStar = (this && this.__exportStar) || function(m, exports) {
-    for (var p in m) if (p !== "default" && !Object.prototype.hasOwnProperty.call(exports, p)) __createBinding(exports, m, p);
-};
-Object.defineProperty(exports, "__esModule", { value: true });
-__exportStar(require("@tula/shared-types"), exports);
-```
-
-
 ## packages\simulation-engine\src\core\types.ts
 
 ```ts
 export * from '@tula/shared-types';
-```
-
-
-## packages\simulation-engine\src\tree\strategies\behavior-registry.js
-
-```js
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-exports.NodeBehaviorRegistry = void 0;
-var pool_behavior_1 = require("./pool.behavior");
-var delay_behavior_1 = require("./delay.behavior");
-var consumer_behavior_1 = require("./consumer.behavior");
-var end_behavior_1 = require("./end.behavior");
-var NodeBehaviorRegistry = /** @class */ (function () {
-    function NodeBehaviorRegistry() {
-        this.behaviors = new Map();
-        this.behaviors.set("pool", new pool_behavior_1.PoolBehaviorStrategy());
-        this.behaviors.set("delay", new delay_behavior_1.DelayBehaviorStrategy());
-        this.behaviors.set("consumer", new consumer_behavior_1.ConsumerBehaviorStrategy());
-        this.behaviors.set("end", new end_behavior_1.EndBehaviorStrategy());
-    }
-    NodeBehaviorRegistry.getInstance = function () {
-        if (!NodeBehaviorRegistry.instance) {
-            NodeBehaviorRegistry.instance = new NodeBehaviorRegistry();
-        }
-        return NodeBehaviorRegistry.instance;
-    };
-    NodeBehaviorRegistry.prototype.getBehavior = function (nodeType) {
-        return this.behaviors.get(nodeType.toLowerCase());
-    };
-    return NodeBehaviorRegistry;
-}());
-exports.NodeBehaviorRegistry = NodeBehaviorRegistry;
 ```
 
 
@@ -25233,47 +25083,6 @@ export class NodeBehaviorRegistry {
     return this.behaviors.get(nodeType.toLowerCase());
   }
 }
-```
-
-
-## packages\simulation-engine\src\tree\strategies\consumer.behavior.js
-
-```js
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-exports.ConsumerBehaviorStrategy = void 0;
-var utils_1 = require("../../utils");
-var ConsumerBehaviorStrategy = /** @class */ (function () {
-    function ConsumerBehaviorStrategy() {
-    }
-    ConsumerBehaviorStrategy.prototype.deposit = function (context, nodeId, amount, depositContext) {
-        var _a;
-        var targetPoolId = typeof (depositContext === null || depositContext === void 0 ? void 0 : depositContext.targetPoolId) === "string" &&
-            depositContext.targetPoolId.trim().length > 0
-            ? depositContext.targetPoolId.trim()
-            : undefined;
-        if (!targetPoolId)
-            return;
-        var poolNode = context.getNode(targetPoolId);
-        if (!poolNode || (0, utils_1.getNodeType)(poolNode) !== "pool")
-            return;
-        if (((_a = poolNode.data) === null || _a === void 0 ? void 0 : _a.const) === true)
-            return;
-        var poolState = context.getNodeState(targetPoolId);
-        if (!poolState || poolState.type !== "pool")
-            return;
-        var delta = (0, utils_1.clampInt)(amount);
-        var nextValue = Math.max(0, poolState.value - delta);
-        poolState.value = nextValue;
-        context.setNodeState(targetPoolId, poolState);
-        context.commitNodePatch(targetPoolId, {
-            value: nextValue,
-            label: String(nextValue),
-        });
-    };
-    return ConsumerBehaviorStrategy;
-}());
-exports.ConsumerBehaviorStrategy = ConsumerBehaviorStrategy;
 ```
 
 
@@ -25323,74 +25132,6 @@ export class ConsumerBehaviorStrategy implements NodeBehaviorStrategy {
     });
   }
 }
-```
-
-
-## packages\simulation-engine\src\tree\strategies\delay.behavior.js
-
-```js
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-exports.DelayBehaviorStrategy = void 0;
-var utils_1 = require("../../utils");
-var DelayBehaviorStrategy = /** @class */ (function () {
-    function DelayBehaviorStrategy() {
-    }
-    DelayBehaviorStrategy.prototype.withdraw = function (context, nodeId, amount, bufferEntryId) {
-        if (!bufferEntryId)
-            return;
-        var node = context.getNode(nodeId);
-        if (!node)
-            return;
-        var state = context.getNodeState(nodeId);
-        if (!state || state.type !== "delay")
-            return;
-        var entry = state.buffer.find(function (e) { return e.id === bufferEntryId; });
-        if (!entry || entry.amount <= 0 || entry.remainingSteps > 0)
-            return;
-        var delta = (0, utils_1.clampInt)(amount);
-        entry.amount -= delta;
-        if (entry.amount <= 0) {
-            state.buffer = state.buffer.filter(function (e) { return e.id !== bufferEntryId; });
-        }
-        context.setNodeState(nodeId, state);
-        context.commitNodePatch(nodeId, {
-            buffer: state.buffer,
-            bufferSize: state.buffer.length,
-            readyCount: state.buffer.filter(function (e) { return e.remainingSteps <= 0 && e.amount > 0; }).length,
-        });
-    };
-    DelayBehaviorStrategy.prototype.deposit = function (context, nodeId, amount) {
-        var _a, _b, _c, _d, _e;
-        var node = context.getNode(nodeId);
-        if (!node)
-            return;
-        var delaySteps = typeof ((_a = node.data) === null || _a === void 0 ? void 0 : _a.delaySteps) === "number"
-            ? node.data.delaySteps
-            : typeof ((_b = node.data) === null || _b === void 0 ? void 0 : _b.delay) === "number"
-                ? node.data.delay
-                : 1;
-        var state = context.getNodeState(nodeId);
-        if (!state || state.type !== "delay") {
-            state = { type: "delay", buffer: [] };
-            context.setNodeState(nodeId, state);
-        }
-        var delta = (0, utils_1.clampInt)(amount);
-        state.buffer.push({
-            id: (_e = (_d = (_c = globalThis.crypto) === null || _c === void 0 ? void 0 : _c.randomUUID) === null || _d === void 0 ? void 0 : _d.call(_c)) !== null && _e !== void 0 ? _e : "".concat(Date.now(), "-").concat(Math.random().toString(36).slice(2)),
-            amount: delta,
-            remainingSteps: Math.max(0, Math.floor(delaySteps)),
-        });
-        context.setNodeState(nodeId, state);
-        context.commitNodePatch(nodeId, {
-            buffer: state.buffer,
-            bufferSize: state.buffer.length,
-            readyCount: state.buffer.filter(function (e) { return e.remainingSteps <= 0 && e.amount > 0; }).length,
-        });
-    };
-    return DelayBehaviorStrategy;
-}());
-exports.DelayBehaviorStrategy = DelayBehaviorStrategy;
 ```
 
 
@@ -25480,33 +25221,6 @@ export class DelayBehaviorStrategy implements NodeBehaviorStrategy {
 ```
 
 
-## packages\simulation-engine\src\tree\strategies\end.behavior.js
-
-```js
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-exports.EndBehaviorStrategy = void 0;
-var EndBehaviorStrategy = /** @class */ (function () {
-    function EndBehaviorStrategy() {
-    }
-    EndBehaviorStrategy.prototype.finalize = function (context, node, events) {
-        var _a, _b;
-        var endType = String((_b = (_a = node.data) === null || _a === void 0 ? void 0 : _a.endType) !== null && _b !== void 0 ? _b : "draw").toLowerCase();
-        var result = endType === "win" || endType === "lose" || endType === "draw"
-            ? endType
-            : "draw";
-        events.push({
-            type: "GAME_END",
-            nodeId: node.id,
-            result: result,
-        });
-    };
-    return EndBehaviorStrategy;
-}());
-exports.EndBehaviorStrategy = EndBehaviorStrategy;
-```
-
-
 ## packages\simulation-engine\src\tree\strategies\end.behavior.ts
 
 ```ts
@@ -25536,14 +25250,6 @@ export class EndBehaviorStrategy implements NodeBehaviorStrategy {
     });
   }
 }
-```
-
-
-## packages\simulation-engine\src\tree\strategies\node-behavior.interface.js
-
-```js
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
 ```
 
 
@@ -25587,60 +25293,6 @@ export interface NodeBehaviorStrategy {
     events: TreeCommitEvent[]
   ): void;
 }
-```
-
-
-## packages\simulation-engine\src\tree\strategies\pool.behavior.js
-
-```js
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-exports.PoolBehaviorStrategy = void 0;
-var utils_1 = require("../../utils");
-var PoolBehaviorStrategy = /** @class */ (function () {
-    function PoolBehaviorStrategy() {
-    }
-    PoolBehaviorStrategy.prototype.withdraw = function (context, nodeId, amount) {
-        var _a;
-        var node = context.getNode(nodeId);
-        if (!node)
-            return;
-        if (((_a = node.data) === null || _a === void 0 ? void 0 : _a.const) === true)
-            return;
-        var state = context.getNodeState(nodeId);
-        if (!state || state.type !== "pool")
-            return;
-        var delta = (0, utils_1.clampInt)(amount);
-        var nextValue = Math.max(0, state.value - delta);
-        state.value = nextValue;
-        context.setNodeState(nodeId, state);
-        context.commitNodePatch(nodeId, {
-            value: nextValue,
-            label: String(nextValue),
-        });
-    };
-    PoolBehaviorStrategy.prototype.deposit = function (context, nodeId, amount) {
-        var _a;
-        var node = context.getNode(nodeId);
-        if (!node)
-            return;
-        if (((_a = node.data) === null || _a === void 0 ? void 0 : _a.const) === true)
-            return;
-        var state = context.getNodeState(nodeId);
-        if (!state || state.type !== "pool")
-            return;
-        var delta = (0, utils_1.clampInt)(amount);
-        var nextValue = Math.max(0, state.value + delta);
-        state.value = nextValue;
-        context.setNodeState(nodeId, state);
-        context.commitNodePatch(nodeId, {
-            value: nextValue,
-            label: String(nextValue),
-        });
-    };
-    return PoolBehaviorStrategy;
-}());
-exports.PoolBehaviorStrategy = PoolBehaviorStrategy;
 ```
 
 
@@ -25703,670 +25355,20 @@ export class PoolBehaviorStrategy implements NodeBehaviorStrategy {
 ```
 
 
-## packages\simulation-engine\src\tree\tree-builder.js
-
-```js
-"use strict";
-var __spreadArray = (this && this.__spreadArray) || function (to, from, pack) {
-    if (pack || arguments.length === 2) for (var i = 0, l = from.length, ar; i < l; i++) {
-        if (ar || !(i in from)) {
-            if (!ar) ar = Array.prototype.slice.call(from, 0, i);
-            ar[i] = from[i];
-        }
-    }
-    return to.concat(ar || Array.prototype.slice.call(from));
-};
-Object.defineProperty(exports, "__esModule", { value: true });
-exports.findRootSources = findRootSources;
-exports.buildTransferTree = buildTransferTree;
-exports.buildSourceGenerationTrees = buildSourceGenerationTrees;
-exports.buildTransferForest = buildTransferForest;
-exports.groupTreesByPriority = groupTreesByPriority;
-var shared_types_1 = require("@tula/shared-types");
-var condition_utils_1 = require("../core/edge-strategies/condition-utils");
-var utils_1 = require("../utils");
-var DEFAULT_RANDOM = function () { return Math.random(); };
-function getRandom(ctx) {
-    return ctx.random ? ctx.random() : DEFAULT_RANDOM();
-}
-function getPoolStateValue(node, state) {
-    var _a, _b;
-    if (state && state.type === "pool") {
-        return (0, utils_1.clampInt)(state.value);
-    }
-    var value = typeof ((_a = node.data) === null || _a === void 0 ? void 0 : _a.value) === "number"
-        ? node.data.value
-        : typeof ((_b = node.data) === null || _b === void 0 ? void 0 : _b.initialValue) === "number"
-            ? node.data.initialValue
-            : 0;
-    return (0, utils_1.clampInt)(value);
-}
-/**
- * Applies modifier: copies the current value of the source pool
- * into the target node (sendAmount for Pool or consumptionAmount for Consumer).
- */
-function applyModifierEdge(sourceNode, edge, ctx) {
-    var _a, _b, _c, _d, _e, _f;
-    var targetNode = ctx.graph.nodes.get(edge.target);
-    if (!targetNode)
-        return;
-    var sourceType = (0, utils_1.getNodeType)(sourceNode);
-    if (sourceType !== "pool")
-        return; // only from pool
-    var targetType = (0, utils_1.getNodeType)(targetNode);
-    if (targetType !== "pool" && targetType !== "consumer")
-        return;
-    // Get current value of the source pool
-    var state = ctx.nodeStates.get(sourceNode.id);
-    var sourceValue = 0;
-    if (state && state.type === "pool") {
-        sourceValue = state.value;
-    }
-    else {
-        sourceValue =
-            typeof ((_a = sourceNode.data) === null || _a === void 0 ? void 0 : _a.value) === "number" ? sourceNode.data.value : 0;
-    }
-    if (sourceValue <= 0)
-        return;
-    if (targetType === "pool") {
-        var outgoing = getOutgoingEdges(ctx, targetNode.id).filter(function (e) { return !(0, utils_1.isTriggerEdge)(e) && !(0, utils_1.isModifierEdge)(e); });
-        for (var _i = 0, outgoing_1 = outgoing; _i < outgoing_1.length; _i++) {
-            var outEdge = outgoing_1[_i];
-            if (((_b = outEdge.data) === null || _b === void 0 ? void 0 : _b.value) !== sourceValue) {
-                if (!outEdge.data)
-                    outEdge.data = {};
-                outEdge.data.value = sourceValue;
-                (_c = ctx.commitStore) === null || _c === void 0 ? void 0 : _c.call(ctx, outEdge.id, { value: sourceValue });
-            }
-        }
-    }
-    else if (targetType === "consumer") {
-        var incomingIds = (_d = ctx.graph.incoming.get(targetNode.id)) !== null && _d !== void 0 ? _d : [];
-        var incoming = incomingIds
-            .map(function (id) { return ctx.graph.edges.get(id); })
-            .filter(function (e) {
-            if (!e)
-                return false;
-            return !(0, utils_1.isTriggerEdge)(e) && !(0, utils_1.isModifierEdge)(e);
-        });
-        for (var _g = 0, incoming_1 = incoming; _g < incoming_1.length; _g++) {
-            var inEdge = incoming_1[_g];
-            if (((_e = inEdge.data) === null || _e === void 0 ? void 0 : _e.value) !== sourceValue) {
-                if (!inEdge.data)
-                    inEdge.data = {};
-                inEdge.data.value = sourceValue;
-                (_f = ctx.commitStore) === null || _f === void 0 ? void 0 : _f.call(ctx, inEdge.id, { value: sourceValue });
-            }
-        }
-    }
-}
-function getDelayState(state) {
-    return state && state.type === "delay" ? state : undefined;
-}
-function getOutgoingEdges(ctx, nodeId) {
-    var _a;
-    var edgeIds = (_a = ctx.graph.outgoing.get(nodeId)) !== null && _a !== void 0 ? _a : [];
-    return edgeIds
-        .map(function (edgeId) { return ctx.graph.edges.get(edgeId); })
-        .filter(function (edge) { return Boolean(edge); });
-}
-function makeTreeNodeId(sourceId, targetId, edgeId, path) {
-    return "".concat(sourceId, "\u2192").concat(targetId, "#").concat(edgeId).concat(path ? "@".concat(path) : "");
-}
-function getEdgeWeight(edge) {
-    var _a, _b;
-    var data = (_a = edge.data) !== null && _a !== void 0 ? _a : {};
-    var explicit = (_b = data.probabilityValue) !== null && _b !== void 0 ? _b : data.probability;
-    var num = Number(explicit);
-    if (!Number.isNaN(num) && Number.isFinite(num) && num > 0) {
-        return num;
-    }
-    return 1;
-}
-function splitEqually(amount, count) {
-    var safeAmount = (0, utils_1.clampInt)(amount);
-    if (count <= 0 || safeAmount <= 0)
-        return [];
-    var base = Math.floor(safeAmount / count);
-    var remainder = safeAmount % count;
-    return Array.from({ length: count }, function () {
-        var extra = remainder > 0 ? 1 : 0;
-        if (remainder > 0)
-            remainder -= 1;
-        return base + extra;
-    });
-}
-function splitProportionally(amount, targets) {
-    var _a;
-    var result = new Map();
-    var totalDesired = targets.reduce(function (sum, t) { return sum + t.desired; }, 0);
-    if (amount <= 0 || totalDesired <= 0) {
-        targets.forEach(function (t) { return result.set(t.edge.id, 0); });
-        return result;
-    }
-    var allocated = 0;
-    targets.forEach(function (t) {
-        var share = Math.floor((amount * t.desired) / totalDesired);
-        result.set(t.edge.id, share);
-        allocated += share;
-    });
-    var remainder = amount - allocated;
-    if (remainder > 0 && targets.length > 0) {
-        var sorted = __spreadArray([], targets, true).sort(function (a, b) { return b.desired - a.desired; });
-        var top_1 = sorted[0];
-        result.set(top_1.edge.id, ((_a = result.get(top_1.edge.id)) !== null && _a !== void 0 ? _a : 0) + remainder);
-    }
-    return result;
-}
-function getEdgeGenerationAmount(node, edge, ctx) {
-    var _a, _b, _c, _d, _e, _f, _g;
-    var distributionType = String((_b = (_a = node.data) === null || _a === void 0 ? void 0 : _a.distributionType) !== null && _b !== void 0 ? _b : "temporal").toLowerCase();
-    if (distributionType === "temporal") {
-        var startTurn = typeof ((_c = node.data) === null || _c === void 0 ? void 0 : _c.startTurn) === "number" ? node.data.startTurn : 0;
-        var interval = typeof ((_d = node.data) === null || _d === void 0 ? void 0 : _d.interval) === "number" ? node.data.interval : 1;
-        if (ctx.time < startTurn)
-            return 0;
-        if (interval <= 0)
-            return 0;
-        if ((ctx.time - startTurn) % interval !== 0)
-            return 0;
-    }
-    var baseRate = (0, utils_1.resolveEdgeValue)(edge, Array.from(ctx.graph.edges.values()), Array.from(ctx.graph.nodes.values()));
-    if (distributionType === "normal") {
-        var mean = typeof ((_e = node.data) === null || _e === void 0 ? void 0 : _e.mean) === "number" ? node.data.mean : baseRate;
-        var stddev = typeof ((_f = node.data) === null || _f === void 0 ? void 0 : _f.stddev) === "number"
-            ? node.data.stddev
-            : Math.max(0, mean * 0.1);
-        var u1 = Math.max(1e-9, getRandom(ctx));
-        var u2 = Math.max(1e-9, getRandom(ctx));
-        var boxMuller = Math.sqrt(-2.0 * Math.log(u1)) * Math.cos(2.0 * Math.PI * u2);
-        return (0, utils_1.clampInt)(mean + boxMuller * stddev);
-    }
-    if (distributionType === "exponential") {
-        var rate = typeof ((_g = node.data) === null || _g === void 0 ? void 0 : _g.rate) === "number" && node.data.rate > 0
-            ? node.data.rate
-            : 1;
-        var u = Math.max(1e-9, getRandom(ctx));
-        return (0, utils_1.clampInt)(-Math.log(1 - u) / rate);
-    }
-    return (0, utils_1.clampInt)(baseRate);
-}
-function getConverterOutgoingAmountForEdge(converterNode, incomingEdge, outgoingEdge, incomingAmount, ctx) {
-    var inVal = (0, utils_1.resolveEdgeValue)(incomingEdge, Array.from(ctx.graph.edges.values()), Array.from(ctx.graph.nodes.values()));
-    var outVal = (0, utils_1.resolveEdgeValue)(outgoingEdge, Array.from(ctx.graph.edges.values()), Array.from(ctx.graph.nodes.values()));
-    var ratio = inVal > 0 ? (outVal / inVal) : outVal;
-    return (0, utils_1.clampInt)(incomingAmount * ratio);
-}
-function buildOutgoingAllocations(sourceNode, amount, ctx, outgoingEdges) {
-    var _a, _b, _c, _d;
-    var resourceEdges = outgoingEdges.filter(function (edge) { return !(0, utils_1.isTriggerEdge)(edge); });
-    var triggerEdges = outgoingEdges.filter(utils_1.isTriggerEdge);
-    var allocations = [];
-    for (var _i = 0, triggerEdges_1 = triggerEdges; _i < triggerEdges_1.length; _i++) {
-        var edge = triggerEdges_1[_i];
-        if ((0, utils_1.isProbabilisticEdge)(edge)) {
-            var prob = getEdgeWeight(edge);
-            var rand = getRandom(ctx);
-            if (rand > prob) {
-                (_a = ctx.missedEdges) === null || _a === void 0 ? void 0 : _a.push(edge.id);
-                continue;
-            }
-        }
-        allocations.push({ edge: edge, amount: 1, isTrigger: true });
-    }
-    // ---- Modifiers: apply immediately and exclude from resourceEdges ----
-    var modifierEdges = resourceEdges.filter(utils_1.isModifierEdge);
-    for (var _e = 0, modifierEdges_1 = modifierEdges; _e < modifierEdges_1.length; _e++) {
-        var edge = modifierEdges_1[_e];
-        applyModifierEdge(sourceNode, edge, ctx);
-    }
-    var nonModifierEdges = resourceEdges.filter(function (edge) { return !(0, utils_1.isModifierEdge)(edge); });
-    if (nonModifierEdges.length === 0) {
-        return allocations; // only trigger and modifiers
-    }
-    if (nonModifierEdges.length === 0) {
-        return allocations;
-    }
-    var activeConditionalEdges = nonModifierEdges.filter(function (edge) {
-        var _a, _b;
-        return (0, utils_1.isConditionalEdge)(edge) &&
-            (0, condition_utils_1.evaluateEdgeCondition)(edge, amount, String((_b = (_a = sourceNode.data) === null || _a === void 0 ? void 0 : _a.type) !== null && _b !== void 0 ? _b : "int"));
-    });
-    if (activeConditionalEdges.length > 0) {
-        var shares_1 = splitEqually(amount, activeConditionalEdges.length);
-        activeConditionalEdges.forEach(function (edge, idx) {
-            var _a;
-            var share = (_a = shares_1[idx]) !== null && _a !== void 0 ? _a : 0;
-            if (share > 0)
-                allocations.push({ edge: edge, amount: share, isTrigger: false });
-        });
-        return allocations;
-    }
-    var probabilisticEdges = nonModifierEdges.filter(utils_1.isProbabilisticEdge);
-    if (probabilisticEdges.length > 0) {
-        var sortedEdges = __spreadArray([], probabilisticEdges, true).sort(function (a, b) { return getEdgeWeight(b) - getEdgeWeight(a); });
-        var remainingAmount = amount;
-        var allEdges = Array.from(ctx.graph.edges.values());
-        var allNodes = Array.from(ctx.graph.nodes.values());
-        for (var i = 0; i < sortedEdges.length; i++) {
-            var edge = sortedEdges[i];
-            if (remainingAmount <= 0) {
-                (_b = ctx.missedEdges) === null || _b === void 0 ? void 0 : _b.push(edge.id);
-                continue;
-            }
-            var prob = getEdgeWeight(edge);
-            var rand = getRandom(ctx);
-            if (rand <= prob) {
-                var desired = remainingAmount;
-                if ((0, utils_1.getNodeType)(sourceNode) === "pool") {
-                    desired = (0, utils_1.resolveEdgeValue)(edge, allEdges, allNodes);
-                }
-                else if ((0, utils_1.getNodeType)(sourceNode) === "source") {
-                    desired = amount;
-                }
-                var toTake = Math.min(Math.max(0, desired), remainingAmount);
-                if (toTake > 0) {
-                    allocations.push({ edge: edge, amount: toTake, isTrigger: false });
-                    remainingAmount -= toTake;
-                }
-                else {
-                    (_c = ctx.missedEdges) === null || _c === void 0 ? void 0 : _c.push(edge.id);
-                }
-            }
-            else {
-                (_d = ctx.missedEdges) === null || _d === void 0 ? void 0 : _d.push(edge.id);
-            }
-        }
-        return allocations;
-    }
-    if ((0, utils_1.getNodeType)(sourceNode) === "source") {
-        nonModifierEdges.forEach(function (edge) {
-            allocations.push({ edge: edge, amount: (0, utils_1.clampInt)(amount), isTrigger: false });
-        });
-        return allocations;
-    }
-    if ((0, utils_1.getNodeType)(sourceNode) === "pool") {
-        var edgeDesired_1 = nonModifierEdges.map(function (edge) { return (0, utils_1.resolveEdgeValue)(edge, Array.from(ctx.graph.edges.values()), Array.from(ctx.graph.nodes.values())); });
-        var targets = nonModifierEdges.map(function (edge, idx) { return ({ edge: edge, desired: edgeDesired_1[idx] }); });
-        var allocated_1 = splitProportionally(amount, targets);
-        nonModifierEdges.forEach(function (edge) {
-            var _a;
-            var share = (_a = allocated_1.get(edge.id)) !== null && _a !== void 0 ? _a : 0;
-            if (share > 0)
-                allocations.push({ edge: edge, amount: share, isTrigger: false });
-        });
-        return allocations;
-    }
-    var shares = splitEqually(amount, nonModifierEdges.length);
-    nonModifierEdges.forEach(function (edge, idx) {
-        var _a;
-        var share = (_a = shares[idx]) !== null && _a !== void 0 ? _a : 0;
-        if (share > 0)
-            allocations.push({ edge: edge, amount: share, isTrigger: false });
-    });
-    return allocations;
-}
-function buildSubtreeForEdge(sourceNode, targetNode, edge, amount, priority, ctx, ancestry, path) {
-    var _a, _b, _c, _d, _e;
-    var targetType = (0, utils_1.getNodeType)(targetNode);
-    var incomingAmount = (0, utils_1.clampInt)(amount);
-    if (incomingAmount <= 0)
-        return null;
-    if ((0, utils_1.isModifierEdge)(edge)) {
-        return null; // modifier does not create a subtree
-    }
-    var currentPath = "".concat(path, "/").concat(edge.id);
-    var treeNode = {
-        id: makeTreeNodeId(sourceNode.id, targetNode.id, edge.id, currentPath),
-        sourceId: sourceNode.id,
-        targetId: targetNode.id,
-        edgeId: edge.id,
-        amount: incomingAmount,
-        priority: priority,
-        skipWithdraw: Boolean(false),
-        isTrigger: Boolean((0, utils_1.isTriggerEdge)(edge) || targetType === "trigger"),
-        children: [],
-        sourceType: (0, utils_1.getNodeType)(sourceNode),
-        targetType: targetType,
-        edgeBlock: String((_b = (_a = edge.data) === null || _a === void 0 ? void 0 : _a.edgeBlock) !== null && _b !== void 0 ? _b : shared_types_1.EdgeBlock.Resource),
-        edgeSubtype: String((_d = (_c = edge.data) === null || _c === void 0 ? void 0 : _c.edgeSubtype) !== null && _d !== void 0 ? _d : shared_types_1.EdgeSubtype.Default),
-        path: currentPath,
-    };
-    treeNode.skipWithdraw = treeNode.isTrigger;
-    if (ancestry.includes(targetNode.id)) {
-        return treeNode;
-    }
-    var nextAncestry = __spreadArray(__spreadArray([], ancestry, true), [targetNode.id], false);
-    if (targetType === "consumer") {
-        treeNode.skipWithdraw = false;
-        var limit = (0, utils_1.resolveEdgeValue)(edge, Array.from(ctx.graph.edges.values()), Array.from(ctx.graph.nodes.values()));
-        var cappedAmount = Math.min(incomingAmount, Math.max(1, Math.floor(limit)));
-        treeNode.amount = cappedAmount;
-        return treeNode;
-    }
-    if (targetType === "delay") {
-        return treeNode;
-    }
-    if (targetType === "end") {
-        return treeNode;
-    }
-    if (targetType === "converter") {
-        var outgoingEdges = getOutgoingEdges(ctx, targetNode.id).filter(function (e) { return !(0, utils_1.isModifierEdge)(e) && !(0, utils_1.isTriggerEdge)(e); });
-        var childTrees_1 = [];
-        for (var _i = 0, outgoingEdges_1 = outgoingEdges; _i < outgoingEdges_1.length; _i++) {
-            var outEdge = outgoingEdges_1[_i];
-            var outAmount = getConverterOutgoingAmountForEdge(targetNode, edge, outEdge, incomingAmount, ctx);
-            if (outAmount > 0) {
-                var targetChild = ctx.graph.nodes.get(outEdge.target);
-                if (targetChild) {
-                    var subtree = buildSubtreeForEdge(targetNode, targetChild, outEdge, outAmount, priority, ctx, nextAncestry, currentPath);
-                    if (subtree)
-                        childTrees_1.push(subtree);
-                }
-            }
-        }
-        var triggerEdges = getOutgoingEdges(ctx, targetNode.id).filter(utils_1.isTriggerEdge);
-        for (var _f = 0, triggerEdges_2 = triggerEdges; _f < triggerEdges_2.length; _f++) {
-            var trigEdge = triggerEdges_2[_f];
-            var targetChild = ctx.graph.nodes.get(trigEdge.target);
-            if (targetChild) {
-                var subtree = buildSubtreeForEdge(targetNode, targetChild, trigEdge, 1, priority, ctx, nextAncestry, currentPath);
-                if (subtree)
-                    childTrees_1.push(subtree);
-            }
-        }
-        treeNode.children = childTrees_1;
-        return treeNode;
-    }
-    var outgoingAmount = incomingAmount;
-    if (targetType === "trigger") {
-        var childTrees_2 = [];
-        var triggerEdges = getOutgoingEdges(ctx, targetNode.id).filter(utils_1.isTriggerEdge);
-        for (var _g = 0, triggerEdges_3 = triggerEdges; _g < triggerEdges_3.length; _g++) {
-            var trigEdge = triggerEdges_3[_g];
-            if ((0, utils_1.isProbabilisticEdge)(trigEdge)) {
-                var prob = getEdgeWeight(trigEdge);
-                if (getRandom(ctx) > prob) {
-                    (_e = ctx.missedEdges) === null || _e === void 0 ? void 0 : _e.push(trigEdge.id);
-                    continue;
-                }
-            }
-            var targetChild = ctx.graph.nodes.get(trigEdge.target);
-            if (targetChild) {
-                var subtree = buildSubtreeForEdge(targetNode, targetChild, trigEdge, 1, priority, ctx, nextAncestry, currentPath);
-                if (subtree)
-                    childTrees_2.push(subtree);
-            }
-        }
-        treeNode.children = childTrees_2;
-        return treeNode;
-    }
-    if (targetType === "source") {
-        // A source triggered by a trigger edge evaluates its generation logic immediately!
-        var childTrees_3 = buildSourceGenerationTrees(targetNode, priority, ctx, nextAncestry, currentPath);
-        treeNode.children = childTrees_3;
-        return treeNode;
-    }
-    var childTrees = buildOutgoingTreesFromNode(targetNode, outgoingAmount, priority, ctx, nextAncestry, currentPath);
-    treeNode.children = childTrees;
-    return treeNode;
-}
-function buildOutgoingTreesFromNode(sourceNode, amount, priority, ctx, ancestry, path) {
-    var _a;
-    var outgoingEdges = getOutgoingEdges(ctx, sourceNode.id);
-    if (outgoingEdges.length === 0)
-        return [];
-    var allocations = buildOutgoingAllocations(sourceNode, amount, ctx, outgoingEdges);
-    // Group allocations by edge id and sum amounts
-    var edgeAmountMap = new Map();
-    for (var _i = 0, allocations_1 = allocations; _i < allocations_1.length; _i++) {
-        var alloc = allocations_1[_i];
-        var existing = (_a = edgeAmountMap.get(alloc.edge.id)) !== null && _a !== void 0 ? _a : 0;
-        edgeAmountMap.set(alloc.edge.id, existing + alloc.amount);
-    }
-    var trees = [];
-    var _loop_1 = function (edgeId, totalAmount) {
-        var edge = outgoingEdges.find(function (e) { return e.id === edgeId; });
-        if (!edge)
-            return "continue";
-        var targetNode = ctx.graph.nodes.get(edge.target);
-        if (!targetNode)
-            return "continue";
-        // For consumers, cap the total amount *before* building the subtree
-        var finalAmount = totalAmount;
-        if ((0, utils_1.getNodeType)(targetNode) === "consumer") {
-            var limit = (0, utils_1.resolveEdgeValue)(edge, Array.from(ctx.graph.edges.values()), Array.from(ctx.graph.nodes.values()));
-            finalAmount = Math.min(totalAmount, Math.max(1, Math.floor(limit)));
-        }
-        var subtree = buildSubtreeForEdge(sourceNode, targetNode, edge, finalAmount, priority, ctx, ancestry, path);
-        if (subtree)
-            trees.push(subtree);
-    };
-    for (var _b = 0, _c = edgeAmountMap.entries(); _b < _c.length; _b++) {
-        var _d = _c[_b], edgeId = _d[0], totalAmount = _d[1];
-        _loop_1(edgeId, totalAmount);
-    }
-    return trees;
-}
-function buildSourceRoots(node, amount, priority, ctx) {
-    if (amount <= 0)
-        return [];
-    return buildOutgoingTreesFromNode(node, amount, priority, ctx, [node.id], "root:".concat(node.id));
-}
-function findRootSources(nodes, edges, nodeStates) {
-    var _a;
-    var incomingByNode = new Map();
-    for (var _i = 0, edges_1 = edges; _i < edges_1.length; _i++) {
-        var edge = edges_1[_i];
-        incomingByNode.set(edge.target, ((_a = incomingByNode.get(edge.target)) !== null && _a !== void 0 ? _a : 0) + 1);
-    }
-    return nodes.filter(function (node) {
-        var _a;
-        var type = (0, utils_1.getNodeType)(node);
-        if (type === "source")
-            return true;
-        if (type !== "pool")
-            return false;
-        if (((_a = incomingByNode.get(node.id)) !== null && _a !== void 0 ? _a : 0) > 0)
-            return false;
-        var state = nodeStates.get(node.id);
-        var value = getPoolStateValue(node, state);
-        var outgoing = edges.filter(function (e) { return e.source === node.id && !(0, utils_1.isTriggerEdge)(e) && !(0, utils_1.isModifierEdge)(e); });
-        var totalDesired = outgoing.reduce(function (sum, e) { return sum + (0, utils_1.resolveEdgeValue)(e, edges, nodes); }, 0);
-        return (totalDesired > 0 && value > 0);
-    });
-}
-function buildTransferTree(targetNode, incomingAmount, ctx, sourceNode, edge, priority, path, ancestry) {
-    if (path === void 0) { path = "root"; }
-    if (ancestry === void 0) { ancestry = [sourceNode.id]; }
-    return buildSubtreeForEdge(sourceNode, targetNode, edge, incomingAmount, priority, ctx, ancestry, path);
-}
-/**
- * Applies all modifiers (edges with edgeSubtype === 'modifier') to the entire graph.
- * Called once before building transfer trees.
- */
-function applyAllModifierEdges(ctx) {
-    for (var _i = 0, _a = ctx.graph.nodes.values(); _i < _a.length; _i++) {
-        var node = _a[_i];
-        var outgoingEdges = getOutgoingEdges(ctx, node.id);
-        var modifierEdges = outgoingEdges.filter(utils_1.isModifierEdge);
-        for (var _b = 0, modifierEdges_2 = modifierEdges; _b < modifierEdges_2.length; _b++) {
-            var edge = modifierEdges_2[_b];
-            applyModifierEdge(node, edge, ctx);
-        }
-    }
-}
-function buildSourceGenerationTrees(node, priority, ctx, ancestry, path) {
-    var _a, _b;
-    var trees = [];
-    var outgoingEdges = getOutgoingEdges(ctx, node.id);
-    var resourceEdges = outgoingEdges.filter(function (e) { return !(0, utils_1.isTriggerEdge)(e) && !(0, utils_1.isModifierEdge)(e); });
-    var triggerEdges = outgoingEdges.filter(utils_1.isTriggerEdge);
-    for (var _i = 0, resourceEdges_1 = resourceEdges; _i < resourceEdges_1.length; _i++) {
-        var edge = resourceEdges_1[_i];
-        if ((0, utils_1.isProbabilisticEdge)(edge)) {
-            var prob = getEdgeWeight(edge);
-            if (getRandom(ctx) > prob) {
-                (_a = ctx.missedEdges) === null || _a === void 0 ? void 0 : _a.push(edge.id);
-                continue;
-            }
-        }
-        var amount = getEdgeGenerationAmount(node, edge, ctx);
-        if (amount > 0) {
-            var targetNode = ctx.graph.nodes.get(edge.target);
-            if (targetNode) {
-                var subtree = buildSubtreeForEdge(node, targetNode, edge, amount, priority, ctx, ancestry, path);
-                if (subtree)
-                    trees.push(subtree);
-            }
-        }
-    }
-    for (var _c = 0, triggerEdges_4 = triggerEdges; _c < triggerEdges_4.length; _c++) {
-        var edge = triggerEdges_4[_c];
-        if ((0, utils_1.isProbabilisticEdge)(edge)) {
-            var prob = getEdgeWeight(edge);
-            if (getRandom(ctx) > prob) {
-                (_b = ctx.missedEdges) === null || _b === void 0 ? void 0 : _b.push(edge.id);
-                continue;
-            }
-        }
-        var targetNode = ctx.graph.nodes.get(edge.target);
-        if (targetNode) {
-            var subtree = buildSubtreeForEdge(node, targetNode, edge, 1, priority, ctx, ancestry, path);
-            if (subtree)
-                trees.push(subtree);
-        }
-    }
-    return trees;
-}
-function buildTransferForest(ctx) {
-    var _a, _b, _c, _d, _e;
-    applyAllModifierEdges(ctx);
-    var trees = [];
-    var _loop_2 = function (node) {
-        var type = (0, utils_1.getNodeType)(node);
-        var state = ctx.nodeStates.get(node.id);
-        if (type === "delay") {
-            var delayState = state && state.type === "delay" ? state : undefined;
-            if (delayState) {
-                delayState.buffer.forEach(function (entry) {
-                    if (entry.remainingSteps <= 0 && entry.amount > 0) {
-                        var amount = (0, utils_1.clampInt)(entry.amount);
-                        if (amount > 0) {
-                            var sourceTrees = buildSourceRoots(node, amount, 2, ctx);
-                            for (var _i = 0, sourceTrees_1 = sourceTrees; _i < sourceTrees_1.length; _i++) {
-                                var tree = sourceTrees_1[_i];
-                                tree.bufferEntryId = entry.id; // ← carry the entry id
-                            }
-                            trees.push.apply(trees, sourceTrees);
-                        }
-                    }
-                });
-            }
-            return "continue";
-        }
-        if (type === "source") {
-            var hasIncomingTrigger = ((_a = ctx.graph.incoming.get(node.id)) !== null && _a !== void 0 ? _a : []).some(function (edgeId) {
-                var edge = ctx.graph.edges.get(edgeId);
-                return edge ? (0, utils_1.isTriggerEdge)(edge) : false;
-            });
-            var isEvent = String((_c = (_b = node.data) === null || _b === void 0 ? void 0 : _b.distributionType) !== null && _c !== void 0 ? _c : "temporal").toLowerCase() === "deterministic";
-            if (hasIncomingTrigger || isEvent) {
-                return "continue";
-            }
-            var generatedTrees = buildSourceGenerationTrees(node, 0, ctx, [node.id], "root:".concat(node.id));
-            trees.push.apply(trees, generatedTrees);
-            return "continue";
-        }
-        if (type === "pool") {
-            // Only treat as root if it has no incoming edges.
-            var hasIncoming = ((_e = (_d = ctx.graph.incoming.get(node.id)) === null || _d === void 0 ? void 0 : _d.length) !== null && _e !== void 0 ? _e : 0) > 0;
-            if (hasIncoming)
-                return "continue"; // will be reached via incoming transfer
-            var outgoingEdges = getOutgoingEdges(ctx, node.id);
-            var currentValue = getPoolStateValue(node, state);
-            if (currentValue > 0) {
-                var priority = findRootPriorityForPool(node, state, ctx);
-                var allocations = buildOutgoingAllocations(node, currentValue, ctx, outgoingEdges);
-                for (var _g = 0, allocations_2 = allocations; _g < allocations_2.length; _g++) {
-                    var alloc = allocations_2[_g];
-                    if (alloc.amount > 0) {
-                        var targetNode = ctx.graph.nodes.get(alloc.edge.target);
-                        if (targetNode) {
-                            var subtree = buildSubtreeForEdge(node, targetNode, alloc.edge, alloc.amount, priority, ctx, [node.id], "root:".concat(node.id));
-                            if (subtree)
-                                trees.push(subtree);
-                        }
-                    }
-                }
-            }
-            return "continue";
-        }
-    };
-    for (var _i = 0, _f = ctx.graph.nodes.values(); _i < _f.length; _i++) {
-        var node = _f[_i];
-        _loop_2(node);
-    }
-    return trees;
-}
-function findRootPriorityForPool(node, state, ctx) {
-    var outgoingEdges = getOutgoingEdges(ctx, node.id);
-    var hasConditional = outgoingEdges.some(utils_1.isConditionalEdge);
-    return hasConditional ? 1 : 2;
-}
-function groupTreesByPriority(trees) {
-    var ordered = __spreadArray([], trees, true).sort(function (a, b) {
-        return a.priority - b.priority ||
-            a.sourceId.localeCompare(b.sourceId) ||
-            a.edgeId.localeCompare(b.edgeId);
-    });
-    var groups = [];
-    for (var _i = 0, ordered_1 = ordered; _i < ordered_1.length; _i++) {
-        var tree = ordered_1[_i];
-        var lastGroup = groups[groups.length - 1];
-        if (!lastGroup || lastGroup[0].priority !== tree.priority) {
-            groups.push([tree]);
-        }
-        else {
-            lastGroup.push(tree);
-        }
-    }
-    return groups;
-}
-```
-
-
-## packages\simulation-engine\src\tree\tree-builder.service.js
-
-```js
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-exports.TreeBuilderService = void 0;
-var tree_builder_1 = require("./tree-builder");
-var TreeBuilderService = /** @class */ (function () {
-    function TreeBuilderService() {
-    }
-    TreeBuilderService.prototype.buildForest = function (ctx) {
-        return (0, tree_builder_1.buildTransferForest)(ctx);
-    };
-    TreeBuilderService.prototype.groupTrees = function (trees) {
-        return (0, tree_builder_1.groupTreesByPriority)(trees);
-    };
-    return TreeBuilderService;
-}());
-exports.TreeBuilderService = TreeBuilderService;
-```
-
-
 ## packages\simulation-engine\src\tree\tree-builder.service.ts
 
 ```ts
-import { buildTransferForest, groupTreesByPriority } from "./tree-builder";
+import { PendingTransferTask } from "@tula/shared-types";
+import { generateRootTasks, groupTreesByPriority, processWaveTask } from "./tree-builder";
 import { EngineTreeBuildContext, TransferTreeNode } from "./tree-types";
 
 export class TreeBuilderService {
-  public buildForest(ctx: EngineTreeBuildContext): TransferTreeNode[] {
-    return buildTransferForest(ctx);
+  public generateRootTasks(ctx: EngineTreeBuildContext): PendingTransferTask[] {
+    return generateRootTasks(ctx);
+  }
+
+  public processWaveTask(task: PendingTransferTask, ctx: EngineTreeBuildContext): { treeNode: TransferTreeNode | null, nextTasks: PendingTransferTask[] } {
+    return processWaveTask(task, ctx);
   }
 
   public groupTrees(trees: TransferTreeNode[]): TransferTreeNode[][] {
@@ -26379,7 +25381,7 @@ export class TreeBuilderService {
 ## packages\simulation-engine\src\tree\tree-builder.ts
 
 ```ts
-import { EdgeBlock, EdgeSubtype } from "@tula/shared-types";
+import { EdgeBlock, EdgeSubtype, PendingTransferTask } from "@tula/shared-types";
 import { evaluateEdgeCondition } from "../core/edge-strategies/condition-utils";
 import { SimEdge, SimNode, NodeState, DelaySimState } from "../core/types";
 import {
@@ -26604,6 +25606,23 @@ function buildOutgoingAllocations(
   ctx: EngineTreeBuildContext,
   outgoingEdges: SimEdge[],
 ): Array<{ edge: SimEdge; amount: number; isTrigger: boolean }> {
+  // Get current value of the source pool
+  const state = ctx.nodeStates.get(sourceNode.id);
+  let sourceValue: number | string = 0;
+  if (state && state.type === "pool") {
+    sourceValue = state.value;
+  } else {
+    sourceValue = (typeof sourceNode.data?.value === "number" || typeof sourceNode.data?.value === "string") ? sourceNode.data.value : 0;
+  }
+
+  const contextWrapper = {
+    getNodeState: (id: string) => ctx.nodeStates.get(id),
+    getNodesByName: (name: string) => {
+      const nodes = Array.from(ctx.graph.nodes.values()).filter(n => n.data?.name === name);
+      return nodes.map(n => ({ id: n.id, state: ctx.nodeStates.get(n.id) }));
+    }
+  };
+
   const resourceEdges = outgoingEdges.filter((edge) => !isTriggerEdge(edge));
   const triggerEdges = outgoingEdges.filter(isTriggerEdge);
   const allocations: Array<{
@@ -26613,27 +25632,88 @@ function buildOutgoingAllocations(
     isConditional?: boolean;
   }> = [];
 
-  // ---- Modifiers: apply immediately and exclude from resourceEdges ----
-  const modifierEdges = resourceEdges.filter(isModifierEdge);
-  for (const edge of modifierEdges) {
-    applyModifierEdge(sourceNode, edge, ctx);
-  }
-  const nonModifierEdges = resourceEdges.filter(
-    (edge) => !isModifierEdge(edge)
-  );
+  const isGate = getNodeType(sourceNode) === "gate";
+  const isDeterministicGate = isGate && sourceNode.data?.gateType === "deterministic";
 
-  // ---- Non-probabilistic Trigger Edges: apply unconditionally ----
-  const unconditionalTriggerEdges = triggerEdges.filter(e => !isProbabilisticEdge(e));
-  for (const edge of unconditionalTriggerEdges) {
+  if (isDeterministicGate) {
+    const validEdges = outgoingEdges.filter(edge => !isModifierEdge(edge) && (!isConditionalEdge(edge) || evaluateEdgeCondition(edge, sourceValue, "pool", contextWrapper)));
+    const probabilisticEdges = validEdges.filter(isProbabilisticEdge);
+    const sortedEdges = [...probabilisticEdges].sort((a, b) => getEdgeWeight(b) - getEdgeWeight(a));
+    const totalWeight = sortedEdges.reduce((sum, e) => sum + getEdgeWeight(e), 0);
+    const rand = getRandom(ctx) * totalWeight;
+    let cumulative = 0;
+    let selectedEdge: SimEdge | null = null;
+
+    for (const edge of sortedEdges) {
+      cumulative += getEdgeWeight(edge);
+      if (rand <= cumulative) {
+        selectedEdge = edge;
+        break;
+      }
+    }
+
+    if (selectedEdge) {
+      allocations.push({
+        edge: selectedEdge,
+        amount: isTriggerEdge(selectedEdge) ? 1 : amount,
+        isTrigger: isTriggerEdge(selectedEdge),
+        isConditional: isConditionalEdge(selectedEdge)
+      });
+      sortedEdges.forEach(e => {
+        if (e.id !== selectedEdge?.id && ctx.missedEdges) ctx.missedEdges.push(e.id);
+      });
+    } else {
+      sortedEdges.forEach(e => { if (ctx.missedEdges) ctx.missedEdges.push(e.id); });
+    }
+    return allocations;
+  }
+
+  const validTriggerEdges = triggerEdges.filter(edge => {
+    if (isConditionalEdge(edge)) {
+      if (!evaluateEdgeCondition(edge, sourceValue, "pool", contextWrapper)) {
+        if (ctx.missedEdges) ctx.missedEdges.push(edge.id);
+        return false;
+      }
+    }
+    return true;
+  });
+
+  for (const edge of validTriggerEdges) {
+    if (isProbabilisticEdge(edge)) {
+      const prob = getEdgeWeight(edge);
+      const rand = getRandom(ctx);
+      if (rand > prob) {
+        if (ctx.missedEdges) ctx.missedEdges.push(edge.id);
+        continue;
+      }
+    }
     allocations.push({ edge, amount: 1, isTrigger: true, isConditional: isConditionalEdge(edge) });
   }
 
-  // ---- Probabilistic Edges (BOTH Trigger and Resource) compete ----
-  const probabilisticEdges = [
-    ...triggerEdges.filter(isProbabilisticEdge),
-    ...nonModifierEdges.filter(isProbabilisticEdge)
-  ];
+  const validResourceEdges = resourceEdges.filter(edge => {
+    if (isConditionalEdge(edge)) {
+      if (!evaluateEdgeCondition(edge, sourceValue, "pool", contextWrapper)) {
+        if (ctx.missedEdges) ctx.missedEdges.push(edge.id);
+        return false;
+      }
+    }
+    return true;
+  });
 
+  // ---- Modifiers: apply immediately and exclude from resourceEdges ----
+  const modifierEdges = validResourceEdges.filter(isModifierEdge);
+  for (const edge of modifierEdges) {
+    applyModifierEdge(sourceNode, edge, ctx);
+  }
+  const nonModifierEdges = validResourceEdges.filter(
+    (edge) => !isModifierEdge(edge)
+  );
+
+  if (nonModifierEdges.length === 0) {
+    return allocations;
+  }
+
+  const probabilisticEdges = nonModifierEdges.filter(isProbabilisticEdge);
   if (probabilisticEdges.length > 0) {
     const sortedEdges = [...probabilisticEdges].sort(
       (a, b) => getEdgeWeight(b) - getEdgeWeight(a)
@@ -26641,12 +25721,12 @@ function buildOutgoingAllocations(
     let remainingAmount = amount;
     const allEdges = Array.from(ctx.graph.edges.values());
     const allNodes = Array.from(ctx.graph.nodes.values());
+    const isGate = getNodeType(sourceNode) === "gate";
 
-    const isDeterministic = getNodeType(sourceNode) === "gate" && String(sourceNode.data?.gateType) === "deterministic";
-
-    if (isDeterministic) {
+    if (isGate) {
+      const totalWeight = sortedEdges.reduce((sum, e) => sum + getEdgeWeight(e), 0);
       for (let unit = 0; unit < amount; unit++) {
-        const rand = getRandom(ctx);
+        const rand = getRandom(ctx) * totalWeight;
         let cumulative = 0;
         let selectedEdge = null;
 
@@ -26659,215 +25739,377 @@ function buildOutgoingAllocations(
         }
 
         if (selectedEdge) {
-          const isTrigger = isTriggerEdge(selectedEdge);
-          let desired = remainingAmount; // Default take all remaining for this unit
-          if (isTrigger) {
-            desired = 1;
-          } else if (getNodeType(sourceNode) === "pool") {
+          let desired = remainingAmount;
+          if (getNodeType(sourceNode) === "pool") {
             desired = resolveEdgeValue(selectedEdge, allEdges, allNodes);
           }
-          const toTake = Math.min(Math.max(0, desired), 1); // take 1 unit per iteration
+          const toTake = Math.min(Math.max(0, desired), 1);
           if (toTake > 0) {
-            allocations.push({ edge: selectedEdge, amount: toTake, isTrigger, isConditional: isConditionalEdge(selectedEdge) });
-            remainingAmount -= 1; // Routing token is consumed
+            allocations.push({ edge: selectedEdge, amount: toTake, isTrigger: false, isConditional: isConditionalEdge(selectedEdge) });
+            remainingAmount -= toTake;
           }
           sortedEdges.forEach(e => {
-            if (e.id !== selectedEdge!.id) ctx.missedEdges?.push(e.id);
+            if (e.id !== selectedEdge.id && ctx.missedEdges) ctx.missedEdges.push(e.id);
           });
         } else {
-          sortedEdges.forEach(e => ctx.missedEdges?.push(e.id));
+          sortedEdges.forEach(e => { if (ctx.missedEdges) ctx.missedEdges.push(e.id); });
         }
       }
       return allocations;
     }
 
-    // Standard stochastic probabilities
     for (let i = 0; i < sortedEdges.length; i++) {
       const edge = sortedEdges[i];
       if (remainingAmount <= 0) {
-        ctx.missedEdges?.push(edge.id);
+        if (ctx.missedEdges) ctx.missedEdges.push(edge.id);
         continue;
       }
       const prob = getEdgeWeight(edge);
       const rand = getRandom(ctx);
       if (rand <= prob) {
-        const isTrigger = isTriggerEdge(edge);
         let desired = remainingAmount;
-        if (isTrigger) {
-          desired = 1;
-        } else if (getNodeType(sourceNode) === "pool") {
-          desired = resolveEdgeValue(edge, allEdges, allNodes);
+        if (getNodeType(sourceNode) === "pool") {
+           desired = resolveEdgeValue(edge, allEdges, allNodes);
         } else if (getNodeType(sourceNode) === "source") {
-          desired = amount;
+           desired = amount;
         }
-
-        const toTake = isTrigger ? 1 : Math.min(Math.max(0, desired), remainingAmount);
+        const toTake = Math.min(Math.max(0, desired), remainingAmount);
         if (toTake > 0) {
-          allocations.push({ edge, amount: toTake, isTrigger, isConditional: isConditionalEdge(edge) });
-          remainingAmount -= isTrigger ? 1 : toTake;
+          allocations.push({ edge, amount: toTake, isTrigger: false, isConditional: isConditionalEdge(edge) });
+          remainingAmount -= toTake;
         } else {
-          ctx.missedEdges?.push(edge.id);
+          if (ctx.missedEdges) ctx.missedEdges.push(edge.id);
         }
       } else {
-        ctx.missedEdges?.push(edge.id);
+        if (ctx.missedEdges) ctx.missedEdges.push(edge.id);
       }
     }
     return allocations;
   }
 
-  // ---- Non-probabilistic Resource Edges ----
-  const nonProbabilisticResourceEdges = nonModifierEdges.filter(e => !isProbabilisticEdge(e));
-
-  if (nonProbabilisticResourceEdges.length === 0) {
-    return allocations;
-  }
-
   if (getNodeType(sourceNode) === "source") {
-    nonProbabilisticResourceEdges.forEach((edge) => {
+    nonModifierEdges.forEach((edge) => {
       allocations.push({ edge, amount: clampInt(amount), isTrigger: false, isConditional: isConditionalEdge(edge) });
     });
     return allocations;
   }
 
   if (getNodeType(sourceNode) === "pool") {
-    const edgeDesired = nonProbabilisticResourceEdges.map(edge => resolveEdgeValue(edge, Array.from(ctx.graph.edges.values()), Array.from(ctx.graph.nodes.values())));
-    const targets = nonProbabilisticResourceEdges.map((edge, idx) => ({ edge, desired: edgeDesired[idx] }));
+    const edgeDesired = nonModifierEdges.map(edge => resolveEdgeValue(edge, Array.from(ctx.graph.edges.values()), Array.from(ctx.graph.nodes.values())));
+    const targets = nonModifierEdges.map((edge, idx) => ({ edge, desired: edgeDesired[idx] }));
     const allocated = splitProportionally(amount, targets);
 
-    nonProbabilisticResourceEdges.forEach((edge) => {
+    nonModifierEdges.forEach((edge) => {
       const share = allocated.get(edge.id) ?? 0;
       if (share > 0) allocations.push({ edge, amount: share, isTrigger: false, isConditional: isConditionalEdge(edge) });
     });
     return allocations;
   }
 
-  const shares = splitEqually(amount, nonProbabilisticResourceEdges.length);
-  nonProbabilisticResourceEdges.forEach((edge, idx) => {
+  if (getNodeType(sourceNode) === "gate" && sourceNode.data?.gateType === "deterministic") {
+    if (nonModifierEdges.length > 0) {
+      allocations.push({ edge: nonModifierEdges[0], amount, isTrigger: false, isConditional: isConditionalEdge(nonModifierEdges[0]) });
+      nonModifierEdges.slice(1).forEach(e => { if (ctx.missedEdges) ctx.missedEdges.push(e.id); });
+    }
+    return allocations;
+  }
+
+  const shares = splitEqually(amount, nonModifierEdges.length);
+  nonModifierEdges.forEach((edge, idx) => {
     const share = shares[idx] ?? 0;
     if (share > 0) allocations.push({ edge, amount: share, isTrigger: false, isConditional: isConditionalEdge(edge) });
   });
 
   return allocations;
 }
-
-function buildSubtreeForEdge(
+export function generateTasksFromNode(
   sourceNode: SimNode,
-  targetNode: SimNode,
-  edge: SimEdge,
   amount: number,
   priority: TreeNodePriority,
   ctx: EngineTreeBuildContext,
   ancestry: string[],
   path: string,
-): TransferTreeNode | null {
-  const targetType = getNodeType(targetNode);
-  const incomingAmount = clampInt(amount);
-  if (incomingAmount <= 0) return null;
+  depth: number,
+  parentTreeId?: string,
+): PendingTransferTask[] {
+  const outgoingEdges = getOutgoingEdges(ctx, sourceNode.id);
+  if (outgoingEdges.length === 0) return [];
 
-  if (isModifierEdge(edge)) {
-    return null; // modifier does not create a subtree
+  const allocations = buildOutgoingAllocations(
+    sourceNode,
+    amount,
+    ctx,
+    outgoingEdges,
+  );
+
+  const edgeAmountMap = new Map<string, number>();
+  for (const alloc of allocations) {
+    const existing = edgeAmountMap.get(alloc.edge.id) ?? 0;
+    edgeAmountMap.set(alloc.edge.id, existing + alloc.amount);
   }
 
-  const currentPath = `${path}/${edge.id}`;
+  const tasks: PendingTransferTask[] = [];
+  for (const [edgeId, totalAmount] of edgeAmountMap.entries()) {
+    const edge = outgoingEdges.find(e => e.id === edgeId);
+    if (!edge) continue;
+    const targetNode = ctx.graph.nodes.get(edge.target);
+    if (!targetNode) continue;
+    
+    let finalAmount = totalAmount;
+    if (getNodeType(targetNode) === "consumer") {
+      const limit = resolveEdgeValue(edge, Array.from(ctx.graph.edges.values()), Array.from(ctx.graph.nodes.values()));
+      finalAmount = Math.min(totalAmount, Math.max(1, Math.floor(limit)));
+    }
+
+    tasks.push({
+      sourceId: sourceNode.id,
+      targetId: targetNode.id,
+      edgeId: edge.id,
+      amount: finalAmount,
+      priority,
+      skipWithdraw: false,
+      isTrigger: isTriggerEdge(edge),
+      depth,
+      ancestry,
+      path,
+      parentTreeId,
+    });
+  }
+  return tasks;
+}
+
+export function generateTasksFromSource(
+  node: SimNode,
+  priority: TreeNodePriority,
+  ctx: EngineTreeBuildContext,
+  ancestry: string[],
+  path: string,
+  depth: number,
+  parentTreeId?: string,
+): PendingTransferTask[] {
+  const outgoingEdges = getOutgoingEdges(ctx, node.id).filter(e => !isModifierEdge(e));
+  if (outgoingEdges.length === 0) return [];
+
+  const triggerEdges = outgoingEdges.filter(e => {
+    const targetNode = ctx.graph.nodes.get(e.target);
+    return isTriggerEdge(e) || (targetNode && getNodeType(targetNode) === "trigger");
+  });
+  
+  const nonModifierEdges = outgoingEdges.filter(e => !isModifierEdge(e) && (getNodeType(node) !== "pool" || !isTriggerEdge(e)));
+  const tasks: PendingTransferTask[] = [];
+  if (getNodeType(node) === "pool") {
+    if (depth === 0) {
+      const allEdges = Array.from(ctx.graph.edges.values());
+      let isAutomatic = true;
+      for (const edge of allEdges) {
+        if (edge.target === node.id && !isModifierEdge(edge) && !isConditionalEdge(edge)) {
+          isAutomatic = false;
+          break;
+        }
+      }
+      if (!isAutomatic) {
+        return tasks;
+      }
+    }
+  }
+
+  const resourceEdges = outgoingEdges.filter(e => !isTriggerEdge(e));
+  let generatedAmount = 0;
+  if (resourceEdges.length > 0) {
+    const edgeAmounts = resourceEdges.map(e => getEdgeGenerationAmount(node, e, ctx));
+    generatedAmount = Math.max(...edgeAmounts, 0);
+  }
+
+  if (generatedAmount > 0) {
+    tasks.push(...generateTasksFromNode(node, generatedAmount, priority, ctx, ancestry, path, depth, parentTreeId));
+  }
+
+  return tasks;
+}
+
+export function generateRootTasks(
+  ctx: EngineTreeBuildContext,
+): PendingTransferTask[] {
+  const allNodes = Array.from(ctx.graph.nodes.values());
+  const allEdges = Array.from(ctx.graph.edges.values());
+  
+  const tasks: PendingTransferTask[] = [];
+
+  // Evaluate continuous triggers for ALL pools
+  const allPools = allNodes.filter(n => getNodeType(n) === "pool");
+  const contextWrapper = {
+    getNodeState: (id: string) => ctx.nodeStates.get(id),
+    getNodesByName: (name: string) => {
+      return Array.from(ctx.graph.nodes.values())
+        .filter((n) => n.data?.name === name)
+        .map((n) => ({ id: n.id, state: ctx.nodeStates.get(n.id) }));
+    },
+  };
+
+  for (const pool of allPools) {
+    const s = ctx.nodeStates.get(pool.id);
+    const poolVal = s && s.type === "pool" ? s.value : (typeof pool.data?.value === "number" ? pool.data.value : 0);
+    const triggerEdges = allEdges.filter(e => e.source === pool.id && isTriggerEdge(e));
+
+    if (poolVal <= 0) continue;
+
+    for (const tEdge of triggerEdges) {
+      if (isConditionalEdge(tEdge)) {
+        if (!evaluateEdgeCondition(tEdge, poolVal, "pool", contextWrapper)) {
+          if (ctx.missedEdges) ctx.missedEdges.push(tEdge.id);
+          continue;
+        }
+      }
+      if (isProbabilisticEdge(tEdge)) {
+        const prob = getEdgeWeight(tEdge);
+        const rand = getRandom(ctx);
+        if (rand > prob) {
+          if (ctx.missedEdges) ctx.missedEdges.push(tEdge.id);
+          continue;
+        }
+      }
+      const targetChild = ctx.graph.nodes.get(tEdge.target);
+      if (targetChild) {
+        tasks.push({
+          sourceId: pool.id,
+          targetId: targetChild.id,
+          edgeId: tEdge.id,
+          amount: 1,
+          priority: 0 as TreeNodePriority,
+          skipWithdraw: true,
+          isTrigger: true,
+          depth: 0,
+          ancestry: [pool.id],
+          path: `root:${pool.id}`,
+        });
+      }
+    }
+  }
+
+  const unconditionalIncomingByNode = new Map<string, number>();
+  for (const edge of allEdges) {
+    if (!isModifierEdge(edge) && !isConditionalEdge(edge)) {
+      unconditionalIncomingByNode.set(edge.target, (unconditionalIncomingByNode.get(edge.target) ?? 0) + 1);
+    }
+  }
+
+  const roots = allNodes.filter((node) => {
+    const type = getNodeType(node);
+    if (type === "source" && node.data?.distributionType !== "deterministic") return true;
+    if (type !== "pool" && type !== "source") return false;
+    
+    if ((unconditionalIncomingByNode.get(node.id) ?? 0) > 0) return false;
+    
+    const state = ctx.nodeStates.get(node.id);
+    const value = state && state.type === "pool" ? state.value : (typeof node.data?.value === "number" ? node.data.value : 0);
+    
+    if (type === "pool") {
+      return value > 0;
+    }
+
+    const outgoing = allEdges.filter(e => e.source === node.id && !isModifierEdge(e));
+    const totalDesired = outgoing.reduce((sum, e) => sum + (isTriggerEdge(e) ? 1 : resolveEdgeValue(e, allEdges, allNodes)), 0);
+    return (totalDesired > 0 && value > 0);
+  });
+  
+  for (const root of roots) {
+    tasks.push(...generateTasksFromSource(root, 0 as TreeNodePriority, ctx, [root.id], `root:${root.id}`, 0));
+  }
+  return tasks;
+}
+export function processWaveTask(
+  task: PendingTransferTask,
+  ctx: EngineTreeBuildContext
+): { treeNode: TransferTreeNode | null, nextTasks: PendingTransferTask[] } {
+  const sourceNode = ctx.graph.nodes.get(task.sourceId);
+  const targetNode = ctx.graph.nodes.get(task.targetId);
+  const edge = ctx.graph.edges.get(task.edgeId);
+  
+  if (!sourceNode || !targetNode || !edge) return { treeNode: null, nextTasks: [] };
+  
+  const targetType = getNodeType(targetNode);
   const treeNode: TransferTreeNode = {
-    id: makeTreeNodeId(sourceNode.id, targetNode.id, edge.id, currentPath),
-    sourceId: sourceNode.id,
-    targetId: targetNode.id,
-    edgeId: edge.id,
-    amount: incomingAmount,
-    priority,
-    skipWithdraw: Boolean(false),
-    isTrigger: Boolean(
-      isTriggerEdge(edge) || targetType === "trigger",
-    ),
-    isConditional: isConditionalEdge(edge),
+    id: makeTreeNodeId(task.sourceId, task.targetId, task.edgeId, task.path),
+    sourceId: task.sourceId,
+    targetId: task.targetId,
+    edgeId: task.edgeId,
+    amount: task.amount,
+    priority: task.priority,
+    skipWithdraw: task.skipWithdraw,
+    isTrigger: task.isTrigger,
     children: [],
     sourceType: getNodeType(sourceNode),
     targetType,
     edgeBlock: String(edge.data?.edgeBlock ?? EdgeBlock.Resource),
     edgeSubtype: String(edge.data?.edgeSubtype ?? EdgeSubtype.Default),
-    path: currentPath,
-    conditionOperator: typeof edge.data?.conditionOperator === 'string' ? edge.data.conditionOperator : undefined,
-    conditionValue: typeof edge.data?.conditionValue === 'string' ? edge.data.conditionValue : undefined,
+    path: task.path,
+    conditionOperator: typeof edge.data?.conditionOperator === "string" ? edge.data.conditionOperator : undefined,
+    conditionValue: typeof edge.data?.conditionValue === "string" ? edge.data.conditionValue : undefined,
+    conditionMode: typeof edge.data?.conditionMode === "string" ? edge.data.conditionMode : undefined,
   };
-  treeNode.skipWithdraw = treeNode.isTrigger;
 
-  // Allow loops within a single step, but prevent infinite recursion
-  // Increased to 1000 to allow deep probabilistic loops to resolve naturally without artificial stops
-  if (ancestry.filter(id => id === targetNode.id).length > 1000) {
-    return treeNode;
+  if (task.ancestry.filter((id: string) => id === targetNode.id).length > 100) {
+    return { treeNode, nextTasks: [] };
   }
 
-  const nextAncestry = [...ancestry, targetNode.id];
+  const nextAncestry = [...task.ancestry, targetNode.id];
+  const nextTasks: PendingTransferTask[] = [];
 
   if (targetType === "consumer") {
     treeNode.skipWithdraw = false;
-    const limit = resolveEdgeValue(edge, Array.from(ctx.graph.edges.values()), Array.from(ctx.graph.nodes.values()));
-    const cappedAmount = Math.min(incomingAmount, Math.max(1, Math.floor(limit)));
-    treeNode.amount = cappedAmount;
-    return treeNode;
+    return { treeNode, nextTasks };
   }
 
-  if (targetType === "delay") {
-    return treeNode;
-  }
-
-  if (targetType === "end") {
-    return treeNode;
+  if (targetType === "delay" || targetType === "end") {
+    return { treeNode, nextTasks };
   }
 
   if (targetType === "converter") {
     const outgoingEdges = getOutgoingEdges(ctx, targetNode.id).filter(e => !isModifierEdge(e) && !isTriggerEdge(e));
-    const childTrees: TransferTreeNode[] = [];
-
     for (const outEdge of outgoingEdges) {
-      const outAmount = getConverterOutgoingAmountForEdge(targetNode, edge, outEdge, incomingAmount, ctx);
+      const outAmount = getConverterOutgoingAmountForEdge(targetNode, edge, outEdge, task.amount, ctx);
       if (outAmount > 0) {
         const targetChild = ctx.graph.nodes.get(outEdge.target);
         if (targetChild) {
-          const subtree = buildSubtreeForEdge(
-            targetNode,
-            targetChild,
-            outEdge,
-            outAmount,
-            priority,
-            ctx,
-            nextAncestry,
-            currentPath
-          );
-          if (subtree) childTrees.push(subtree);
+          nextTasks.push({
+            sourceId: targetNode.id,
+            targetId: targetChild.id,
+            edgeId: outEdge.id,
+            amount: outAmount,
+            priority: task.priority,
+            skipWithdraw: false,
+            isTrigger: false,
+            depth: task.depth + 1,
+            ancestry: nextAncestry,
+            path: task.path,
+            parentTreeId: treeNode.id,
+          });
         }
       }
     }
-
     const triggerEdges = getOutgoingEdges(ctx, targetNode.id).filter(isTriggerEdge);
     for (const trigEdge of triggerEdges) {
-      const targetChild = ctx.graph.nodes.get(trigEdge.target);
-      if (targetChild) {
-        const subtree = buildSubtreeForEdge(
-          targetNode,
-          targetChild,
-          trigEdge,
-          1,
-          priority,
-          ctx,
-          nextAncestry,
-          currentPath
-        );
-        if (subtree) childTrees.push(subtree);
-      }
+       const targetChild = ctx.graph.nodes.get(trigEdge.target);
+       if (targetChild) {
+         nextTasks.push({
+            sourceId: targetNode.id,
+            targetId: targetChild.id,
+            edgeId: trigEdge.id,
+            amount: 1,
+            priority: task.priority,
+            skipWithdraw: true,
+            isTrigger: true,
+            depth: task.depth + 1,
+            ancestry: nextAncestry,
+            path: task.path,
+            parentTreeId: treeNode.id,
+          });
+       }
     }
-
-    treeNode.children = childTrees;
-    return treeNode;
+    return { treeNode, nextTasks };
   }
 
-  let outgoingAmount = incomingAmount;
-
   if (targetType === "trigger") {
-    const childTrees: TransferTreeNode[] = [];
-
-    // 1. Physical outgoing trigger edges
     const triggerEdges = getOutgoingEdges(ctx, targetNode.id);
     for (const trigEdge of triggerEdges) {
       if (isProbabilisticEdge(trigEdge)) {
@@ -26879,340 +26121,45 @@ function buildSubtreeForEdge(
       }
       const targetChild = ctx.graph.nodes.get(trigEdge.target);
       if (targetChild) {
-        const subtree = buildSubtreeForEdge(
-          targetNode,
-          targetChild,
-          trigEdge,
-          1,
-          priority,
-          ctx,
-          nextAncestry,
-          currentPath
-        );
-        if (subtree) childTrees.push(subtree);
+        nextTasks.push({
+          sourceId: targetNode.id,
+          targetId: targetChild.id,
+          edgeId: trigEdge.id,
+          amount: 1,
+          priority: task.priority,
+          skipWithdraw: true,
+          isTrigger: true,
+          depth: task.depth + 1,
+          ancestry: nextAncestry,
+          path: task.path,
+          parentTreeId: treeNode.id,
+        });
       }
     }
 
-    // 2. Virtual connections via triggerEvent matching
     const targetNodeId = targetNode.data?.triggerEvent;
     if (typeof targetNodeId === "string" && targetNodeId.trim() !== "") {
       const targetSourceNode = ctx.graph.nodes.get(targetNodeId);
       if (targetSourceNode && getNodeType(targetSourceNode) === "source") {
         const isDeterministic = String(targetSourceNode.data?.distributionType ?? "temporal").toLowerCase() === "deterministic";
         if (isDeterministic) {
-          const generatedTrees = buildSourceGenerationTrees(targetSourceNode, priority, ctx, nextAncestry, currentPath);
-          childTrees.push(...generatedTrees);
+          nextTasks.push(...generateTasksFromSource(targetSourceNode, task.priority, ctx, nextAncestry, task.path, task.depth + 1, treeNode.id));
         }
       }
     }
-
-    treeNode.children = childTrees;
-    return treeNode;
+    return { treeNode, nextTasks };
   }
 
   if (targetType === "source") {
-    // A source triggered by a trigger edge evaluates its generation logic immediately!
-    const childTrees = buildSourceGenerationTrees(targetNode, priority, ctx, nextAncestry, currentPath);
-    treeNode.children = childTrees;
-    return treeNode;
+    nextTasks.push(...generateTasksFromSource(targetNode, task.priority, ctx, nextAncestry, task.path, task.depth + 1, treeNode.id));
+    return { treeNode, nextTasks };
   }
 
-  const childTrees = buildOutgoingTreesFromNode(
-    targetNode,
-    outgoingAmount,
-    priority,
-    ctx,
-    nextAncestry,
-    currentPath,
-  );
-
-  treeNode.children = childTrees;
-  return treeNode;
+  nextTasks.push(...generateTasksFromNode(targetNode, task.amount, task.priority, ctx, nextAncestry, task.path, task.depth + 1, treeNode.id));
+  return { treeNode, nextTasks };
 }
 
-function buildOutgoingTreesFromNode(
-  sourceNode: SimNode,
-  amount: number,
-  priority: TreeNodePriority,
-  ctx: EngineTreeBuildContext,
-  ancestry: string[],
-  path: string,
-): TransferTreeNode[] {
-  const outgoingEdges = getOutgoingEdges(ctx, sourceNode.id);
-  if (outgoingEdges.length === 0) return [];
 
-  const allocations = buildOutgoingAllocations(
-    sourceNode,
-    amount,
-    ctx,
-    outgoingEdges,
-  );
-
-  // Group allocations by edge id and sum amounts
-  const edgeAmountMap = new Map<string, number>();
-  for (const alloc of allocations) {
-    const existing = edgeAmountMap.get(alloc.edge.id) ?? 0;
-    edgeAmountMap.set(alloc.edge.id, existing + alloc.amount);
-  }
-
-  const trees: TransferTreeNode[] = [];
-  for (const [edgeId, totalAmount] of edgeAmountMap.entries()) {
-    const edge = outgoingEdges.find(e => e.id === edgeId);
-    if (!edge) continue;
-    const targetNode = ctx.graph.nodes.get(edge.target);
-    if (!targetNode) continue;
-    // For consumers, cap the total amount *before* building the subtree
-    let finalAmount = totalAmount;
-    if (getNodeType(targetNode) === "consumer") {
-      const limit = resolveEdgeValue(edge, Array.from(ctx.graph.edges.values()), Array.from(ctx.graph.nodes.values()));
-      finalAmount = Math.min(totalAmount, Math.max(1, Math.floor(limit)));
-    }
-
-    const subtree = buildSubtreeForEdge(
-      sourceNode,
-      targetNode,
-      edge,
-      finalAmount,
-      priority,
-      ctx,
-      ancestry,
-      path,
-    );
-    if (subtree) trees.push(subtree);
-  }
-  return trees;
-}
-
-function buildSourceRoots(
-  node: SimNode,
-  amount: number,
-  priority: TreeNodePriority,
-  ctx: EngineTreeBuildContext,
-): TransferTreeNode[] {
-  if (amount <= 0) return [];
-  return buildOutgoingTreesFromNode(
-    node,
-    amount,
-    priority,
-    ctx,
-    [node.id],
-    `root:${node.id}`,
-  );
-}
-
-export function findRootSources(
-  nodes: SimNode[],
-  edges: SimEdge[],
-  nodeStates: Map<string, NodeState>,
-): SimNode[] {
-  const incomingByNode = new Map<string, number>();
-  for (const edge of edges) {
-    incomingByNode.set(edge.target, (incomingByNode.get(edge.target) ?? 0) + 1);
-  }
-
-  return nodes.filter((node) => {
-    const type = getNodeType(node);
-    if (type === "source") return true;
-    if (type !== "pool") return false;
-
-    if ((incomingByNode.get(node.id) ?? 0) > 0) return false;
-
-    const state = nodeStates.get(node.id);
-    const value = getPoolStateValue(node, state);
-    const outgoing = edges.filter(e => e.source === node.id && !isTriggerEdge(e) && !isModifierEdge(e));
-    const totalDesired = outgoing.reduce((sum, e) => sum + resolveEdgeValue(e, edges, nodes), 0);
-    return (totalDesired > 0 && value > 0);
-  });
-}
-
-export function buildTransferTree(
-  targetNode: SimNode,
-  incomingAmount: number,
-  ctx: EngineTreeBuildContext,
-  sourceNode: SimNode,
-  edge: SimEdge,
-  priority: TreeNodePriority,
-  path = "root",
-  ancestry: string[] = [sourceNode.id],
-): TransferTreeNode | null {
-  return buildSubtreeForEdge(
-    sourceNode,
-    targetNode,
-    edge,
-    incomingAmount,
-    priority,
-    ctx,
-    ancestry,
-    path,
-  );
-}
-
-/**
- * Applies all modifiers (edges with edgeSubtype === 'modifier') to the entire graph.
- * Called once before building transfer trees.
- */
-function applyAllModifierEdges(ctx: EngineTreeBuildContext): void {
-  for (const node of ctx.graph.nodes.values()) {
-    const outgoingEdges = getOutgoingEdges(ctx, node.id);
-    const modifierEdges = outgoingEdges.filter(isModifierEdge);
-    for (const edge of modifierEdges) {
-      applyModifierEdge(node, edge, ctx);
-    }
-  }
-}
-
-export function buildSourceGenerationTrees(
-  node: SimNode,
-  priority: TreeNodePriority,
-  ctx: EngineTreeBuildContext,
-  ancestry: string[],
-  path: string
-): TransferTreeNode[] {
-  const trees: TransferTreeNode[] = [];
-  const outgoingEdges = getOutgoingEdges(ctx, node.id);
-  const resourceEdges = outgoingEdges.filter(e => {
-    const targetNode = ctx.graph.nodes.get(e.target);
-    const targetIsTrigger = targetNode && getNodeType(targetNode) === "trigger";
-    return !isTriggerEdge(e) && !targetIsTrigger && !isModifierEdge(e);
-  });
-  const triggerEdges = outgoingEdges.filter(e => {
-    const targetNode = ctx.graph.nodes.get(e.target);
-    return isTriggerEdge(e) || (targetNode && getNodeType(targetNode) === "trigger");
-  });
-
-  for (const edge of resourceEdges) {
-    if (isProbabilisticEdge(edge)) {
-      const prob = getEdgeWeight(edge);
-      if (getRandom(ctx) > prob) {
-        ctx.missedEdges?.push(edge.id);
-        continue;
-      }
-    }
-
-    const amount = getEdgeGenerationAmount(node, edge, ctx);
-    if (amount > 0) {
-      const targetNode = ctx.graph.nodes.get(edge.target);
-      if (targetNode) {
-        const subtree = buildSubtreeForEdge(
-          node,
-          targetNode,
-          edge,
-          amount,
-          priority,
-          ctx,
-          ancestry,
-          path
-        );
-        if (subtree) trees.push(subtree);
-      }
-    }
-  }
-  for (const edge of triggerEdges) {
-    if (isProbabilisticEdge(edge)) {
-      const prob = getEdgeWeight(edge);
-      if (getRandom(ctx) > prob) {
-        ctx.missedEdges?.push(edge.id);
-        continue;
-      }
-    }
-    const targetNode = ctx.graph.nodes.get(edge.target);
-    if (targetNode) {
-      const subtree = buildSubtreeForEdge(node, targetNode, edge, 1, priority, ctx, ancestry, path);
-      if (subtree) trees.push(subtree);
-    }
-  }
-
-  return trees;
-}
-
-export function buildTransferForest(ctx: EngineTreeBuildContext): TransferTreeNode[] {
-  applyAllModifierEdges(ctx);
-  const trees: TransferTreeNode[] = [];
-
-  for (const node of ctx.graph.nodes.values()) {
-    const type = getNodeType(node);
-    const state = ctx.nodeStates.get(node.id);
-
-    if (type === "delay") {
-      const delayState = state && state.type === "delay" ? state : undefined;
-      if (delayState) {
-        delayState.buffer.forEach((entry: any) => {
-          if (entry.remainingSteps <= 0 && entry.amount > 0) {
-            const amount = clampInt(entry.amount);
-            if (amount > 0) {
-              const sourceTrees = buildSourceRoots(node, amount, 2, ctx);
-              for (const tree of sourceTrees) {
-                tree.bufferEntryId = entry.id; // ← carry the entry id
-              }
-              trees.push(...sourceTrees);
-            }
-          }
-        });
-      }
-      continue;
-    }
-
-    if (type === "source") {
-      const hasIncomingTrigger = (ctx.graph.incoming.get(node.id) ?? []).some(edgeId => {
-        const edge = ctx.graph.edges.get(edgeId);
-        return edge ? isTriggerEdge(edge) : false;
-      });
-      const isEvent = String(node.data?.distributionType ?? "temporal").toLowerCase() === "deterministic";
-
-      if (hasIncomingTrigger || isEvent) {
-        continue; // Will be triggered passively
-      }
-
-      const generatedTrees = buildSourceGenerationTrees(node, 0, ctx, [node.id], `root:${node.id}`);
-      trees.push(...generatedTrees);
-      continue;
-    }
-
-    if (type === "pool") {
-      // Only treat as root if it has no incoming edges.
-      const hasIncoming = (ctx.graph.incoming.get(node.id)?.length ?? 0) > 0;
-      if (hasIncoming) continue; // will be reached via incoming transfer
-
-      const outgoingEdges = getOutgoingEdges(ctx, node.id);
-      const currentValue = getPoolStateValue(node, state);
-      if (currentValue > 0) {
-        const priority = findRootPriorityForPool(node, state, ctx);
-        const allocations = buildOutgoingAllocations(node, currentValue, ctx, outgoingEdges);
-        for (const alloc of allocations) {
-          if (alloc.amount > 0) {
-            const targetNode = ctx.graph.nodes.get(alloc.edge.target);
-            if (targetNode) {
-              const subtree = buildSubtreeForEdge(
-                node,
-                targetNode,
-                alloc.edge,
-                alloc.amount,
-                priority,
-                ctx,
-                [node.id],
-                `root:${node.id}`
-              );
-              if (subtree) trees.push(subtree);
-            }
-          }
-        }
-      }
-      continue;
-    }
-  }
-
-  return trees;
-}
-
-function findRootPriorityForPool(
-  node: SimNode,
-  state: NodeState | undefined,
-  ctx: EngineTreeBuildContext,
-): TreeNodePriority {
-  const outgoingEdges = getOutgoingEdges(ctx, node.id);
-  const hasConditional = outgoingEdges.some(isConditionalEdge);
-  return hasConditional ? 1 : 2;
-}
 
 export function groupTreesByPriority(
   trees: TransferTreeNode[],
@@ -27239,380 +26186,6 @@ export function groupTreesByPriority(
 ```
 
 
-## packages\simulation-engine\src\tree\tree-engine.js
-
-```js
-"use strict";
-var __assign = (this && this.__assign) || function () {
-    __assign = Object.assign || function(t) {
-        for (var s, i = 1, n = arguments.length; i < n; i++) {
-            s = arguments[i];
-            for (var p in s) if (Object.prototype.hasOwnProperty.call(s, p))
-                t[p] = s[p];
-        }
-        return t;
-    };
-    return __assign.apply(this, arguments);
-};
-var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, generator) {
-    function adopt(value) { return value instanceof P ? value : new P(function (resolve) { resolve(value); }); }
-    return new (P || (P = Promise))(function (resolve, reject) {
-        function fulfilled(value) { try { step(generator.next(value)); } catch (e) { reject(e); } }
-        function rejected(value) { try { step(generator["throw"](value)); } catch (e) { reject(e); } }
-        function step(result) { result.done ? resolve(result.value) : adopt(result.value).then(fulfilled, rejected); }
-        step((generator = generator.apply(thisArg, _arguments || [])).next());
-    });
-};
-var __generator = (this && this.__generator) || function (thisArg, body) {
-    var _ = { label: 0, sent: function() { if (t[0] & 1) throw t[1]; return t[1]; }, trys: [], ops: [] }, f, y, t, g = Object.create((typeof Iterator === "function" ? Iterator : Object).prototype);
-    return g.next = verb(0), g["throw"] = verb(1), g["return"] = verb(2), typeof Symbol === "function" && (g[Symbol.iterator] = function() { return this; }), g;
-    function verb(n) { return function (v) { return step([n, v]); }; }
-    function step(op) {
-        if (f) throw new TypeError("Generator is already executing.");
-        while (g && (g = 0, op[0] && (_ = 0)), _) try {
-            if (f = 1, y && (t = op[0] & 2 ? y["return"] : op[0] ? y["throw"] || ((t = y["return"]) && t.call(y), 0) : y.next) && !(t = t.call(y, op[1])).done) return t;
-            if (y = 0, t) op = [op[0] & 2, t.value];
-            switch (op[0]) {
-                case 0: case 1: t = op; break;
-                case 4: _.label++; return { value: op[1], done: false };
-                case 5: _.label++; y = op[1]; op = [0]; continue;
-                case 7: op = _.ops.pop(); _.trys.pop(); continue;
-                default:
-                    if (!(t = _.trys, t = t.length > 0 && t[t.length - 1]) && (op[0] === 6 || op[0] === 2)) { _ = 0; continue; }
-                    if (op[0] === 3 && (!t || (op[1] > t[0] && op[1] < t[3]))) { _.label = op[1]; break; }
-                    if (op[0] === 6 && _.label < t[1]) { _.label = t[1]; t = op; break; }
-                    if (t && _.label < t[2]) { _.label = t[2]; _.ops.push(op); break; }
-                    if (t[2]) _.ops.pop();
-                    _.trys.pop(); continue;
-            }
-            op = body.call(thisArg, _);
-        } catch (e) { op = [6, e]; y = 0; } finally { f = t = 0; }
-        if (op[0] & 5) throw op[1]; return { value: op[0] ? op[1] : void 0, done: true };
-    }
-};
-var __spreadArray = (this && this.__spreadArray) || function (to, from, pack) {
-    if (pack || arguments.length === 2) for (var i = 0, l = from.length, ar; i < l; i++) {
-        if (ar || !(i in from)) {
-            if (!ar) ar = Array.prototype.slice.call(from, 0, i);
-            ar[i] = from[i];
-        }
-    }
-    return to.concat(ar || Array.prototype.slice.call(from));
-};
-Object.defineProperty(exports, "__esModule", { value: true });
-exports.TreeBasedEngine = void 0;
-var graph_1 = require("../core/graph");
-var utils_1 = require("../utils");
-var tree_builder_service_1 = require("./tree-builder.service");
-var tree_executor_service_1 = require("./tree-executor.service");
-function createDefaultState(node) {
-    var _a, _b, _c;
-    var type = (0, utils_1.getNodeType)(node);
-    if (type === "pool") {
-        var value = typeof ((_a = node.data) === null || _a === void 0 ? void 0 : _a.value) === "number"
-            ? node.data.value
-            : typeof ((_b = node.data) === null || _b === void 0 ? void 0 : _b.initialValue) === "number"
-                ? node.data.initialValue
-                : 0;
-        return { type: "pool", value: (0, utils_1.clampInt)(value) };
-    }
-    if (type === "delay") {
-        var buffer = Array.isArray((_c = node.data) === null || _c === void 0 ? void 0 : _c.buffer) ? node.data.buffer : [];
-        return { type: "delay", buffer: buffer };
-    }
-    return { type: "default" };
-}
-function mergeStates(existing, nodes) {
-    var next = new Map();
-    for (var _i = 0, nodes_1 = nodes; _i < nodes_1.length; _i++) {
-        var node = nodes_1[_i];
-        var current = existing.get(node.id);
-        if (current) {
-            next.set(node.id, current);
-        }
-        else {
-            next.set(node.id, createDefaultState(node));
-        }
-    }
-    return next;
-}
-function buildStateSnapshot(nodes, edges) {
-    return (0, graph_1.buildGraph)(nodes, edges);
-}
-function getReadyDelayCount(state) {
-    if (!state || state.type !== "delay")
-        return 0;
-    return state.buffer.filter(function (entry) { return entry.remainingSteps <= 0 && entry.amount > 0; }).length;
-}
-/**
- * Checks whether the node data has changed in a way that requires updating its state.
- */
-function hasNodeDataChanged(oldNode, newNode) {
-    if (!oldNode)
-        return true; // new node
-    var oldData = oldNode.data;
-    var newData = newNode.data;
-    // For pools, compare initialValue and value
-    var nodeType = (0, utils_1.getNodeType)(newNode);
-    if (nodeType === "pool") {
-        if (oldData.initialValue !== newData.initialValue)
-            return true;
-        if (oldData.value !== newData.value)
-            return true;
-    }
-    return false;
-}
-/**
- * Updates the node state based on new data.
- * For pools: if initialValue changed -> set value = initialValue.
- * If value changed (from UI) -> set value = new value.
- */
-function updateNodeState(oldState, newNode, keepOldValue) {
-    var _a, _b;
-    if (keepOldValue === void 0) { keepOldValue = false; }
-    var nodeType = (0, utils_1.getNodeType)(newNode);
-    if (nodeType === "pool") {
-        var initialValue = typeof ((_a = newNode.data) === null || _a === void 0 ? void 0 : _a.initialValue) === "number"
-            ? newNode.data.initialValue
-            : 0;
-        var newValue = initialValue;
-        // If we want to keep the old value (e.g., during a normal graph update without changes)
-        if (keepOldValue && oldState && oldState.type === "pool") {
-            newValue = oldState.value;
-        }
-        // If node data has explicit value (from UI) - use it
-        if (typeof ((_b = newNode.data) === null || _b === void 0 ? void 0 : _b.value) === "number" && newNode.data.value !== newValue) {
-            newValue = newNode.data.value;
-        }
-        return { type: "pool", value: (0, utils_1.clampInt)(newValue) };
-    }
-    if (nodeType === "delay") {
-        if (oldState && oldState.type === "delay")
-            return oldState;
-        return { type: "delay", buffer: [] };
-    }
-    return { type: "default" };
-}
-var TreeBasedEngine = /** @class */ (function () {
-    function TreeBasedEngine(nodes, edges, options) {
-        var _this = this;
-        var _a;
-        this.nodeStates = new Map();
-        this.time = 0;
-        this.pendingEvents = [];
-        this.prevNodesMap = new Map(); // keep previous nodes
-        this.observers = [];
-        this.builder = new tree_builder_service_1.TreeBuilderService();
-        this.executor = new tree_executor_service_1.TreeExecutorService();
-        this.graph = buildStateSnapshot(nodes, edges);
-        this.nodeStates = new Map(nodes.map(function (node) { return [node.id, createDefaultState(node)]; }));
-        nodes.forEach(function (node) { return _this.prevNodesMap.set(node.id, __assign({}, node)); });
-        this.commitStore = options === null || options === void 0 ? void 0 : options.commitStore;
-        this.random = (_a = options === null || options === void 0 ? void 0 : options.random) !== null && _a !== void 0 ? _a : Math.random;
-    }
-    /**
-     * Synchronizes pool values with their initialValue.
-     * Called before building transfer trees at each step.
-     */
-    TreeBasedEngine.prototype.syncInitialValues = function () {
-        var _a;
-        for (var _i = 0, _b = this.graph.nodes.values(); _i < _b.length; _i++) {
-            var node = _b[_i];
-            if ((0, utils_1.getNodeType)(node) !== "pool")
-                continue;
-            var initialValue = (_a = node.data) === null || _a === void 0 ? void 0 : _a.initialValue;
-            if (typeof initialValue !== "number" || isNaN(initialValue))
-                continue;
-            var state = this.nodeStates.get(node.id);
-            if (!state || state.type !== "pool")
-                continue;
-            var currentValue = (0, utils_1.clampInt)(state.value);
-            var targetValue = (0, utils_1.clampInt)(initialValue);
-            if (currentValue !== targetValue) {
-                state.value = targetValue;
-                this.nodeStates.set(node.id, state);
-                this.commitNodePatch(node.id, {
-                    value: targetValue,
-                    label: String(targetValue),
-                });
-            }
-        }
-    };
-    TreeBasedEngine.prototype.updateGraph = function (nodes, edges) {
-        var _this = this;
-        // Keep a copy of old nodes before updating the graph
-        var oldNodesMap = new Map(this.prevNodesMap);
-        // Build new graph
-        var newGraph = buildStateSnapshot(nodes, edges);
-        // Update states
-        var newStates = new Map();
-        for (var _i = 0, nodes_2 = nodes; _i < nodes_2.length; _i++) {
-            var newNode = nodes_2[_i];
-            var oldNode = oldNodesMap.get(newNode.id);
-            var changed = hasNodeDataChanged(oldNode, newNode);
-            var oldState = this.nodeStates.get(newNode.id);
-            if (!oldState || changed) {
-                // New node or data changed - create state based on new data
-                newStates.set(newNode.id, updateNodeState(oldState, newNode, false));
-            }
-            else {
-                // Data did not change - keep current state
-                newStates.set(newNode.id, oldState);
-            }
-        }
-        // Update fields
-        this.graph = newGraph;
-        this.nodeStates = newStates;
-        // Save current nodes for future comparison
-        this.prevNodesMap.clear();
-        nodes.forEach(function (node) { return _this.prevNodesMap.set(node.id, __assign({}, node)); });
-    };
-    TreeBasedEngine.prototype.getTime = function () {
-        return this.time;
-    };
-    TreeBasedEngine.prototype.getNodeState = function (nodeId) {
-        return this.nodeStates.get(nodeId);
-    };
-    TreeBasedEngine.prototype.setNodeState = function (nodeId, state) {
-        this.nodeStates.set(nodeId, state);
-    };
-    TreeBasedEngine.prototype.getAllNodeStates = function () {
-        return this.nodeStates;
-    };
-    TreeBasedEngine.prototype.addObserver = function (observer) {
-        if (!this.observers.includes(observer)) {
-            this.observers.push(observer);
-        }
-    };
-    TreeBasedEngine.prototype.removeObserver = function (observer) {
-        this.observers = this.observers.filter(function (o) { return o !== observer; });
-    };
-    TreeBasedEngine.prototype.pushEvent = function (event) {
-        this.pendingEvents.push(event);
-        this.observers.forEach(function (observer) {
-            var _a;
-            (_a = observer.onEventPushed) === null || _a === void 0 ? void 0 : _a.call(observer, event);
-        });
-    };
-    TreeBasedEngine.prototype.commitNodePatch = function (nodeId, data) {
-        var _a;
-        void ((_a = this.commitStore) === null || _a === void 0 ? void 0 : _a.call(this, nodeId, data));
-        this.pushEvent({
-            type: "NODE_UPDATED",
-            nodeId: nodeId,
-            data: data,
-        });
-        this.observers.forEach(function (observer) {
-            var _a;
-            (_a = observer.onNodeUpdated) === null || _a === void 0 ? void 0 : _a.call(observer, nodeId, data);
-        });
-    };
-    TreeBasedEngine.prototype.getNode = function (nodeId) {
-        return this.graph.nodes.get(nodeId);
-    };
-    TreeBasedEngine.prototype.getEdge = function (edgeId) {
-        return this.graph.edges.get(edgeId);
-    };
-    TreeBasedEngine.prototype.getEdges = function () {
-        return Array.from(this.graph.edges.values());
-    };
-    TreeBasedEngine.prototype.getNodes = function () {
-        return Array.from(this.graph.nodes.values());
-    };
-    TreeBasedEngine.prototype.getDelayBuffer = function (state) {
-        return state && state.type === "delay" ? state : undefined;
-    };
-    TreeBasedEngine.prototype.getBehaviorContext = function () {
-        var _this = this;
-        return {
-            getNode: function (id) { return _this.getNode(id); },
-            getNodeState: function (id) { return _this.getNodeState(id); },
-            setNodeState: function (id, state) { return _this.setNodeState(id, state); },
-            commitNodePatch: function (id, data) { return _this.commitNodePatch(id, data); },
-            pushEvent: function (event) { return _this.pushEvent(event); },
-        };
-    };
-    TreeBasedEngine.prototype.collectRootTrees = function (missedEdges) {
-        var ctx = {
-            graph: this.graph,
-            nodeStates: this.nodeStates,
-            time: this.time,
-            random: this.random,
-            commitStore: this.commitStore,
-            missedEdges: missedEdges,
-        };
-        return this.builder.buildForest(ctx);
-    };
-    TreeBasedEngine.prototype.step = function () {
-        var missedEdges = [];
-        var trees = this.collectRootTrees(missedEdges);
-        var groups = this.builder.groupTrees(trees);
-        return {
-            trees: trees,
-            groups: groups,
-            processedTrees: trees.length,
-            events: [],
-            time: this.time,
-            missedEdges: missedEdges,
-        };
-    };
-    TreeBasedEngine.prototype.consumeEvents = function () {
-        var events = __spreadArray([], this.pendingEvents, true);
-        this.pendingEvents = [];
-        return events;
-    };
-    TreeBasedEngine.prototype.advanceTime = function () {
-        this.time += 1;
-        for (var _i = 0, _a = this.graph.nodes.values(); _i < _a.length; _i++) {
-            var node = _a[_i];
-            var state = this.nodeStates.get(node.id);
-            if (!state || state.type !== "delay")
-                continue;
-            state.buffer = state.buffer.map(function (entry) {
-                return entry.remainingSteps > 0
-                    ? __assign(__assign({}, entry), { remainingSteps: entry.remainingSteps - 1 }) : entry;
-            });
-            this.nodeStates.set(node.id, state);
-            var readyCount = getReadyDelayCount(state);
-            if (readyCount > 0) {
-                this.commitNodePatch(node.id, {
-                    buffer: state.buffer,
-                    bufferSize: state.buffer.length,
-                    readyCount: readyCount,
-                });
-            }
-        }
-    };
-    TreeBasedEngine.prototype.withdrawUnit = function (sourceNodeId, amount, bufferEntryId) {
-        if (amount === void 0) { amount = 1; }
-        this.executor.withdrawUnit(this.getBehaviorContext(), sourceNodeId, amount, bufferEntryId);
-    };
-    TreeBasedEngine.prototype.depositUnit = function (targetNodeId, amount, context) {
-        if (amount === void 0) { amount = 1; }
-        this.executor.depositUnit(this.getBehaviorContext(), targetNodeId, amount, context);
-    };
-    TreeBasedEngine.prototype.finalizeTree = function (tree) {
-        return __awaiter(this, void 0, void 0, function () {
-            return __generator(this, function (_a) {
-                return [2 /*return*/, this.executor.finalizeTree(this.getBehaviorContext(), tree)];
-            });
-        });
-    };
-    TreeBasedEngine.prototype.commitTree = function (tree) {
-        return this.finalizeTree(tree);
-    };
-    TreeBasedEngine.prototype.executeTree = function (tree) {
-        this.executor.executeTree(this.getBehaviorContext(), tree);
-    };
-    TreeBasedEngine.prototype.executeTrees = function (trees) {
-        this.executor.executeTrees(this.getBehaviorContext(), trees);
-    };
-    return TreeBasedEngine;
-}());
-exports.TreeBasedEngine = TreeBasedEngine;
-```
-
-
 ## packages\simulation-engine\src\tree\tree-engine.ts
 
 ```ts
@@ -27634,6 +26207,8 @@ import {
   TreeEngineOptions,
   TransferTreeNode,
   TreeStoreCommitCallback,
+  SimulationStepRequest,
+  PendingTransferTask,
 } from "./tree-types";
 import { NodeBehaviorEngineContext } from "./strategies/node-behavior.interface";
 import { NodeBehaviorRegistry } from "./strategies/behavior-registry";
@@ -27901,7 +26476,14 @@ updateGraph(nodes: SimNode[], edges: SimEdge[]): void {
     };
   }
 
-  collectRootTrees(missedEdges: string[]): TransferTreeNode[] {
+  
+  step(request?: SimulationStepRequest): StepResult {
+    const missedEdges: string[] = [];
+    const mode = request?.mode || 'turn';
+    const limit = request?.limit || (mode === 'micro' ? 1 : 100);
+    
+    let pendingTasks = request?.pendingTasks ? [...request.pendingTasks] : [];
+    
     const ctx: EngineTreeBuildContext = {
       graph: this.graph,
       nodeStates: this.nodeStates,
@@ -27909,27 +26491,68 @@ updateGraph(nodes: SimNode[], edges: SimEdge[]): void {
       random: this.random,
       commitStore: this.commitStore,
       missedEdges,
+      gateWaveSelections: new Map(),
     };
 
-    return this.builder.buildForest(ctx);
-  }
+    if (pendingTasks.length === 0) {
+      this.advanceTime();
+      ctx.time = this.time;
+    }
+    
+    // Always generate root tasks — pools need to react to state changes
+    // from the previous micro-step (e.g., SIG_ACQUIRE_A becoming > 0)
+    const rootTasks = this.builder.generateRootTasks(ctx);
+    
+    // Merge: pending tasks first, then any new root tasks that aren't duplicates
+    const pendingSourceIds = new Set(pendingTasks.map(t => t.sourceId));
+    for (const rt of rootTasks) {
+      if (!pendingSourceIds.has(rt.sourceId)) {
+        pendingTasks.push(rt);
+      }
+    }
 
-  step(): StepResult {
-    const missedEdges: string[] = [];
-    const trees = this.collectRootTrees(missedEdges);
-    const groups = this.builder.groupTrees(trees);
+    const allTrees = new Map<string, TransferTreeNode>();
+    const rootTrees: TransferTreeNode[] = [];
+    let iterations = 0;
+    
+    if (pendingTasks.length > 0) {
+      const waveTasks = [...pendingTasks];
+      pendingTasks = [];
+      const waveTrees: TransferTreeNode[] = [];
+      
+      for (const task of waveTasks) {
+        const { treeNode, nextTasks } = this.builder.processWaveTask(task, ctx);
+        if (treeNode) {
+           allTrees.set(treeNode.id, treeNode);
+           waveTrees.push(treeNode);
+           if (task.parentTreeId) {
+             const parent = allTrees.get(task.parentTreeId);
+             if (parent) {
+               parent.children.push(treeNode);
+             } else {
+               rootTrees.push(treeNode);
+             }
+           } else {
+             rootTrees.push(treeNode);
+           }
+        }
+        pendingTasks.push(...nextTasks);
+      }
+    }
+
+    const groups = this.builder.groupTrees(rootTrees);
 
     return {
-      trees,
+      trees: rootTrees,
       groups,
-      processedTrees: trees.length,
+      processedTrees: rootTrees.length,
       events: [],
       time: this.time,
       missedEdges,
+      pendingTasks,
     };
   }
-
-  consumeEvents(): TreeCommitEvent[] {
+consumeEvents(): TreeCommitEvent[] {
     const events = [...this.pendingEvents];
     this.pendingEvents = [];
     return events;
@@ -27976,6 +26599,18 @@ updateGraph(nodes: SimNode[], edges: SimEdge[]): void {
     this.executor.depositUnit(this.getBehaviorContext(), targetNodeId, amount, context);
   }
 
+  public peekRootTasks(): PendingTransferTask[] {
+    const ctx: EngineTreeBuildContext = {
+      graph: this.graph,
+      nodeStates: this.nodeStates,
+      time: this.time,
+      random: this.random,
+      commitStore: this.commitStore,
+      gateWaveSelections: new Map(),
+    };
+    return this.builder.generateRootTasks(ctx);
+  }
+
   async finalizeTree(tree: TransferTreeNode): Promise<TreeCommitEvent[]> {
     return this.executor.finalizeTree(this.getBehaviorContext(), tree);
   }
@@ -27992,149 +26627,6 @@ updateGraph(nodes: SimNode[], edges: SimEdge[]): void {
     this.executor.executeTrees(this.getBehaviorContext(), trees);
   }
 }
-```
-
-
-## packages\simulation-engine\src\tree\tree-executor.service.js
-
-```js
-"use strict";
-var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, generator) {
-    function adopt(value) { return value instanceof P ? value : new P(function (resolve) { resolve(value); }); }
-    return new (P || (P = Promise))(function (resolve, reject) {
-        function fulfilled(value) { try { step(generator.next(value)); } catch (e) { reject(e); } }
-        function rejected(value) { try { step(generator["throw"](value)); } catch (e) { reject(e); } }
-        function step(result) { result.done ? resolve(result.value) : adopt(result.value).then(fulfilled, rejected); }
-        step((generator = generator.apply(thisArg, _arguments || [])).next());
-    });
-};
-var __generator = (this && this.__generator) || function (thisArg, body) {
-    var _ = { label: 0, sent: function() { if (t[0] & 1) throw t[1]; return t[1]; }, trys: [], ops: [] }, f, y, t, g = Object.create((typeof Iterator === "function" ? Iterator : Object).prototype);
-    return g.next = verb(0), g["throw"] = verb(1), g["return"] = verb(2), typeof Symbol === "function" && (g[Symbol.iterator] = function() { return this; }), g;
-    function verb(n) { return function (v) { return step([n, v]); }; }
-    function step(op) {
-        if (f) throw new TypeError("Generator is already executing.");
-        while (g && (g = 0, op[0] && (_ = 0)), _) try {
-            if (f = 1, y && (t = op[0] & 2 ? y["return"] : op[0] ? y["throw"] || ((t = y["return"]) && t.call(y), 0) : y.next) && !(t = t.call(y, op[1])).done) return t;
-            if (y = 0, t) op = [op[0] & 2, t.value];
-            switch (op[0]) {
-                case 0: case 1: t = op; break;
-                case 4: _.label++; return { value: op[1], done: false };
-                case 5: _.label++; y = op[1]; op = [0]; continue;
-                case 7: op = _.ops.pop(); _.trys.pop(); continue;
-                default:
-                    if (!(t = _.trys, t = t.length > 0 && t[t.length - 1]) && (op[0] === 6 || op[0] === 2)) { _ = 0; continue; }
-                    if (op[0] === 3 && (!t || (op[1] > t[0] && op[1] < t[3]))) { _.label = op[1]; break; }
-                    if (op[0] === 6 && _.label < t[1]) { _.label = t[1]; t = op; break; }
-                    if (t && _.label < t[2]) { _.label = t[2]; _.ops.push(op); break; }
-                    if (t[2]) _.ops.pop();
-                    _.trys.pop(); continue;
-            }
-            op = body.call(thisArg, _);
-        } catch (e) { op = [6, e]; y = 0; } finally { f = t = 0; }
-        if (op[0] & 5) throw op[1]; return { value: op[0] ? op[1] : void 0, done: true };
-    }
-};
-Object.defineProperty(exports, "__esModule", { value: true });
-exports.TreeExecutorService = void 0;
-var behavior_registry_1 = require("./strategies/behavior-registry");
-var utils_1 = require("../utils");
-var TreeExecutorService = /** @class */ (function () {
-    function TreeExecutorService() {
-    }
-    TreeExecutorService.prototype.withdrawUnit = function (context, sourceNodeId, amount, bufferEntryId) {
-        if (amount === void 0) { amount = 1; }
-        var delta = (0, utils_1.clampInt)(amount);
-        if (delta <= 0)
-            return;
-        var node = context.getNode(sourceNodeId);
-        if (!node)
-            return;
-        var nodeType = (0, utils_1.getNodeType)(node);
-        var registry = behavior_registry_1.NodeBehaviorRegistry.getInstance();
-        var behavior = registry.getBehavior(nodeType);
-        if (behavior && behavior.withdraw) {
-            behavior.withdraw(context, sourceNodeId, delta, bufferEntryId);
-        }
-    };
-    TreeExecutorService.prototype.depositUnit = function (context, targetNodeId, amount, depositContext) {
-        if (amount === void 0) { amount = 1; }
-        var delta = (0, utils_1.clampInt)(amount);
-        if (delta <= 0)
-            return;
-        var targetNode = context.getNode(targetNodeId);
-        if (!targetNode)
-            return;
-        var targetType = (0, utils_1.getNodeType)(targetNode);
-        var registry = behavior_registry_1.NodeBehaviorRegistry.getInstance();
-        var behavior = registry.getBehavior(targetType);
-        if (behavior && behavior.deposit) {
-            behavior.deposit(context, targetNodeId, delta, depositContext);
-        }
-    };
-    TreeExecutorService.prototype.finalizeTree = function (context, tree) {
-        return __awaiter(this, void 0, void 0, function () {
-            var events, registry, walk;
-            return __generator(this, function (_a) {
-                events = [];
-                registry = behavior_registry_1.NodeBehaviorRegistry.getInstance();
-                walk = function (node) {
-                    var targetNode = context.getNode(node.targetId);
-                    if (!targetNode) {
-                        node.children.forEach(walk);
-                        return;
-                    }
-                    var nodeType = (0, utils_1.getNodeType)(targetNode);
-                    var behavior = registry.getBehavior(nodeType);
-                    if (behavior && behavior.finalize) {
-                        behavior.finalize(context, targetNode, events);
-                    }
-                    node.children.forEach(walk);
-                };
-                walk(tree);
-                events.push({
-                    type: "TREE_COMMITTED",
-                    treeId: tree.id,
-                    rootSourceId: tree.sourceId,
-                    rootTargetId: tree.targetId,
-                    amount: tree.amount,
-                });
-                events.forEach(function (event) {
-                    context.pushEvent(event);
-                });
-                return [2 /*return*/, events];
-            });
-        });
-    };
-    TreeExecutorService.prototype.executeTree = function (context, tree) {
-        var _this = this;
-        var _a;
-        if (!tree.skipWithdraw) {
-            this.withdrawUnit(context, tree.sourceId, tree.amount, tree.bufferEntryId);
-        }
-        var targetNode = context.getNode(tree.targetId);
-        var targetPoolId = undefined;
-        if (targetNode && (0, utils_1.getNodeType)(targetNode) === "consumer") {
-            var raw = (_a = targetNode.data) === null || _a === void 0 ? void 0 : _a.targetPoolId;
-            targetPoolId = typeof raw === "string" && raw.trim().length > 0 ? raw.trim() : undefined;
-        }
-        this.depositUnit(context, tree.targetId, tree.amount, {
-            sourceNodeId: tree.sourceId,
-            skipWithdraw: tree.skipWithdraw,
-            targetPoolId: targetPoolId,
-        });
-        void this.finalizeTree(context, tree);
-        if (tree.children) {
-            tree.children.forEach(function (child) { return _this.executeTree(context, child); });
-        }
-    };
-    TreeExecutorService.prototype.executeTrees = function (context, trees) {
-        var _this = this;
-        trees.forEach(function (tree) { return _this.executeTree(context, tree); });
-    };
-    return TreeExecutorService;
-}());
-exports.TreeExecutorService = TreeExecutorService;
 ```
 
 
@@ -28239,34 +26731,9 @@ export class TreeExecutorService {
     context: NodeBehaviorEngineContext,
     tree: TransferTreeNode
   ): void {
-    if (tree.isConditional) {
-      const sourceNode = context.getNode(tree.sourceId);
-      if (sourceNode && getNodeType(sourceNode) === "pool") {
-        const state = context.getNodeState(tree.sourceId);
-        let poolValue = 0;
-        if (state && state.type === "pool") {
-          poolValue = state.value;
-        } else {
-          poolValue = typeof sourceNode.data?.value === "number" ? sourceNode.data.value : 0;
-        }
-        
-        const dummyEdge = {
-          id: tree.edgeId,
-          source: tree.sourceId,
-          target: tree.targetId,
-          data: {
-            edgeSubtype: "conditional",
-            conditionOperator: tree.conditionOperator,
-            conditionValue: tree.conditionValue,
-          }
-        } as SimEdge;
+    // Condition evaluation for Pools is already handled by TreeBuilder during task generation
+    // Re-evaluating it here causes race conditions with other root tasks that might have mutated the state
 
-        if (!evaluateEdgeCondition(dummyEdge, poolValue, String(sourceNode.data?.type ?? "int"), context)) {
-          tree.aborted = true;
-          return; // Lazy evaluation: condition failed, abort this branch
-        }
-      }
-    }
 
     if (!tree.skipWithdraw) {
       this.withdrawUnit(context, tree.sourceId, tree.amount, tree.bufferEntryId);
@@ -28279,11 +26746,13 @@ export class TreeExecutorService {
       targetPoolId = typeof raw === "string" && raw.trim().length > 0 ? raw.trim() : undefined;
     }
 
-    this.depositUnit(context, tree.targetId, tree.amount, {
-      sourceNodeId: tree.sourceId,
-      skipWithdraw: tree.skipWithdraw,
-      targetPoolId,
-    });
+    if (!tree.isTrigger) {
+      this.depositUnit(context, tree.targetId, tree.amount, {
+        sourceNodeId: tree.sourceId,
+        skipWithdraw: tree.skipWithdraw,
+        targetPoolId,
+      });
+    }
 
     void this.finalizeTree(context, tree);
 
@@ -28378,30 +26847,6 @@ export class TreeAnimator {
 ```
 
 
-## packages\simulation-engine\src\tree\tree-types.js
-
-```js
-"use strict";
-var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
-    if (k2 === undefined) k2 = k;
-    var desc = Object.getOwnPropertyDescriptor(m, k);
-    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
-      desc = { enumerable: true, get: function() { return m[k]; } };
-    }
-    Object.defineProperty(o, k2, desc);
-}) : (function(o, m, k, k2) {
-    if (k2 === undefined) k2 = k;
-    o[k2] = m[k];
-}));
-var __exportStar = (this && this.__exportStar) || function(m, exports) {
-    for (var p in m) if (p !== "default" && !Object.prototype.hasOwnProperty.call(exports, p)) __createBinding(exports, m, p);
-};
-Object.defineProperty(exports, "__esModule", { value: true });
-__exportStar(require("@tula/shared-types"), exports);
-__exportStar(require("@tula/shared-utils"), exports);
-```
-
-
 ## packages\simulation-engine\src\tree\tree-types.ts
 
 ```ts
@@ -28411,6 +26856,7 @@ import { SimGraph } from "../core/graph";
 import { TreeBuildContext as SharedTreeBuildContext } from "@tula/shared-types";
 export interface EngineTreeBuildContext extends Omit<SharedTreeBuildContext, 'graph'> {
   graph: SimGraph;
+  gateWaveSelections?: Map<string, string>;
 }
 ```
 
@@ -28428,30 +26874,6 @@ export * from './tree/tree-executor.service';
 export * from './tree/tree-builder.service';
 export * from './utils';
 export * from './core/simtrace-analyzer';
-```
-
-
-## packages\simulation-engine\src\utils.js
-
-```js
-"use strict";
-var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
-    if (k2 === undefined) k2 = k;
-    var desc = Object.getOwnPropertyDescriptor(m, k);
-    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
-      desc = { enumerable: true, get: function() { return m[k]; } };
-    }
-    Object.defineProperty(o, k2, desc);
-}) : (function(o, m, k, k2) {
-    if (k2 === undefined) k2 = k;
-    o[k2] = m[k];
-}));
-var __exportStar = (this && this.__exportStar) || function(m, exports) {
-    for (var p in m) if (p !== "default" && !Object.prototype.hasOwnProperty.call(exports, p)) __createBinding(exports, m, p);
-};
-Object.defineProperty(exports, "__esModule", { value: true });
-__exportStar(require("@tula/shared-types"), exports);
-__exportStar(require("@tula/shared-utils"), exports);
 ```
 
 
@@ -29456,418 +27878,6 @@ dist
 ```
 
 
-## backend.log
-
-```log
-�� 
- >   t u l a - b a c k e n d @ 0 . 1 . 0   s t a r t   / a p p / p a c k a g e s / b a c k e n d  
- >   n o d e   d i s t / m a i n . j s  
-  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 1 3 2   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m S t a r t i n g   N e s t   a p p l i c a t i o n . . .  [ 3 9 m  
-         t r a c e _ i d :   " e d 1 a d 7 7 e 1 8 8 8 d 8 6 6 f 5 b c 1 4 0 0 1 9 6 5 f 5 e 8 "  
-         s p a n _ i d :   " 9 4 c 3 2 b b 8 c 6 c b 0 6 c 2 "  
-         t r a c e _ f l a g s :   " 0 1 "  
-         c o n t e x t :   " N e s t F a c t o r y "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 2 1 3   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m D a t a b a s e M o d u l e   d e p e n d e n c i e s   i n i t i a l i z e d  [ 3 9 m  
-         t r a c e _ i d :   " e d 1 a d 7 7 e 1 8 8 8 d 8 6 6 f 5 b c 1 4 0 0 1 9 6 5 f 5 e 8 "  
-         s p a n _ i d :   " 9 4 c 3 2 b b 8 c 6 c b 0 6 c 2 "  
-         t r a c e _ f l a g s :   " 0 1 "  
-         c o n t e x t :   " I n s t a n c e L o a d e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 2 1 3   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m T y p e O r m M o d u l e   d e p e n d e n c i e s   i n i t i a l i z e d  [ 3 9 m  
-         t r a c e _ i d :   " e d 1 a d 7 7 e 1 8 8 8 d 8 6 6 f 5 b c 1 4 0 0 1 9 6 5 f 5 e 8 "  
-         s p a n _ i d :   " 9 4 c 3 2 b b 8 c 6 c b 0 6 c 2 "  
-         t r a c e _ f l a g s :   " 0 1 "  
-         c o n t e x t :   " I n s t a n c e L o a d e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 2 1 4   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m P a s s p o r t M o d u l e   d e p e n d e n c i e s   i n i t i a l i z e d  [ 3 9 m  
-         t r a c e _ i d :   " e d 1 a d 7 7 e 1 8 8 8 d 8 6 6 f 5 b c 1 4 0 0 1 9 6 5 f 5 e 8 "  
-         s p a n _ i d :   " 9 4 c 3 2 b b 8 c 6 c b 0 6 c 2 "  
-         t r a c e _ f l a g s :   " 0 1 "  
-         c o n t e x t :   " I n s t a n c e L o a d e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 2 1 8   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m T h r o t t l e r M o d u l e   d e p e n d e n c i e s   i n i t i a l i z e d  [ 3 9 m  
-         t r a c e _ i d :   " e d 1 a d 7 7 e 1 8 8 8 d 8 6 6 f 5 b c 1 4 0 0 1 9 6 5 f 5 e 8 "  
-         s p a n _ i d :   " 9 4 c 3 2 b b 8 c 6 c b 0 6 c 2 "  
-         t r a c e _ f l a g s :   " 0 1 "  
-         c o n t e x t :   " I n s t a n c e L o a d e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 2 1 9   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m M e t r i c s M o d u l e   d e p e n d e n c i e s   i n i t i a l i z e d  [ 3 9 m  
-         t r a c e _ i d :   " e d 1 a d 7 7 e 1 8 8 8 d 8 6 6 f 5 b c 1 4 0 0 1 9 6 5 f 5 e 8 "  
-         s p a n _ i d :   " 9 4 c 3 2 b b 8 c 6 c b 0 6 c 2 "  
-         t r a c e _ f l a g s :   " 0 1 "  
-         c o n t e x t :   " I n s t a n c e L o a d e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 2 1 9   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m C o n f i g H o s t M o d u l e   d e p e n d e n c i e s   i n i t i a l i z e d  [ 3 9 m  
-         t r a c e _ i d :   " e d 1 a d 7 7 e 1 8 8 8 d 8 6 6 f 5 b c 1 4 0 0 1 9 6 5 f 5 e 8 "  
-         s p a n _ i d :   " 9 4 c 3 2 b b 8 c 6 c b 0 6 c 2 "  
-         t r a c e _ f l a g s :   " 0 1 "  
-         c o n t e x t :   " I n s t a n c e L o a d e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 2 1 9   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m D i s c o v e r y M o d u l e   d e p e n d e n c i e s   i n i t i a l i z e d  [ 3 9 m  
-         t r a c e _ i d :   " e d 1 a d 7 7 e 1 8 8 8 d 8 6 6 f 5 b c 1 4 0 0 1 9 6 5 f 5 e 8 "  
-         s p a n _ i d :   " 9 4 c 3 2 b b 8 c 6 c b 0 6 c 2 "  
-         t r a c e _ f l a g s :   " 0 1 "  
-         c o n t e x t :   " I n s t a n c e L o a d e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 2 2 0   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m A p p M o d u l e   d e p e n d e n c i e s   i n i t i a l i z e d  [ 3 9 m  
-         t r a c e _ i d :   " e d 1 a d 7 7 e 1 8 8 8 d 8 6 6 f 5 b c 1 4 0 0 1 9 6 5 f 5 e 8 "  
-         s p a n _ i d :   " 9 4 c 3 2 b b 8 c 6 c b 0 6 c 2 "  
-         t r a c e _ f l a g s :   " 0 1 "  
-         c o n t e x t :   " I n s t a n c e L o a d e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 2 2 0   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m T e r m i n u s M o d u l e   d e p e n d e n c i e s   i n i t i a l i z e d  [ 3 9 m  
-         t r a c e _ i d :   " e d 1 a d 7 7 e 1 8 8 8 d 8 6 6 f 5 b c 1 4 0 0 1 9 6 5 f 5 e 8 "  
-         s p a n _ i d :   " 9 4 c 3 2 b b 8 c 6 c b 0 6 c 2 "  
-         t r a c e _ f l a g s :   " 0 1 "  
-         c o n t e x t :   " I n s t a n c e L o a d e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 2 2 0   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m C o n f i g M o d u l e   d e p e n d e n c i e s   i n i t i a l i z e d  [ 3 9 m  
-         t r a c e _ i d :   " e d 1 a d 7 7 e 1 8 8 8 d 8 6 6 f 5 b c 1 4 0 0 1 9 6 5 f 5 e 8 "  
-         s p a n _ i d :   " 9 4 c 3 2 b b 8 c 6 c b 0 6 c 2 "  
-         t r a c e _ f l a g s :   " 0 1 "  
-         c o n t e x t :   " I n s t a n c e L o a d e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 2 2 1   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m C o n f i g M o d u l e   d e p e n d e n c i e s   i n i t i a l i z e d  [ 3 9 m  
-         t r a c e _ i d :   " e d 1 a d 7 7 e 1 8 8 8 d 8 6 6 f 5 b c 1 4 0 0 1 9 6 5 f 5 e 8 "  
-         s p a n _ i d :   " 9 4 c 3 2 b b 8 c 6 c b 0 6 c 2 "  
-         t r a c e _ f l a g s :   " 0 1 "  
-         c o n t e x t :   " I n s t a n c e L o a d e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 2 2 3   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m H e a l t h M o d u l e   d e p e n d e n c i e s   i n i t i a l i z e d  [ 3 9 m  
-         t r a c e _ i d :   " e d 1 a d 7 7 e 1 8 8 8 d 8 6 6 f 5 b c 1 4 0 0 1 9 6 5 f 5 e 8 "  
-         s p a n _ i d :   " 9 4 c 3 2 b b 8 c 6 c b 0 6 c 2 "  
-         t r a c e _ f l a g s :   " 0 1 "  
-         c o n t e x t :   " I n s t a n c e L o a d e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 2 2 4   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m B u l l M o d u l e   d e p e n d e n c i e s   i n i t i a l i z e d  [ 3 9 m  
-         t r a c e _ i d :   " e d 1 a d 7 7 e 1 8 8 8 d 8 6 6 f 5 b c 1 4 0 0 1 9 6 5 f 5 e 8 "  
-         s p a n _ i d :   " 9 4 c 3 2 b b 8 c 6 c b 0 6 c 2 "  
-         t r a c e _ f l a g s :   " 0 1 "  
-         c o n t e x t :   " I n s t a n c e L o a d e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 2 2 4   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m B u l l M o d u l e   d e p e n d e n c i e s   i n i t i a l i z e d  [ 3 9 m  
-         t r a c e _ i d :   " e d 1 a d 7 7 e 1 8 8 8 d 8 6 6 f 5 b c 1 4 0 0 1 9 6 5 f 5 e 8 "  
-         s p a n _ i d :   " 9 4 c 3 2 b b 8 c 6 c b 0 6 c 2 "  
-         t r a c e _ f l a g s :   " 0 1 "  
-         c o n t e x t :   " I n s t a n c e L o a d e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 2 2 5   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m J w t M o d u l e   d e p e n d e n c i e s   i n i t i a l i z e d  [ 3 9 m  
-         t r a c e _ i d :   " e d 1 a d 7 7 e 1 8 8 8 d 8 6 6 f 5 b c 1 4 0 0 1 9 6 5 f 5 e 8 "  
-         s p a n _ i d :   " 9 4 c 3 2 b b 8 c 6 c b 0 6 c 2 "  
-         t r a c e _ f l a g s :   " 0 1 "  
-         c o n t e x t :   " I n s t a n c e L o a d e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 2 2 5   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m R e d i s M o d u l e   d e p e n d e n c i e s   i n i t i a l i z e d  [ 3 9 m  
-         t r a c e _ i d :   " e d 1 a d 7 7 e 1 8 8 8 d 8 6 6 f 5 b c 1 4 0 0 1 9 6 5 f 5 e 8 "  
-         s p a n _ i d :   " 9 4 c 3 2 b b 8 c 6 c b 0 6 c 2 "  
-         t r a c e _ f l a g s :   " 0 1 "  
-         c o n t e x t :   " I n s t a n c e L o a d e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 2 2 5   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m S i m u l a t i o n M o d u l e   d e p e n d e n c i e s   i n i t i a l i z e d  [ 3 9 m  
-         t r a c e _ i d :   " e d 1 a d 7 7 e 1 8 8 8 d 8 6 6 f 5 b c 1 4 0 0 1 9 6 5 f 5 e 8 "  
-         s p a n _ i d :   " 9 4 c 3 2 b b 8 c 6 c b 0 6 c 2 "  
-         t r a c e _ f l a g s :   " 0 1 "  
-         c o n t e x t :   " I n s t a n c e L o a d e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 2 2 8   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m B u l l M o d u l e   d e p e n d e n c i e s   i n i t i a l i z e d  [ 3 9 m  
-         t r a c e _ i d :   " e d 1 a d 7 7 e 1 8 8 8 d 8 6 6 f 5 b c 1 4 0 0 1 9 6 5 f 5 e 8 "  
-         s p a n _ i d :   " 9 4 c 3 2 b b 8 c 6 c b 0 6 c 2 "  
-         t r a c e _ f l a g s :   " 0 1 "  
-         c o n t e x t :   " I n s t a n c e L o a d e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 2 2 9   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m V e r i f y M o d u l e   d e p e n d e n c i e s   i n i t i a l i z e d  [ 3 9 m  
-         t r a c e _ i d :   " e d 1 a d 7 7 e 1 8 8 8 d 8 6 6 f 5 b c 1 4 0 0 1 9 6 5 f 5 e 8 "  
-         s p a n _ i d :   " 9 4 c 3 2 b b 8 c 6 c b 0 6 c 2 "  
-         t r a c e _ f l a g s :   " 0 1 "  
-         c o n t e x t :   " I n s t a n c e L o a d e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 2 2 9   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m B a l a n c e M o d u l e   d e p e n d e n c i e s   i n i t i a l i z e d  [ 3 9 m  
-         t r a c e _ i d :   " e d 1 a d 7 7 e 1 8 8 8 d 8 6 6 f 5 b c 1 4 0 0 1 9 6 5 f 5 e 8 "  
-         s p a n _ i d :   " 9 4 c 3 2 b b 8 c 6 c b 0 6 c 2 "  
-         t r a c e _ f l a g s :   " 0 1 "  
-         c o n t e x t :   " I n s t a n c e L o a d e r "  
- N e s t J S   B a c k e n d   S e r v e r   i s   r u n n i n g   o n :   h t t p : / / l o c a l h o s t : 5 0 0 0  
- S w a g g e r   d o c u m e n t a t i o n   i s   a v a i l a b l e   a t :   h t t p : / / l o c a l h o s t : 5 0 0 0 / a p i / d o c s  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 3 7 5   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m T y p e O r m C o r e M o d u l e   d e p e n d e n c i e s   i n i t i a l i z e d  [ 3 9 m  
-         t r a c e _ i d :   " e d 1 a d 7 7 e 1 8 8 8 d 8 6 6 f 5 b c 1 4 0 0 1 9 6 5 f 5 e 8 "  
-         s p a n _ i d :   " 9 4 c 3 2 b b 8 c 6 c b 0 6 c 2 "  
-         t r a c e _ f l a g s :   " 0 1 "  
-         c o n t e x t :   " I n s t a n c e L o a d e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 3 7 5   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m T y p e O r m M o d u l e   d e p e n d e n c i e s   i n i t i a l i z e d  [ 3 9 m  
-         t r a c e _ i d :   " e d 1 a d 7 7 e 1 8 8 8 d 8 6 6 f 5 b c 1 4 0 0 1 9 6 5 f 5 e 8 "  
-         s p a n _ i d :   " 9 4 c 3 2 b b 8 c 6 c b 0 6 c 2 "  
-         t r a c e _ f l a g s :   " 0 1 "  
-         c o n t e x t :   " I n s t a n c e L o a d e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 3 7 5   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m T y p e O r m M o d u l e   d e p e n d e n c i e s   i n i t i a l i z e d  [ 3 9 m  
-         t r a c e _ i d :   " e d 1 a d 7 7 e 1 8 8 8 d 8 6 6 f 5 b c 1 4 0 0 1 9 6 5 f 5 e 8 "  
-         s p a n _ i d :   " 9 4 c 3 2 b b 8 c 6 c b 0 6 c 2 "  
-         t r a c e _ f l a g s :   " 0 1 "  
-         c o n t e x t :   " I n s t a n c e L o a d e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 3 7 5   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m T y p e O r m M o d u l e   d e p e n d e n c i e s   i n i t i a l i z e d  [ 3 9 m  
-         t r a c e _ i d :   " e d 1 a d 7 7 e 1 8 8 8 d 8 6 6 f 5 b c 1 4 0 0 1 9 6 5 f 5 e 8 "  
-         s p a n _ i d :   " 9 4 c 3 2 b b 8 c 6 c b 0 6 c 2 "  
-         t r a c e _ f l a g s :   " 0 1 "  
-         c o n t e x t :   " I n s t a n c e L o a d e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 3 7 5   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m U s e r s M o d u l e   d e p e n d e n c i e s   i n i t i a l i z e d  [ 3 9 m  
-         t r a c e _ i d :   " e d 1 a d 7 7 e 1 8 8 8 d 8 6 6 f 5 b c 1 4 0 0 1 9 6 5 f 5 e 8 "  
-         s p a n _ i d :   " 9 4 c 3 2 b b 8 c 6 c b 0 6 c 2 "  
-         t r a c e _ f l a g s :   " 0 1 "  
-         c o n t e x t :   " I n s t a n c e L o a d e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 3 7 6   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m A u t h M o d u l e   d e p e n d e n c i e s   i n i t i a l i z e d  [ 3 9 m  
-         t r a c e _ i d :   " e d 1 a d 7 7 e 1 8 8 8 d 8 6 6 f 5 b c 1 4 0 0 1 9 6 5 f 5 e 8 "  
-         s p a n _ i d :   " 9 4 c 3 2 b b 8 c 6 c b 0 6 c 2 "  
-         t r a c e _ f l a g s :   " 0 1 "  
-         c o n t e x t :   " I n s t a n c e L o a d e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 3 7 6   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m G r a p h s M o d u l e   d e p e n d e n c i e s   i n i t i a l i z e d  [ 3 9 m  
-         t r a c e _ i d :   " e d 1 a d 7 7 e 1 8 8 8 d 8 6 6 f 5 b c 1 4 0 0 1 9 6 5 f 5 e 8 "  
-         s p a n _ i d :   " 9 4 c 3 2 b b 8 c 6 c b 0 6 c 2 "  
-         t r a c e _ f l a g s :   " 0 1 "  
-         c o n t e x t :   " I n s t a n c e L o a d e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 4 4 0   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m S i m u l a t i o n G a t e w a y   s u b s c r i b e d   t o   t h e   " s t e p "   m e s s a g e  [ 3 9 m  
-         c o n t e x t :   " W e b S o c k e t s C o n t r o l l e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 4 4 0   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m S i m u l a t i o n G a t e w a y   s u b s c r i b e d   t o   t h e   " s t a r t S t r e a m "   m e s s a g e  [ 3 9 m  
-         c o n t e x t :   " W e b S o c k e t s C o n t r o l l e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 4 4 0   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m S i m u l a t i o n G a t e w a y   s u b s c r i b e d   t o   t h e   " s t o p S t r e a m "   m e s s a g e  [ 3 9 m  
-         c o n t e x t :   " W e b S o c k e t s C o n t r o l l e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 4 4 2   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m S i m u l a t i o n C o n t r o l l e r   { / s i m u l a t i o n } :  [ 3 9 m  
-         c o n t e x t :   " R o u t e s R e s o l v e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 4 4 4   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m M a p p e d   { / s i m u l a t i o n / s t e p ,   P O S T }   r o u t e  [ 3 9 m  
-         c o n t e x t :   " R o u t e r E x p l o r e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 4 4 4   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m M a p p e d   { / s i m u l a t i o n / d e a d l o c k ,   P O S T }   r o u t e  [ 3 9 m  
-         c o n t e x t :   " R o u t e r E x p l o r e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 4 4 4   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m M a p p e d   { / s i m u l a t i o n / c l u s t e r i n g ,   P O S T }   r o u t e  [ 3 9 m  
-         c o n t e x t :   " R o u t e r E x p l o r e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 4 4 4   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m M a p p e d   { / s i m u l a t i o n / s c e n a r i o ,   P O S T }   r o u t e  [ 3 9 m  
-         c o n t e x t :   " R o u t e r E x p l o r e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 4 4 5   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m M a p p e d   { / s i m u l a t i o n / r u n ,   P O S T }   r o u t e  [ 3 9 m  
-         c o n t e x t :   " R o u t e r E x p l o r e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 4 4 5   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m V e r i f y C o n t r o l l e r   { / v e r i f y } :  [ 3 9 m  
-         c o n t e x t :   " R o u t e s R e s o l v e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 4 4 5   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m M a p p e d   { / v e r i f y ,   P O S T }   r o u t e  [ 3 9 m  
-         c o n t e x t :   " R o u t e r E x p l o r e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 4 4 5   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m B a l a n c e C o n t r o l l e r   { / b a l a n c e } :  [ 3 9 m  
-         c o n t e x t :   " R o u t e s R e s o l v e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 4 4 6   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m M a p p e d   { / b a l a n c e ,   P O S T }   r o u t e  [ 3 9 m  
-         c o n t e x t :   " R o u t e r E x p l o r e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 4 4 6   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m M a p p e d   { / b a l a n c e / r u n ,   P O S T }   r o u t e  [ 3 9 m  
-         c o n t e x t :   " R o u t e r E x p l o r e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 4 4 6   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m M a p p e d   { / b a l a n c e / s t a t u s / : j o b I d ,   G E T }   r o u t e  [ 3 9 m  
-         c o n t e x t :   " R o u t e r E x p l o r e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 4 4 7   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m M a p p e d   { / b a l a n c e / a b o r t / : j o b I d ,   P O S T }   r o u t e  [ 3 9 m  
-         c o n t e x t :   " R o u t e r E x p l o r e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 4 4 7   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m A u t h C o n t r o l l e r   { / a u t h } :  [ 3 9 m  
-         c o n t e x t :   " R o u t e s R e s o l v e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 4 4 7   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m M a p p e d   { / a u t h / r e g i s t e r ,   P O S T }   r o u t e  [ 3 9 m  
-         c o n t e x t :   " R o u t e r E x p l o r e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 4 4 7   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m M a p p e d   { / a u t h / l o g i n ,   P O S T }   r o u t e  [ 3 9 m  
-         c o n t e x t :   " R o u t e r E x p l o r e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 4 4 7   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m H e a l t h C o n t r o l l e r   { / h e a l t h } :  [ 3 9 m  
-         c o n t e x t :   " R o u t e s R e s o l v e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 4 4 7   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m M a p p e d   { / h e a l t h ,   G E T }   r o u t e  [ 3 9 m  
-         c o n t e x t :   " R o u t e r E x p l o r e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 4 4 7   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m M e t r i c s C o n t r o l l e r   { / m e t r i c s } :  [ 3 9 m  
-         c o n t e x t :   " R o u t e s R e s o l v e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 4 4 8   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m M a p p e d   { / m e t r i c s ,   G E T }   r o u t e  [ 3 9 m  
-         c o n t e x t :   " R o u t e r E x p l o r e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 4 4 8   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m G r a p h s C o n t r o l l e r   { / g r a p h s } :  [ 3 9 m  
-         c o n t e x t :   " R o u t e s R e s o l v e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 4 4 8   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m M a p p e d   { / g r a p h s ,   P O S T }   r o u t e  [ 3 9 m  
-         c o n t e x t :   " R o u t e r E x p l o r e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 4 4 8   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m M a p p e d   { / g r a p h s ,   G E T }   r o u t e  [ 3 9 m  
-         c o n t e x t :   " R o u t e r E x p l o r e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 4 4 8   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m M a p p e d   { / g r a p h s / : i d ,   G E T }   r o u t e  [ 3 9 m  
-         c o n t e x t :   " R o u t e r E x p l o r e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 4 4 8   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m M a p p e d   { / g r a p h s / : i d / m e t a ,   P A T C H }   r o u t e  [ 3 9 m  
-         c o n t e x t :   " R o u t e r E x p l o r e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 4 4 9   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m M a p p e d   { / g r a p h s / : i d ,   P U T }   r o u t e  [ 3 9 m  
-         c o n t e x t :   " R o u t e r E x p l o r e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 4 4 9   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m M a p p e d   { / g r a p h s / : i d ,   D E L E T E }   r o u t e  [ 3 9 m  
-         c o n t e x t :   " R o u t e r E x p l o r e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 4 4 9   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m M a p p e d   { / g r a p h s / : i d / c o m m i t s ,   P O S T }   r o u t e  [ 3 9 m  
-         c o n t e x t :   " R o u t e r E x p l o r e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 4 4 9   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m M a p p e d   { / g r a p h s / : i d / c o m m i t s ,   G E T }   r o u t e  [ 3 9 m  
-         c o n t e x t :   " R o u t e r E x p l o r e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 4 5 0   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m M a p p e d   { / g r a p h s / : i d / c o m m i t s / : c o m m i t I d / r e v e r t ,   P O S T }   r o u t e  [ 3 9 m  
-         c o n t e x t :   " R o u t e r E x p l o r e r "  
- [ 2 0 2 6 - 0 7 - 0 3   1 1 : 1 2 : 5 1 . 4 6 2   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m N e s t   a p p l i c a t i o n   s u c c e s s f u l l y   s t a r t e d  [ 3 9 m  
-         c o n t e x t :   " N e s t A p p l i c a t i o n "  
- U p d a t e G r a p h D t o   b o d y :   {  
-     " n o d e s " :   [  
-         {  
-             " i d " :   " V d x M y y J _ X 0 y v 1 C W - 2 d 4 C k " ,  
-             " t y p e " :   " s o u r c e N o d e " ,  
-             " d a t a " :   {  
-                 " n a m e " :   " " ,  
-                 " l a b e l " :   " 0 " ,  
-                 " s t r u c t " :   " S o u r c e " ,  
-                 " p o s i t i o n " :   {  
-                     " x " :   0 ,  
-                     " y " :   0  
-                 } ,  
-                 " h i g h l i g h t e d " :   f a l s e ,  
-                 " t r i g g e r E v e n t " :   " "  
-             }  
-         } ,  
-         {  
-             " i d " :   " v O z V m z y L 9 e B m x r 9 O k L F a 0 " ,  
-             " t y p e " :   " p o o l N o d e " ,  
-             " d a t a " :   {  
-                 " n a m e " :   " c o i n s " ,  
-                 " t y p e " :   " i n t " ,  
-                 " c o n s t " :   f a l s e ,  
-                 " l a b e l " :   " 0 " ,  
-                 " r a n g e " :   [  
-                     0 ,  
-                     1 0 0  
-                 ] ,  
-                 " v a l u e " :   0 ,  
-                 " s t r u c t " :   " P o o l " ,  
-                 " l i s t T y p e " :   " " ,  
-                 " m a x I t e m s " :   5 ,  
-                 " p o s i t i o n " :   {  
-                     " x " :   2 8 0 ,  
-                     " y " :   0  
-                 } ,  
-                 " e n u m V a l u e s " :   [ ] ,  
-                 " h i g h l i g h t e d " :   f a l s e ,  
-                 " i n i t i a l V a l u e " :   0  
-             }  
-         }  
-     ] ,  
-     " e d g e s " :   [  
-         {  
-             " i d " :   " V d x M y y J _ X 0 y v 1 C W - 2 d 4 C k - r i g h t - v O z V m z y L 9 e B m x r 9 O k L F a 0 - l e f t - 1 7 8 2 9 9 1 7 6 0 9 2 2 " ,  
-             " s o u r c e " :   " V d x M y y J _ X 0 y v 1 C W - 2 d 4 C k " ,  
-             " t a r g e t " :   " v O z V m z y L 9 e B m x r 9 O k L F a 0 " ,  
-             " d a t a " :   {  
-                 " t y p e " :   " b e z i e r " ,  
-                 " v a l u e " :   1 ,  
-                 " h i g h l i g h t e d " :   f a l s e ,  
-                 " t o B e D e l e t e d " :   f a l s e ,  
-                 " p o s i t i o n H a n d l e r s " :   [ ]  
-             }  
-         }  
-     ]  
- }  
- 
-```
-
-
-## doc_content.txt
-
-```txt
-Министерство науки и высшего образования Российской Федерации
-Федеральное государственное автономное образовательное 
-учреждение высшего образования
-«КАЗАНСКИЙ (ПРИВОЛЖСКИЙ) ФЕДЕРАЛЬНЫЙ УНИВЕРСИТЕТ»
-ОГРН 1021602841391
-ИНСТИТУТ ИНФОРМАЦИОННЫХ ТЕХНОЛОГИЙ И
-ИНТЕЛЛЕКТУАЛЬНЫХ СИСТЕМ
-Кремлевская ул., д. 35, Казань, 420008
-тел. (843) 2065233
-email
-: itis@kpfu.ru
-____________________________________________________________________________
-Первому проректору –
-Проректору по научно-
-исследовательской деятельности
-Д.А. 
-Таюрскому
-Уважаемый 
-Дмитрий Альбертович
-!
-Закупаемое оборудование необходимо для сборки и экспериментальной отработки мобильных роботизированных платформ, используемых при разработке системы удаленного управления с применением технологий виртуальной реальности. Для проверки работоспособности программно-аппаратного комплекса требуется не только программная модель, но и физические прототипы роботизированных устройств, оснащенные средствами движения, восприятия окружающей среды, позиционирования, связи и исполнительными механизмами.
-Отдельной задачей является проверка группового взаимодействия роботизированных единиц, в том числе работы нескольких мобильных платформ в составе экспериментального роя роботов. Для этого требуется собрать и протестировать несколько роботизированных устройств, способных обмениваться данными, передавать видеопотоки и телеметрию, получать управляющие команды, а также взаимодействовать через сетевую инфраструктуру с использованием роутеров и ретрансляторов.
-В состав закупки входят основные комплектующие, необходимые для создания таких прототипов: одноплатные 
-миникомпьютеры
-, гусеничные шасси, 3D-камеры, 
-трекинговые
- камеры, GPS-модули, IMU-сенсоры, платы разработки, комплекты роутеров и ретрансляторов, механические манипуляторы, 
-лидары
-, а также 3D-принтер для изготовления корпусов, креплений и конструктивных элементов.
-Указанные компоненты обеспечат возможность сборки экспериментальных роботизированных единиц, подключения камер и датчиков, передачи видеоданных, приема управляющих команд, тестирования движения платформ, позиционирования, построения 
-карты окружения, работы манипуляторов и проверки взаимодействия устройств в сетевой инфраструктуре. Наличие нескольких роботизированных платформ позволит проводить испытания не только отдельного устройства, но и группы роботов, работающих в единой системе телеуправления.
-Закупка имеет комплексный характер: отдельные позиции не являются самостоятельными изделиями общего назначения, а используются как элементы единого экспериментального стенда для прототипирования роботизированных платформ и проверки их группового взаимодействия. Отсутствие данных комплектующих приведет к невозможности сборки и испытания физических образцов роботов, что создаст риск невыполнения этапов работ, связанных с экспериментальной проверкой телеуправления, сенсорной системы, сетевого взаимодействия, интеграции аппаратной части с программным обеспечением и отработки сценариев управления группой роботизированных устройств.
-В связи с изложенным прошу согласовать закупку комплектующих для прототипирования робота на гусеничной платформе согласно прилагаемому техническому заданию.
-Стоимость: 
-1 599
- 
-340
- 
-руб.
-Приложени
-е
-:
-Техническое задание
- 
-–
- на 
-21
- л.
-Директор ИТИС КФУ
-                                        
-                 
-       ____________/ 
-Абрамский
- М.М.
-```
-
-
-## doc_extracted.txt
-
-```txt
-Вот исправленная модель. Четыре проблемы закрыты конструктивно.Исправленная модель КДРЧто изменилось принципиальноПроблема 1 → TRIALS_POOL. Добавлен POOL-узел TRIALS_POOL с начальным уровнем n_trials. Каждый раунд уменьшается на 1. Параметр θ остаётся (p_req, p_rel, C), n_trials — фиксированная структурная константа (например, 20).Проблема 2 → Разделение ресурсных и исполняемых рёбер. В Tula рёбра из/в POOL-узел — это ресурсные потоки, не переходы исполнения. ACQUIRE_A имеет одно исходящее исполняемое ребро (в следующий узел пути) и отдельный ресурсный поток из RESOURCE_POOL (−1). RELEASE_A аналогично: исполняемый путь продолжается, ресурсный поток возвращает +1. В таблице рёбер эти два вида помечены явно.Проблема 3 → 4 точки входа в раунд. Состояние удержания кодируется через четыре отдельных входных узла раунда: ROUND_II, ROUND_IH, ROUND_HI, ROUND_HH — буквы означают (A: Idle/Hold, B: Idle/Hold). Маршрутизация в нужный узел следующего раунда зависит от исходов текущего раунда.Проблема 4 → Семантика resource_exhausted уточнена. Терминация происходит когда pool_level = 0 в момент проверки CHECK_POOL — то есть после всех действий раунда оба агента не вернули ресурс и пул пуст. В тексте статьи добавляется оговорка: это событие «пул достиг нуля» (не обязательно навсегда), что соответствует семантике SLA в инженерной интерпретации.Вершины (34 штуки)№ИмяТипОписание1STARTSOURCE2RESOURCE_POOLPOOLУровень = C3TRIALS_POOLPOOLУровень = n_trials4ROUND_IIEVENTВход в раунд: A idle, B idle5ROUND_IHEVENTВход в раунд: A idle, B holding6ROUND_HIEVENTВход в раунд: A holding, B idle7ROUND_HHEVENTВход в раунд: A holding, B holding8DECIDE_REQ_ARANDOMA запрашивает?9DECIDE_REL_ARANDOMA освобождает?10CHECK_AGATEpool_level > 0?11ACQUIRE_AEVENTA получает ресурс [ресурсный поток: RESOURCE_POOL −1]12BLOCKED_AEVENTA заблокирован13IDLE_AEVENTA не запрашивал14RELEASE_AEVENTA возвращает ресурс [ресурсный поток: RESOURCE_POOL +1]15KEEP_AEVENTA удерживает ресурс (переходит в holding)16DECIDE_REQ_BRANDOMB запрашивает?17DECIDE_REL_BRANDOMB освобождает?18CHECK_BGATEpool_level > 0?19ACQUIRE_BEVENTB получает ресурс [ресурсный поток: RESOURCE_POOL −1]20BLOCKED_BEVENTB заблокирован21IDLE_BEVENTB не запрашивал22RELEASE_BEVENTB возвращает ресурс [ресурсный поток: RESOURCE_POOL +1]23KEEP_BEVENTB удерживает ресурс24END_ROUNDEVENTКонец раунда [ресурсный поток: TRIALS_POOL −1]25CHECK_TRIALSGATEtrials_level > 0?26CHECK_POOLGATEpool_level = 0?27ROUTE_IIGATEМаршрутизация → ROUND_II28ROUTE_IHGATEМаршрутизация → ROUND_IH29ROUTE_HIGATEМаршрутизация → ROUND_HI30ROUTE_HHGATEМаршрутизация → ROUND_HH31resource_exhaustedEND32session_completeENDИтого: 32 вершины. Реальный счёт из Tula уточнит цифру для статьи.Рёбра — исполняемый путь#ОткудаКудаВес / условие1STARTROUND_II1.0Вход в раунд — A idle2ROUND_IIDECIDE_REQ_A1.03ROUND_IHDECIDE_REQ_A1.0Вход в раунд — A holding4ROUND_HIDECIDE_REL_A1.05ROUND_HHDECIDE_REL_A1.0Ход A (idle)6DECIDE_REQ_ACHECK_Ap_req7DECIDE_REQ_AIDLE_A1 − p_req8CHECK_AACQUIRE_Acond: pool_level > 09CHECK_ABLOCKED_Acond: pool_level = 0Ход A (holding)10DECIDE_REL_ARELEASE_Ap_rel11DECIDE_REL_AKEEP_A1 − p_relA → переход к ходу B (с учётом нового состояния A)12ACQUIRE_ADECIDE_REQ_B (→ A теперь holding)1.013BLOCKED_ADECIDE_REQ_B (→ A idle)1.014IDLE_ADECIDE_REQ_B (→ A idle)1.015RELEASE_ADECIDE_REQ_B (→ A теперь idle)1.016KEEP_ADECIDE_REQ_B (→ A holding)1.0Ход B (idle — если B был idle)17DECIDE_REQ_BCHECK_Bp_req18DECIDE_REQ_BIDLE_B1 − p_req19CHECK_BACQUIRE_Bcond: pool_level > 020CHECK_BBLOCKED_Bcond: pool_level = 0Ход B (holding — если B был holding)21DECIDE_REL_BRELEASE_Bp_rel22DECIDE_REL_BKEEP_B1 − p_relКонец хода B → END_ROUND23ACQUIRE_BEND_ROUND1.024BLOCKED_BEND_ROUND1.025IDLE_BEND_ROUND1.026RELEASE_BEND_ROUND1.027KEEP_BEND_ROUND1.0Конец раунда28END_ROUNDCHECK_TRIALS1.029CHECK_TRIALSCHECK_POOLcond: trials_level > 030CHECK_TRIALSsession_completecond: trials_level = 0, pool_level > 031CHECK_TRIALSresource_exhaustedcond: trials_level = 0, pool_level = 032CHECK_POOLresource_exhaustedcond: pool_level = 0Маршрутизация в следующий раунд33CHECK_POOLROUTE_IIcond: A_idle, B_idle34CHECK_POOLROUTE_IHcond: A_idle, B_holding35CHECK_POOLROUTE_HIcond: A_holding, B_idle36CHECK_POOLROUTE_HHcond: A_holding, B_holding37ROUTE_IIROUND_II1.038ROUTE_IHROUND_IH1.039ROUTE_HIROUND_HI1.040ROUTE_HHROUND_HH1.0Ресурсные потоки (отдельно от исполняемого пути):УзелПотокR1ACQUIRE_ARESOURCE_POOL −1R2RELEASE_ARESOURCE_POOL +1R3ACQUIRE_BRESOURCE_POOL −1R4RELEASE_BRESOURCE_POOL +1R5END_ROUNDTRIALS_POOL −1Примечание по маршрутизации (рёбра 33–36)Условия A_idle / A_holding в ROUTE-узлах в Tula задаются через guard-условия на уровень RESOURCE_POOL после обработки раунда. Альтернатива — дополнительные промежуточные GATE-узлы после каждого исхода для A и B, которые явно кодируют комбинацию состояний. Конкретную реализацию уточнит сборка в Tula.
-```
-
-
-## docker-compose.yml
-
-```yml
-services:
-  db:
-    image: mirror.gcr.io/library/postgres:15-alpine
-    environment:
-      POSTGRES_USER: tula_user
-      POSTGRES_PASSWORD: tula_password
-      POSTGRES_DB: tula_db
-    ports:
-      - "5432:5432"
-    volumes:
-      - pgdata:/var/lib/postgresql/data
-    restart: always
-
-  redis:
-    image: mirror.gcr.io/library/redis:7-alpine
-    ports:
-      - "6379:6379"
-    volumes:
-      - redisdata:/data
-    restart: always
-
-  backend:
-    build:
-      context: .
-      dockerfile: Dockerfile.backend
-    ports:
-      - "3001:5000"
-    environment:
-      - PORT=5000
-      - NODE_ENV=development
-      - DB_HOST=db
-      - DB_PORT=5432
-      - DB_USER=tula_user
-      - DB_PASSWORD=tula_password
-      - DB_NAME=tula_db
-      - REDIS_HOST=redis
-      - REDIS_PORT=6379
-      - JWT_SECRET=tula_secret_jwt_key_2026
-    depends_on:
-      - db
-      - redis
-    restart: always
-
-  frontend:
-    build:
-      context: .
-      dockerfile: Dockerfile.frontend
-    ports:
-      - "3000:3000"
-    environment:
-      - PORT=3000
-      - NODE_ENV=development
-      - BACKEND_URL=http://backend:5000
-    depends_on:
-      - backend
-    restart: always
-
-volumes:
-  pgdata:
-  redisdata:
-```
-
-
 ## Dockerfile.backend
 
 ```backend
@@ -29973,1517 +27983,6 @@ COPY --from=builder /app/packages ./packages
 EXPOSE 3000
 
 CMD ["pnpm", "--filter", "tula-platform", "run", "start"]
-```
-
-
-## extracted.txt
-
-```txt
-Вот исправленная модель. Четыре проблемы закрыты конструктивно.
-Исправленная модель КДР
-Что изменилось принципиально
-Проблема 1 → TRIALS_POOL.
- Добавлен POOL-узел 
-TRIALS_POOL
- с начальным уровнем n_trials. Каждый раунд уменьшается на 1. Параметр θ остаётся 
-(p_req, p_rel, C)
-, n_trials — фиксированная структурная константа (например, 20).
-Проблема 2 → Разделение ресурсных и исполняемых рёбер.
- В Tula рёбра из/в POOL-узел — это ресурсные потоки, не переходы исполнения. 
-ACQUIRE_A
- имеет одно исходящее исполняемое ребро (в следующий узел пути) и отдельный ресурсный поток из 
-RESOURCE_POOL
- (−1). 
-RELEASE_A
- аналогично: исполняемый путь продолжается, ресурсный поток возвращает +1. В таблице рёбер эти два вида помечены явно.
-Проблема 3 → 4 точки входа в раунд.
- Состояние удержания кодируется через четыре отдельных входных узла раунда: 
-ROUND_II
-, 
-ROUND_IH
-, 
-ROUND_HI
-, 
-ROUND_HH
- — буквы означают (A: Idle/Hold, B: Idle/Hold). Маршрутизация в нужный узел следующего раунда зависит от исходов текущего раунда.
-Проблема 4 → Семантика resource_exhausted уточнена.
- Терминация происходит когда 
-pool_level = 0
- в момент проверки 
-CHECK_POOL
- — то есть после всех действий раунда оба агента не вернули ресурс и пул пуст. В тексте статьи добавляется оговорка: это событие «пул достиг нуля» (не обязательно навсегда), что соответствует семантике SLA в инженерной интерпретации.
-Вершины (34 штуки)
-№
-Имя
-Тип
-Описание
-1
-START
-SOURCE
-2
-RESOURCE_POOL
-POOL
-Уровень = C
-3
-TRIALS_POOL
-POOL
-Уровень = n_trials
-4
-ROUND_II
-EVENT
-Вход в раунд: A idle, B idle
-5
-ROUND_IH
-EVENT
-Вход в раунд: A idle, B holding
-6
-ROUND_HI
-EVENT
-Вход в раунд: A holding, B idle
-7
-ROUND_HH
-EVENT
-Вход в раунд: A holding, B holding
-8
-DECIDE_REQ_A
-RANDOM
-A запрашивает?
-9
-DECIDE_REL_A
-RANDOM
-A освобождает?
-10
-CHECK_A
-GATE
-pool_level > 0?
-11
-ACQUIRE_A
-EVENT
-A получает ресурс [ресурсный поток: RESOURCE_POOL −1]
-12
-BLOCKED_A
-EVENT
-A заблокирован
-13
-IDLE_A
-EVENT
-A не запрашивал
-14
-RELEASE_A
-EVENT
-A возвращает ресурс [ресурсный поток: RESOURCE_POOL +1]
-15
-KEEP_A
-EVENT
-A удерживает ресурс (переходит в holding)
-16
-DECIDE_REQ_B
-RANDOM
-B запрашивает?
-17
-DECIDE_REL_B
-RANDOM
-B освобождает?
-18
-CHECK_B
-GATE
-pool_level > 0?
-19
-ACQUIRE_B
-EVENT
-B получает ресурс [ресурсный поток: RESOURCE_POOL −1]
-20
-BLOCKED_B
-EVENT
-B заблокирован
-21
-IDLE_B
-EVENT
-B не запрашивал
-22
-RELEASE_B
-EVENT
-B возвращает ресурс [ресурсный поток: RESOURCE_POOL +1]
-23
-KEEP_B
-EVENT
-B удерживает ресурс
-24
-END_ROUND
-EVENT
-Конец раунда [ресурсный поток: TRIALS_POOL −1]
-25
-CHECK_TRIALS
-GATE
-trials_level > 0?
-26
-CHECK_POOL
-GATE
-pool_level = 0?
-27
-ROUTE_II
-GATE
-Маршрутизация → ROUND_II
-28
-ROUTE_IH
-GATE
-Маршрутизация → ROUND_IH
-29
-ROUTE_HI
-GATE
-Маршрутизация → ROUND_HI
-30
-ROUTE_HH
-GATE
-Маршрутизация → ROUND_HH
-31
-resource_exhausted
-END
-32
-session_complete
-END
-Итого: 32 вершины.
- Реальный счёт из Tula уточнит цифру для статьи.
-Рёбра — исполняемый путь
-#
-Откуда
-Куда
-Вес / условие
-1
-START
-ROUND_II
-1.0
-Вход в раунд — A idle
-2
-ROUND_II
-DECIDE_REQ_A
-1.0
-3
-ROUND_IH
-DECIDE_REQ_A
-1.0
-Вход в раунд — A holding
-4
-ROUND_HI
-DECIDE_REL_A
-1.0
-5
-ROUND_HH
-DECIDE_REL_A
-1.0
-Ход A (idle)
-6
-DECIDE_REQ_A
-CHECK_A
-p_req
-7
-DECIDE_REQ_A
-IDLE_A
-1 − p_req
-8
-CHECK_A
-ACQUIRE_A
-cond: pool_level > 0
-9
-CHECK_A
-BLOCKED_A
-cond: pool_level = 0
-Ход A (holding)
-10
-DECIDE_REL_A
-RELEASE_A
-p_rel
-11
-DECIDE_REL_A
-KEEP_A
-1 − p_rel
-A → переход к ходу B (с учётом нового состояния A)
-12
-ACQUIRE_A
-DECIDE_REQ_B
- (→ A теперь holding)
-1.0
-13
-BLOCKED_A
-DECIDE_REQ_B
- (→ A idle)
-1.0
-14
-IDLE_A
-DECIDE_REQ_B
- (→ A idle)
-1.0
-15
-RELEASE_A
-DECIDE_REQ_B
- (→ A теперь idle)
-1.0
-16
-KEEP_A
-DECIDE_REQ_B
- (→ A holding)
-1.0
-Ход B (idle — если B был idle)
-17
-DECIDE_REQ_B
-CHECK_B
-p_req
-18
-DECIDE_REQ_B
-IDLE_B
-1 − p_req
-19
-CHECK_B
-ACQUIRE_B
-cond: pool_level > 0
-20
-CHECK_B
-BLOCKED_B
-cond: pool_level = 0
-Ход B (holding — если B был holding)
-21
-DECIDE_REL_B
-RELEASE_B
-p_rel
-22
-DECIDE_REL_B
-KEEP_B
-1 − p_rel
-Конец хода B → END_ROUND
-23
-ACQUIRE_B
-END_ROUND
-1.0
-24
-BLOCKED_B
-END_ROUND
-1.0
-25
-IDLE_B
-END_ROUND
-1.0
-26
-RELEASE_B
-END_ROUND
-1.0
-27
-KEEP_B
-END_ROUND
-1.0
-Конец раунда
-28
-END_ROUND
-CHECK_TRIALS
-1.0
-29
-CHECK_TRIALS
-CHECK_POOL
-cond: trials_level > 0
-30
-CHECK_TRIALS
-session_complete
-cond: trials_level = 0, pool_level > 0
-31
-CHECK_TRIALS
-resource_exhausted
-cond: trials_level = 0, pool_level = 0
-32
-CHECK_POOL
-resource_exhausted
-cond: pool_level = 0
-Маршрутизация в следующий раунд
-33
-CHECK_POOL
-ROUTE_II
-cond: A_idle, B_idle
-34
-CHECK_POOL
-ROUTE_IH
-cond: A_idle, B_holding
-35
-CHECK_POOL
-ROUTE_HI
-cond: A_holding, B_idle
-36
-CHECK_POOL
-ROUTE_HH
-cond: A_holding, B_holding
-37
-ROUTE_II
-ROUND_II
-1.0
-38
-ROUTE_IH
-ROUND_IH
-1.0
-39
-ROUTE_HI
-ROUND_HI
-1.0
-40
-ROUTE_HH
-ROUND_HH
-1.0
-Ресурсные потоки (отдельно от исполняемого пути):
-Узел
-Поток
-R1
-ACQUIRE_A
-RESOURCE_POOL −1
-R2
-RELEASE_A
-RESOURCE_POOL +1
-R3
-ACQUIRE_B
-RESOURCE_POOL −1
-R4
-RELEASE_B
-RESOURCE_POOL +1
-R5
-END_ROUND
-TRIALS_POOL −1
-Примечание по маршрутизации (рёбра 33–36)
-Условия 
-A_idle / A_holding
- в ROUTE-узлах в Tula задаются через guard-условия на уровень 
-RESOURCE_POOL
- после обработки раунда. Альтернатива — дополнительные промежуточные GATE-узлы после каждого исхода для A и B, которые явно кодируют комбинацию состояний. Конкретную реализацию уточнит сборка в Tula.
-```
-
-
-## logs.txt
-
-```txt
-�� 
- >   t u l a - b a c k e n d @ 0 . 1 . 0   s t a r t   / a p p / p a c k a g e s / b a c k e n d  
- >   n o d e   d i s t / m a i n . j s  
-  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 2 3 0   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m S t a r t i n g   N e s t   a p p l i c a t i o n . . .  [ 3 9 m  
-         t r a c e _ i d :   " e d d d 0 d a f 4 d 8 c 6 e 0 0 0 2 4 0 3 1 4 4 6 5 d 1 e 6 5 4 "  
-         s p a n _ i d :   " 9 a 2 4 f f d 5 a 0 1 d f 7 f f "  
-         t r a c e _ f l a g s :   " 0 1 "  
-         c o n t e x t :   " N e s t F a c t o r y "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 3 0 5   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m D a t a b a s e M o d u l e   d e p e n d e n c i e s   i n i t i a l i z e d  [ 3 9 m  
-         t r a c e _ i d :   " e d d d 0 d a f 4 d 8 c 6 e 0 0 0 2 4 0 3 1 4 4 6 5 d 1 e 6 5 4 "  
-         s p a n _ i d :   " 9 a 2 4 f f d 5 a 0 1 d f 7 f f "  
-         t r a c e _ f l a g s :   " 0 1 "  
-         c o n t e x t :   " I n s t a n c e L o a d e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 3 0 5   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m T y p e O r m M o d u l e   d e p e n d e n c i e s   i n i t i a l i z e d  [ 3 9 m  
-         t r a c e _ i d :   " e d d d 0 d a f 4 d 8 c 6 e 0 0 0 2 4 0 3 1 4 4 6 5 d 1 e 6 5 4 "  
-         s p a n _ i d :   " 9 a 2 4 f f d 5 a 0 1 d f 7 f f "  
-         t r a c e _ f l a g s :   " 0 1 "  
-         c o n t e x t :   " I n s t a n c e L o a d e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 3 0 6   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m P a s s p o r t M o d u l e   d e p e n d e n c i e s   i n i t i a l i z e d  [ 3 9 m  
-         t r a c e _ i d :   " e d d d 0 d a f 4 d 8 c 6 e 0 0 0 2 4 0 3 1 4 4 6 5 d 1 e 6 5 4 "  
-         s p a n _ i d :   " 9 a 2 4 f f d 5 a 0 1 d f 7 f f "  
-         t r a c e _ f l a g s :   " 0 1 "  
-         c o n t e x t :   " I n s t a n c e L o a d e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 3 1 0   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m T h r o t t l e r M o d u l e   d e p e n d e n c i e s   i n i t i a l i z e d  [ 3 9 m  
-         t r a c e _ i d :   " e d d d 0 d a f 4 d 8 c 6 e 0 0 0 2 4 0 3 1 4 4 6 5 d 1 e 6 5 4 "  
-         s p a n _ i d :   " 9 a 2 4 f f d 5 a 0 1 d f 7 f f "  
-         t r a c e _ f l a g s :   " 0 1 "  
-         c o n t e x t :   " I n s t a n c e L o a d e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 3 1 0   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m M e t r i c s M o d u l e   d e p e n d e n c i e s   i n i t i a l i z e d  [ 3 9 m  
-         t r a c e _ i d :   " e d d d 0 d a f 4 d 8 c 6 e 0 0 0 2 4 0 3 1 4 4 6 5 d 1 e 6 5 4 "  
-         s p a n _ i d :   " 9 a 2 4 f f d 5 a 0 1 d f 7 f f "  
-         t r a c e _ f l a g s :   " 0 1 "  
-         c o n t e x t :   " I n s t a n c e L o a d e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 3 1 1   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m C o n f i g H o s t M o d u l e   d e p e n d e n c i e s   i n i t i a l i z e d  [ 3 9 m  
-         t r a c e _ i d :   " e d d d 0 d a f 4 d 8 c 6 e 0 0 0 2 4 0 3 1 4 4 6 5 d 1 e 6 5 4 "  
-         s p a n _ i d :   " 9 a 2 4 f f d 5 a 0 1 d f 7 f f "  
-         t r a c e _ f l a g s :   " 0 1 "  
-         c o n t e x t :   " I n s t a n c e L o a d e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 3 1 1   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m D i s c o v e r y M o d u l e   d e p e n d e n c i e s   i n i t i a l i z e d  [ 3 9 m  
-         t r a c e _ i d :   " e d d d 0 d a f 4 d 8 c 6 e 0 0 0 2 4 0 3 1 4 4 6 5 d 1 e 6 5 4 "  
-         s p a n _ i d :   " 9 a 2 4 f f d 5 a 0 1 d f 7 f f "  
-         t r a c e _ f l a g s :   " 0 1 "  
-         c o n t e x t :   " I n s t a n c e L o a d e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 3 1 1   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m A p p M o d u l e   d e p e n d e n c i e s   i n i t i a l i z e d  [ 3 9 m  
-         t r a c e _ i d :   " e d d d 0 d a f 4 d 8 c 6 e 0 0 0 2 4 0 3 1 4 4 6 5 d 1 e 6 5 4 "  
-         s p a n _ i d :   " 9 a 2 4 f f d 5 a 0 1 d f 7 f f "  
-         t r a c e _ f l a g s :   " 0 1 "  
-         c o n t e x t :   " I n s t a n c e L o a d e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 3 1 2   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m T e r m i n u s M o d u l e   d e p e n d e n c i e s   i n i t i a l i z e d  [ 3 9 m  
-         t r a c e _ i d :   " e d d d 0 d a f 4 d 8 c 6 e 0 0 0 2 4 0 3 1 4 4 6 5 d 1 e 6 5 4 "  
-         s p a n _ i d :   " 9 a 2 4 f f d 5 a 0 1 d f 7 f f "  
-         t r a c e _ f l a g s :   " 0 1 "  
-         c o n t e x t :   " I n s t a n c e L o a d e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 3 1 2   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m C o n f i g M o d u l e   d e p e n d e n c i e s   i n i t i a l i z e d  [ 3 9 m  
-         t r a c e _ i d :   " e d d d 0 d a f 4 d 8 c 6 e 0 0 0 2 4 0 3 1 4 4 6 5 d 1 e 6 5 4 "  
-         s p a n _ i d :   " 9 a 2 4 f f d 5 a 0 1 d f 7 f f "  
-         t r a c e _ f l a g s :   " 0 1 "  
-         c o n t e x t :   " I n s t a n c e L o a d e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 3 1 2   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m C o n f i g M o d u l e   d e p e n d e n c i e s   i n i t i a l i z e d  [ 3 9 m  
-         t r a c e _ i d :   " e d d d 0 d a f 4 d 8 c 6 e 0 0 0 2 4 0 3 1 4 4 6 5 d 1 e 6 5 4 "  
-         s p a n _ i d :   " 9 a 2 4 f f d 5 a 0 1 d f 7 f f "  
-         t r a c e _ f l a g s :   " 0 1 "  
-         c o n t e x t :   " I n s t a n c e L o a d e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 3 1 5   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m H e a l t h M o d u l e   d e p e n d e n c i e s   i n i t i a l i z e d  [ 3 9 m  
-         t r a c e _ i d :   " e d d d 0 d a f 4 d 8 c 6 e 0 0 0 2 4 0 3 1 4 4 6 5 d 1 e 6 5 4 "  
-         s p a n _ i d :   " 9 a 2 4 f f d 5 a 0 1 d f 7 f f "  
-         t r a c e _ f l a g s :   " 0 1 "  
-         c o n t e x t :   " I n s t a n c e L o a d e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 3 1 5   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m B u l l M o d u l e   d e p e n d e n c i e s   i n i t i a l i z e d  [ 3 9 m  
-         t r a c e _ i d :   " e d d d 0 d a f 4 d 8 c 6 e 0 0 0 2 4 0 3 1 4 4 6 5 d 1 e 6 5 4 "  
-         s p a n _ i d :   " 9 a 2 4 f f d 5 a 0 1 d f 7 f f "  
-         t r a c e _ f l a g s :   " 0 1 "  
-         c o n t e x t :   " I n s t a n c e L o a d e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 3 1 5   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m B u l l M o d u l e   d e p e n d e n c i e s   i n i t i a l i z e d  [ 3 9 m  
-         t r a c e _ i d :   " e d d d 0 d a f 4 d 8 c 6 e 0 0 0 2 4 0 3 1 4 4 6 5 d 1 e 6 5 4 "  
-         s p a n _ i d :   " 9 a 2 4 f f d 5 a 0 1 d f 7 f f "  
-         t r a c e _ f l a g s :   " 0 1 "  
-         c o n t e x t :   " I n s t a n c e L o a d e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 3 1 6   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m J w t M o d u l e   d e p e n d e n c i e s   i n i t i a l i z e d  [ 3 9 m  
-         t r a c e _ i d :   " e d d d 0 d a f 4 d 8 c 6 e 0 0 0 2 4 0 3 1 4 4 6 5 d 1 e 6 5 4 "  
-         s p a n _ i d :   " 9 a 2 4 f f d 5 a 0 1 d f 7 f f "  
-         t r a c e _ f l a g s :   " 0 1 "  
-         c o n t e x t :   " I n s t a n c e L o a d e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 3 1 6   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m R e d i s M o d u l e   d e p e n d e n c i e s   i n i t i a l i z e d  [ 3 9 m  
-         t r a c e _ i d :   " e d d d 0 d a f 4 d 8 c 6 e 0 0 0 2 4 0 3 1 4 4 6 5 d 1 e 6 5 4 "  
-         s p a n _ i d :   " 9 a 2 4 f f d 5 a 0 1 d f 7 f f "  
-         t r a c e _ f l a g s :   " 0 1 "  
-         c o n t e x t :   " I n s t a n c e L o a d e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 3 1 6   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m S i m u l a t i o n M o d u l e   d e p e n d e n c i e s   i n i t i a l i z e d  [ 3 9 m  
-         t r a c e _ i d :   " e d d d 0 d a f 4 d 8 c 6 e 0 0 0 2 4 0 3 1 4 4 6 5 d 1 e 6 5 4 "  
-         s p a n _ i d :   " 9 a 2 4 f f d 5 a 0 1 d f 7 f f "  
-         t r a c e _ f l a g s :   " 0 1 "  
-         c o n t e x t :   " I n s t a n c e L o a d e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 3 1 9   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m B u l l M o d u l e   d e p e n d e n c i e s   i n i t i a l i z e d  [ 3 9 m  
-         t r a c e _ i d :   " e d d d 0 d a f 4 d 8 c 6 e 0 0 0 2 4 0 3 1 4 4 6 5 d 1 e 6 5 4 "  
-         s p a n _ i d :   " 9 a 2 4 f f d 5 a 0 1 d f 7 f f "  
-         t r a c e _ f l a g s :   " 0 1 "  
-         c o n t e x t :   " I n s t a n c e L o a d e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 3 1 9   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m V e r i f y M o d u l e   d e p e n d e n c i e s   i n i t i a l i z e d  [ 3 9 m  
-         t r a c e _ i d :   " e d d d 0 d a f 4 d 8 c 6 e 0 0 0 2 4 0 3 1 4 4 6 5 d 1 e 6 5 4 "  
-         s p a n _ i d :   " 9 a 2 4 f f d 5 a 0 1 d f 7 f f "  
-         t r a c e _ f l a g s :   " 0 1 "  
-         c o n t e x t :   " I n s t a n c e L o a d e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 3 1 9   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m B a l a n c e M o d u l e   d e p e n d e n c i e s   i n i t i a l i z e d  [ 3 9 m  
-         t r a c e _ i d :   " e d d d 0 d a f 4 d 8 c 6 e 0 0 0 2 4 0 3 1 4 4 6 5 d 1 e 6 5 4 "  
-         s p a n _ i d :   " 9 a 2 4 f f d 5 a 0 1 d f 7 f f "  
-         t r a c e _ f l a g s :   " 0 1 "  
-         c o n t e x t :   " I n s t a n c e L o a d e r "  
- N e s t J S   B a c k e n d   S e r v e r   i s   r u n n i n g   o n :   h t t p : / / l o c a l h o s t : 5 0 0 0  
- S w a g g e r   d o c u m e n t a t i o n   i s   a v a i l a b l e   a t :   h t t p : / / l o c a l h o s t : 5 0 0 0 / a p i / d o c s  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 4 3 7   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m T y p e O r m C o r e M o d u l e   d e p e n d e n c i e s   i n i t i a l i z e d  [ 3 9 m  
-         t r a c e _ i d :   " e d d d 0 d a f 4 d 8 c 6 e 0 0 0 2 4 0 3 1 4 4 6 5 d 1 e 6 5 4 "  
-         s p a n _ i d :   " 9 a 2 4 f f d 5 a 0 1 d f 7 f f "  
-         t r a c e _ f l a g s :   " 0 1 "  
-         c o n t e x t :   " I n s t a n c e L o a d e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 4 3 7   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m T y p e O r m M o d u l e   d e p e n d e n c i e s   i n i t i a l i z e d  [ 3 9 m  
-         t r a c e _ i d :   " e d d d 0 d a f 4 d 8 c 6 e 0 0 0 2 4 0 3 1 4 4 6 5 d 1 e 6 5 4 "  
-         s p a n _ i d :   " 9 a 2 4 f f d 5 a 0 1 d f 7 f f "  
-         t r a c e _ f l a g s :   " 0 1 "  
-         c o n t e x t :   " I n s t a n c e L o a d e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 4 3 7   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m T y p e O r m M o d u l e   d e p e n d e n c i e s   i n i t i a l i z e d  [ 3 9 m  
-         t r a c e _ i d :   " e d d d 0 d a f 4 d 8 c 6 e 0 0 0 2 4 0 3 1 4 4 6 5 d 1 e 6 5 4 "  
-         s p a n _ i d :   " 9 a 2 4 f f d 5 a 0 1 d f 7 f f "  
-         t r a c e _ f l a g s :   " 0 1 "  
-         c o n t e x t :   " I n s t a n c e L o a d e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 4 3 7   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m T y p e O r m M o d u l e   d e p e n d e n c i e s   i n i t i a l i z e d  [ 3 9 m  
-         t r a c e _ i d :   " e d d d 0 d a f 4 d 8 c 6 e 0 0 0 2 4 0 3 1 4 4 6 5 d 1 e 6 5 4 "  
-         s p a n _ i d :   " 9 a 2 4 f f d 5 a 0 1 d f 7 f f "  
-         t r a c e _ f l a g s :   " 0 1 "  
-         c o n t e x t :   " I n s t a n c e L o a d e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 4 3 8   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m U s e r s M o d u l e   d e p e n d e n c i e s   i n i t i a l i z e d  [ 3 9 m  
-         t r a c e _ i d :   " e d d d 0 d a f 4 d 8 c 6 e 0 0 0 2 4 0 3 1 4 4 6 5 d 1 e 6 5 4 "  
-         s p a n _ i d :   " 9 a 2 4 f f d 5 a 0 1 d f 7 f f "  
-         t r a c e _ f l a g s :   " 0 1 "  
-         c o n t e x t :   " I n s t a n c e L o a d e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 4 3 8   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m A u t h M o d u l e   d e p e n d e n c i e s   i n i t i a l i z e d  [ 3 9 m  
-         t r a c e _ i d :   " e d d d 0 d a f 4 d 8 c 6 e 0 0 0 2 4 0 3 1 4 4 6 5 d 1 e 6 5 4 "  
-         s p a n _ i d :   " 9 a 2 4 f f d 5 a 0 1 d f 7 f f "  
-         t r a c e _ f l a g s :   " 0 1 "  
-         c o n t e x t :   " I n s t a n c e L o a d e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 4 3 8   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m G r a p h s M o d u l e   d e p e n d e n c i e s   i n i t i a l i z e d  [ 3 9 m  
-         t r a c e _ i d :   " e d d d 0 d a f 4 d 8 c 6 e 0 0 0 2 4 0 3 1 4 4 6 5 d 1 e 6 5 4 "  
-         s p a n _ i d :   " 9 a 2 4 f f d 5 a 0 1 d f 7 f f "  
-         t r a c e _ f l a g s :   " 0 1 "  
-         c o n t e x t :   " I n s t a n c e L o a d e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 4 8 9   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m S i m u l a t i o n G a t e w a y   s u b s c r i b e d   t o   t h e   " s t e p "   m e s s a g e  [ 3 9 m  
-         c o n t e x t :   " W e b S o c k e t s C o n t r o l l e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 4 8 9   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m S i m u l a t i o n G a t e w a y   s u b s c r i b e d   t o   t h e   " s t a r t S t r e a m "   m e s s a g e  [ 3 9 m  
-         c o n t e x t :   " W e b S o c k e t s C o n t r o l l e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 4 8 9   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m S i m u l a t i o n G a t e w a y   s u b s c r i b e d   t o   t h e   " s t o p S t r e a m "   m e s s a g e  [ 3 9 m  
-         c o n t e x t :   " W e b S o c k e t s C o n t r o l l e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 4 9 0   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m S i m u l a t i o n C o n t r o l l e r   { / s i m u l a t i o n } :  [ 3 9 m  
-         c o n t e x t :   " R o u t e s R e s o l v e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 4 9 2   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m M a p p e d   { / s i m u l a t i o n / s t e p ,   P O S T }   r o u t e  [ 3 9 m  
-         c o n t e x t :   " R o u t e r E x p l o r e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 4 9 3   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m M a p p e d   { / s i m u l a t i o n / d e a d l o c k ,   P O S T }   r o u t e  [ 3 9 m  
-         c o n t e x t :   " R o u t e r E x p l o r e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 4 9 3   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m M a p p e d   { / s i m u l a t i o n / c l u s t e r i n g ,   P O S T }   r o u t e  [ 3 9 m  
-         c o n t e x t :   " R o u t e r E x p l o r e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 4 9 3   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m M a p p e d   { / s i m u l a t i o n / s c e n a r i o ,   P O S T }   r o u t e  [ 3 9 m  
-         c o n t e x t :   " R o u t e r E x p l o r e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 4 9 4   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m M a p p e d   { / s i m u l a t i o n / r u n ,   P O S T }   r o u t e  [ 3 9 m  
-         c o n t e x t :   " R o u t e r E x p l o r e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 4 9 4   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m V e r i f y C o n t r o l l e r   { / v e r i f y } :  [ 3 9 m  
-         c o n t e x t :   " R o u t e s R e s o l v e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 4 9 4   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m M a p p e d   { / v e r i f y ,   P O S T }   r o u t e  [ 3 9 m  
-         c o n t e x t :   " R o u t e r E x p l o r e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 4 9 4   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m B a l a n c e C o n t r o l l e r   { / b a l a n c e } :  [ 3 9 m  
-         c o n t e x t :   " R o u t e s R e s o l v e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 4 9 4   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m M a p p e d   { / b a l a n c e ,   P O S T }   r o u t e  [ 3 9 m  
-         c o n t e x t :   " R o u t e r E x p l o r e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 4 9 5   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m M a p p e d   { / b a l a n c e / r u n ,   P O S T }   r o u t e  [ 3 9 m  
-         c o n t e x t :   " R o u t e r E x p l o r e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 4 9 5   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m M a p p e d   { / b a l a n c e / s t a t u s / : j o b I d ,   G E T }   r o u t e  [ 3 9 m  
-         c o n t e x t :   " R o u t e r E x p l o r e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 4 9 5   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m M a p p e d   { / b a l a n c e / a b o r t / : j o b I d ,   P O S T }   r o u t e  [ 3 9 m  
-         c o n t e x t :   " R o u t e r E x p l o r e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 4 9 6   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m A u t h C o n t r o l l e r   { / a u t h } :  [ 3 9 m  
-         c o n t e x t :   " R o u t e s R e s o l v e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 4 9 6   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m M a p p e d   { / a u t h / r e g i s t e r ,   P O S T }   r o u t e  [ 3 9 m  
-         c o n t e x t :   " R o u t e r E x p l o r e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 4 9 6   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m M a p p e d   { / a u t h / l o g i n ,   P O S T }   r o u t e  [ 3 9 m  
-         c o n t e x t :   " R o u t e r E x p l o r e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 4 9 6   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m H e a l t h C o n t r o l l e r   { / h e a l t h } :  [ 3 9 m  
-         c o n t e x t :   " R o u t e s R e s o l v e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 4 9 6   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m M a p p e d   { / h e a l t h ,   G E T }   r o u t e  [ 3 9 m  
-         c o n t e x t :   " R o u t e r E x p l o r e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 4 9 6   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m M e t r i c s C o n t r o l l e r   { / m e t r i c s } :  [ 3 9 m  
-         c o n t e x t :   " R o u t e s R e s o l v e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 4 9 6   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m M a p p e d   { / m e t r i c s ,   G E T }   r o u t e  [ 3 9 m  
-         c o n t e x t :   " R o u t e r E x p l o r e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 4 9 7   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m G r a p h s C o n t r o l l e r   { / g r a p h s } :  [ 3 9 m  
-         c o n t e x t :   " R o u t e s R e s o l v e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 4 9 7   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m M a p p e d   { / g r a p h s ,   P O S T }   r o u t e  [ 3 9 m  
-         c o n t e x t :   " R o u t e r E x p l o r e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 4 9 7   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m M a p p e d   { / g r a p h s ,   G E T }   r o u t e  [ 3 9 m  
-         c o n t e x t :   " R o u t e r E x p l o r e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 4 9 7   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m M a p p e d   { / g r a p h s / : i d ,   G E T }   r o u t e  [ 3 9 m  
-         c o n t e x t :   " R o u t e r E x p l o r e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 4 9 7   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m M a p p e d   { / g r a p h s / : i d / m e t a ,   P A T C H }   r o u t e  [ 3 9 m  
-         c o n t e x t :   " R o u t e r E x p l o r e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 4 9 8   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m M a p p e d   { / g r a p h s / : i d ,   P U T }   r o u t e  [ 3 9 m  
-         c o n t e x t :   " R o u t e r E x p l o r e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 4 9 8   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m M a p p e d   { / g r a p h s / : i d ,   D E L E T E }   r o u t e  [ 3 9 m  
-         c o n t e x t :   " R o u t e r E x p l o r e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 4 9 8   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m M a p p e d   { / g r a p h s / : i d / c o m m i t s ,   P O S T }   r o u t e  [ 3 9 m  
-         c o n t e x t :   " R o u t e r E x p l o r e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 4 9 8   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m M a p p e d   { / g r a p h s / : i d / c o m m i t s ,   G E T }   r o u t e  [ 3 9 m  
-         c o n t e x t :   " R o u t e r E x p l o r e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 4 9 8   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m M a p p e d   { / g r a p h s / : i d / c o m m i t s / : c o m m i t I d / r e v e r t ,   P O S T }   r o u t e  [ 3 9 m  
-         c o n t e x t :   " R o u t e r E x p l o r e r "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 5 . 5 1 2   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m N e s t   a p p l i c a t i o n   s u c c e s s f u l l y   s t a r t e d  [ 3 9 m  
-         c o n t e x t :   " N e s t A p p l i c a t i o n "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 0 8 . 0 5 4   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m C l i e n t   c o n n e c t e d :   S t s j _ C q j D R e Q r S Q a A A A B  [ 3 9 m  
-         c o n t e x t :   " S i m u l a t i o n G a t e w a y "  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 1 3 . 1 1 5   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m C l i e n t   d i s c o n n e c t e d :   S t s j _ C q j D R e Q r S Q a A A A B  [ 3 9 m  
-         c o n t e x t :   " S i m u l a t i o n G a t e w a y "  
- U p d a t e G r a p h D t o   b o d y :   {  
-     " n o d e s " :   [  
-         {  
-             " i d " :   " A r 8 S v v 8 h g 1 Z Y 5 4 J A p W k 6 v " ,  
-             " t y p e " :   " p o o l N o d e " ,  
-             " d a t a " :   {  
-                 " n a m e " :   " g o l d " ,  
-                 " t y p e " :   " i n t " ,  
-                 " c o n s t " :   f a l s e ,  
-                 " l a b e l " :   " 0 " ,  
-                 " r a n g e " :   [  
-                     0 ,  
-                     1 0 0  
-                 ] ,  
-                 " v a l u e " :   0 ,  
-                 " s t r u c t " :   " P o o l " ,  
-                 " l i s t T y p e " :   " " ,  
-                 " m a x I t e m s " :   5 ,  
-                 " p o s i t i o n " :   {  
-                     " x " :   2 8 0 ,  
-                     " y " :   1 3 0  
-                 } ,  
-                 " e n u m V a l u e s " :   [ ] ,  
-                 " i n i t i a l V a l u e " :   0  
-             }  
-         } ,  
-         {  
-             " i d " :   " Q v V Q Z 1 G B 9 Q r o y R 4 u 9 y 8 _ b " ,  
-             " t y p e " :   " s o u r c e N o d e " ,  
-             " d a t a " :   {  
-                 " n a m e " :   " " ,  
-                 " l a b e l " :   " 0 " ,  
-                 " s t r u c t " :   " S o u r c e " ,  
-                 " p o s i t i o n " :   {  
-                     " x " :   1 4 ,  
-                     " y " :   3 6 6  
-                 } ,  
-                 " t r i g g e r E v e n t " :   " "  
-             }  
-         } ,  
-         {  
-             " i d " :   " Y U J O o A C M a b x l 5 5 Y n s U Z 9 4 " ,  
-             " t y p e " :   " t r i g g e r N o d e " ,  
-             " d a t a " :   {  
-                 " n a m e " :   " " ,  
-                 " l a b e l " :   " 0 " ,  
-                 " s t r u c t " :   " T r i g g e r " ,  
-                 " p o s i t i o n " :   {  
-                     " x " :   2 8 2 ,  
-                     " y " :   3 6 7  
-                 } ,  
-                 " t r i g g e r E v e n t " :   " L q C O a c 6 e M 1 w b E Y N p k 0 Q D r "  
-             }  
-         } ,  
-         {  
-             " i d " :   " L q C O a c 6 e M 1 w b E Y N p k 0 Q D r " ,  
-             " t y p e " :   " s o u r c e N o d e " ,  
-             " d a t a " :   {  
-                 " n a m e " :   " g e n " ,  
-                 " l a b e l " :   " 0 " ,  
-                 " s t r u c t " :   " S o u r c e " ,  
-                 " p o s i t i o n " :   {  
-                     " x " :   0 ,  
-                     " y " :   6 5  
-                 } ,  
-                 " t r i g g e r E v e n t " :   " g e n " ,  
-                 " d i s t r i b u t i o n T y p e " :   " d e t e r m i n i s t i c "  
-             }  
-         } ,  
-         {  
-             " i d " :   " k - m R C C K 3 Q y x O p L e t v n a 9 m " ,  
-             " t y p e " :   " p o o l N o d e " ,  
-             " d a t a " :   {  
-                 " n a m e " :   " s i l v e r " ,  
-                 " t y p e " :   " i n t " ,  
-                 " c o n s t " :   f a l s e ,  
-                 " l a b e l " :   " 0 " ,  
-                 " r a n g e " :   [  
-                     0 ,  
-                     1 0 0  
-                 ] ,  
-                 " v a l u e " :   0 ,  
-                 " s t r u c t " :   " P o o l " ,  
-                 " l i s t T y p e " :   " " ,  
-                 " m a x I t e m s " :   5 ,  
-                 " p o s i t i o n " :   {  
-                     " x " :   2 8 0 ,  
-                     " y " :   0  
-                 } ,  
-                 " e n u m V a l u e s " :   [ ] ,  
-                 " i n i t i a l V a l u e " :   0  
-             }  
-         }  
-     ] ,  
-     " e d g e s " :   [  
-         {  
-             " i d " :   " L q C O a c 6 e M 1 w b E Y N p k 0 Q D r - r i g h t - k - m R C C K 3 Q y x O p L e t v n a 9 m - l e f t - 1 7 8 3 0 7 9 2 8 4 9 1 1 " ,  
-             " s o u r c e " :   " L q C O a c 6 e M 1 w b E Y N p k 0 Q D r " ,  
-             " t a r g e t " :   " k - m R C C K 3 Q y x O p L e t v n a 9 m " ,  
-             " d a t a " :   {  
-                 " t y p e " :   " b e z i e r " ,  
-                 " v a l u e " :   2 ,  
-                 " e d g e B l o c k " :   " r e s o u r c e " ,  
-                 " e d g e S u b t y p e " :   " d e f a u l t " ,  
-                 " t o B e D e l e t e d " :   f a l s e ,  
-                 " p o s i t i o n H a n d l e r s " :   [ ] ,  
-                 " p r o b a b i l i t y V a l u e " :   0 . 7  
-             }  
-         } ,  
-         {  
-             " i d " :   " L q C O a c 6 e M 1 w b E Y N p k 0 Q D r - r i g h t - A r 8 S v v 8 h g 1 Z Y 5 4 J A p W k 6 v - l e f t - 1 7 8 3 0 8 1 0 1 7 6 8 6 " ,  
-             " s o u r c e " :   " L q C O a c 6 e M 1 w b E Y N p k 0 Q D r " ,  
-             " t a r g e t " :   " A r 8 S v v 8 h g 1 Z Y 5 4 J A p W k 6 v " ,  
-             " d a t a " :   {  
-                 " t y p e " :   " b e z i e r " ,  
-                 " v a l u e " :   2 ,  
-                 " e d g e B l o c k " :   " r e s o u r c e " ,  
-                 " e d g e S u b t y p e " :   " d e f a u l t " ,  
-                 " t o B e D e l e t e d " :   f a l s e ,  
-                 " p o s i t i o n H a n d l e r s " :   [ ] ,  
-                 " p r o b a b i l i t y V a l u e " :   0 . 3  
-             }  
-         } ,  
-         {  
-             " i d " :   " Q v V Q Z 1 G B 9 Q r o y R 4 u 9 y 8 _ b - r i g h t - Y U J O o A C M a b x l 5 5 Y n s U Z 9 4 - l e f t - 1 7 8 3 4 2 8 3 0 6 4 6 7 " ,  
-             " s o u r c e " :   " Q v V Q Z 1 G B 9 Q r o y R 4 u 9 y 8 _ b " ,  
-             " t a r g e t " :   " Y U J O o A C M a b x l 5 5 Y n s U Z 9 4 " ,  
-             " d a t a " :   {  
-                 " t y p e " :   " b e z i e r " ,  
-                 " v a l u e " :   1 ,  
-                 " e d g e B l o c k " :   " t r i g g e r " ,  
-                 " t o B e D e l e t e d " :   f a l s e ,  
-                 " p o s i t i o n H a n d l e r s " :   [ ]  
-             }  
-         }  
-     ]  
- }  
- [ S i m u l a t i o n   D e b u g ]   P r o c e s s e d   t r e e s :   1  
- [  
-     {  
-         i d :    [ 3 2 m ' Q v V Q Z 1 G B 9 Q r o y R 4 u 9 y 8 _ b B"Y U J O o A C M a b x l 5 5 Y n s U Z 9 4 # Q v V Q Z 1 G B 9 Q r o y R 4 u 9 y 8 _ b - r i g h t - Y U J O o A C M a b x l 5 5 Y n s U Z 9 4 - l e f t - 1 7 8 3 4 2 8 3 0 6 4 6 7 @ r o o t : Q v V Q Z 1 G B 9 Q r o y R 4 u 9 y 8 _ b / Q v V Q Z 1 G B 9 Q r o y R 4 u 9 y 8 _ b - r i g h t - Y U J O o A C M a b x l 5 5 Y n s U Z 9 4 - l e f t - 1 7 8 3 4 2 8 3 0 6 4 6 7 '  [ 3 9 m ,  
-         s o u r c e I d :    [ 3 2 m ' Q v V Q Z 1 G B 9 Q r o y R 4 u 9 y 8 _ b '  [ 3 9 m ,  
-         t a r g e t I d :    [ 3 2 m ' Y U J O o A C M a b x l 5 5 Y n s U Z 9 4 '  [ 3 9 m ,  
-         e d g e I d :    [ 3 2 m ' Q v V Q Z 1 G B 9 Q r o y R 4 u 9 y 8 _ b - r i g h t - Y U J O o A C M a b x l 5 5 Y n s U Z 9 4 - l e f t - 1 7 8 3 4 2 8 3 0 6 4 6 7 '  [ 3 9 m ,  
-         a m o u n t :    [ 3 3 m 1  [ 3 9 m ,  
-         p r i o r i t y :    [ 3 3 m 0  [ 3 9 m ,  
-         s k i p W i t h d r a w :    [ 3 3 m t r u e  [ 3 9 m ,  
-         i s T r i g g e r :    [ 3 3 m t r u e  [ 3 9 m ,  
-         c h i l d r e n :   [  
-             {  
-                 i d :    [ 3 2 m ' L q C O a c 6 e M 1 w b E Y N p k 0 Q D r B"k - m R C C K 3 Q y x O p L e t v n a 9 m # L q C O a c 6 e M 1 w b E Y N p k 0 Q D r - r i g h t - k - m R C C K 3 Q y x O p L e t v n a 9 m - l e f t - 1 7 8 3 0 7 9 2 8 4 9 1 1 @ r o o t : Q v V Q Z 1 G B 9 Q r o y R 4 u 9 y 8 _ b / Q v V Q Z 1 G B 9 Q r o y R 4 u 9 y 8 _ b - r i g h t - Y U J O o A C M a b x l 5 5 Y n s U Z 9 4 - l e f t - 1 7 8 3 4 2 8 3 0 6 4 6 7 / L q C O a c 6 e M 1 w b E Y N p k 0 Q D r - r i g h t - k - m R C C K 3 Q y x O p L e t v n a 9 m - l e f t - 1 7 8 3 0 7 9 2 8 4 9 1 1 '  [ 3 9 m ,  
-                 s o u r c e I d :    [ 3 2 m ' L q C O a c 6 e M 1 w b E Y N p k 0 Q D r '  [ 3 9 m ,  
-                 t a r g e t I d :    [ 3 2 m ' k - m R C C K 3 Q y x O p L e t v n a 9 m '  [ 3 9 m ,  
-                 e d g e I d :    [ 3 2 m ' L q C O a c 6 e M 1 w b E Y N p k 0 Q D r - r i g h t - k - m R C C K 3 Q y x O p L e t v n a 9 m - l e f t - 1 7 8 3 0 7 9 2 8 4 9 1 1 '  [ 3 9 m ,  
-                 a m o u n t :    [ 3 3 m 2  [ 3 9 m ,  
-                 p r i o r i t y :    [ 3 3 m 0  [ 3 9 m ,  
-                 s k i p W i t h d r a w :    [ 3 3 m f a l s e  [ 3 9 m ,  
-                 i s T r i g g e r :    [ 3 3 m f a l s e  [ 3 9 m ,  
-                 c h i l d r e n :   [ ] ,  
-                 s o u r c e T y p e :    [ 3 2 m ' s o u r c e '  [ 3 9 m ,  
-                 t a r g e t T y p e :    [ 3 2 m ' p o o l '  [ 3 9 m ,  
-                 e d g e B l o c k :    [ 3 2 m ' r e s o u r c e '  [ 3 9 m ,  
-                 e d g e S u b t y p e :    [ 3 2 m ' d e f a u l t '  [ 3 9 m ,  
-                 p a t h :    [ 3 2 m ' r o o t : Q v V Q Z 1 G B 9 Q r o y R 4 u 9 y 8 _ b / Q v V Q Z 1 G B 9 Q r o y R 4 u 9 y 8 _ b - r i g h t - Y U J O o A C M a b x l 5 5 Y n s U Z 9 4 - l e f t - 1 7 8 3 4 2 8 3 0 6 4 6 7 / L q C O a c 6 e M 1 w b E Y N p k 0 Q D r - r i g h t - k - m R C C K 3 Q y x O p L e t v n a 9 m - l e f t - 1 7 8 3 0 7 9 2 8 4 9 1 1 '  [ 3 9 m  
-             }  
-         ] ,  
-         s o u r c e T y p e :    [ 3 2 m ' s o u r c e '  [ 3 9 m ,  
-         t a r g e t T y p e :    [ 3 2 m ' t r i g g e r '  [ 3 9 m ,  
-         e d g e B l o c k :    [ 3 2 m ' t r i g g e r '  [ 3 9 m ,  
-         e d g e S u b t y p e :    [ 3 2 m ' d e f a u l t '  [ 3 9 m ,  
-         p a t h :    [ 3 2 m ' r o o t : Q v V Q Z 1 G B 9 Q r o y R 4 u 9 y 8 _ b / Q v V Q Z 1 G B 9 Q r o y R 4 u 9 y 8 _ b - r i g h t - Y U J O o A C M a b x l 5 5 Y n s U Z 9 4 - l e f t - 1 7 8 3 4 2 8 3 0 6 4 6 7 '  [ 3 9 m  
-     }  
- ]  
- [ 2 0 2 6 - 0 7 - 0 7   1 3 : 1 2 : 1 7 . 0 5 9   + 0 0 0 0 ]    [ 3 2 m I N F O  [ 3 9 m :    [ 3 6 m C l i e n t   c o n n e c t e d :   I d H g l v 4 6 F z K x p - K u A A A D  [ 3 9 m  
-         c o n t e x t :   " S i m u l a t i o n G a t e w a y "  
- U p d a t e G r a p h D t o   b o d y :   {  
-     " n o d e s " :   [  
-         {  
-             " i d " :   " A r 8 S v v 8 h g 1 Z Y 5 4 J A p W k 6 v " ,  
-             " t y p e " :   " p o o l N o d e " ,  
-             " d a t a " :   {  
-                 " n a m e " :   " g o l d " ,  
-                 " t y p e " :   " i n t " ,  
-                 " c o n s t " :   f a l s e ,  
-                 " l a b e l " :   " 0 " ,  
-                 " r a n g e " :   [  
-                     0 ,  
-                     1 0 0  
-                 ] ,  
-                 " v a l u e " :   0 ,  
-                 " s t r u c t " :   " P o o l " ,  
-                 " l i s t T y p e " :   " " ,  
-                 " m a x I t e m s " :   5 ,  
-                 " p o s i t i o n " :   {  
-                     " x " :   2 8 0 ,  
-                     " y " :   1 3 0  
-                 } ,  
-                 " e n u m V a l u e s " :   [ ] ,  
-                 " i n i t i a l V a l u e " :   0 ,  
-                 " v i s u a l V a l u e " :   0  
-             }  
-         } ,  
-         {  
-             " i d " :   " Q v V Q Z 1 G B 9 Q r o y R 4 u 9 y 8 _ b " ,  
-             " t y p e " :   " s o u r c e N o d e " ,  
-             " d a t a " :   {  
-                 " n a m e " :   " " ,  
-                 " l a b e l " :   " 0 " ,  
-                 " s t r u c t " :   " S o u r c e " ,  
-                 " p o s i t i o n " :   {  
-                     " x " :   1 4 ,  
-                     " y " :   3 6 6  
-                 } ,  
-                 " t r i g g e r E v e n t " :   " "  
-             }  
-         } ,  
-         {  
-             " i d " :   " Y U J O o A C M a b x l 5 5 Y n s U Z 9 4 " ,  
-             " t y p e " :   " t r i g g e r N o d e " ,  
-             " d a t a " :   {  
-                 " n a m e " :   " " ,  
-                 " l a b e l " :   " 0 " ,  
-                 " s t r u c t " :   " T r i g g e r " ,  
-                 " p o s i t i o n " :   {  
-                     " x " :   2 8 2 ,  
-                     " y " :   3 6 7  
-                 } ,  
-                 " t r i g g e r E v e n t " :   " L q C O a c 6 e M 1 w b E Y N p k 0 Q D r "  
-             }  
-         } ,  
-         {  
-             " i d " :   " L q C O a c 6 e M 1 w b E Y N p k 0 Q D r " ,  
-             " t y p e " :   " s o u r c e N o d e " ,  
-             " d a t a " :   {  
-                 " n a m e " :   " g e n " ,  
-                 " l a b e l " :   " 0 " ,  
-                 " s t r u c t " :   " S o u r c e " ,  
-                 " p o s i t i o n " :   {  
-                     " x " :   0 ,  
-                     " y " :   6 5  
-                 } ,  
-                 " t r i g g e r E v e n t " :   " g e n " ,  
-                 " d i s t r i b u t i o n T y p e " :   " d e t e r m i n i s t i c "  
-             }  
-         } ,  
-         {  
-             " i d " :   " k - m R C C K 3 Q y x O p L e t v n a 9 m " ,  
-             " t y p e " :   " p o o l N o d e " ,  
-             " d a t a " :   {  
-                 " n a m e " :   " s i l v e r " ,  
-                 " t y p e " :   " i n t " ,  
-                 " c o n s t " :   f a l s e ,  
-                 " l a b e l " :   " 0 " ,  
-                 " r a n g e " :   [  
-                     0 ,  
-                     1 0 0  
-                 ] ,  
-                 " v a l u e " :   0 ,  
-                 " s t r u c t " :   " P o o l " ,  
-                 " l i s t T y p e " :   " " ,  
-                 " m a x I t e m s " :   5 ,  
-                 " p o s i t i o n " :   {  
-                     " x " :   2 8 0 ,  
-                     " y " :   0  
-                 } ,  
-                 " e n u m V a l u e s " :   [ ] ,  
-                 " i n i t i a l V a l u e " :   0 ,  
-                 " v i s u a l V a l u e " :   0  
-             }  
-         }  
-     ] ,  
-     " e d g e s " :   [  
-         {  
-             " i d " :   " L q C O a c 6 e M 1 w b E Y N p k 0 Q D r - r i g h t - k - m R C C K 3 Q y x O p L e t v n a 9 m - l e f t - 1 7 8 3 0 7 9 2 8 4 9 1 1 " ,  
-             " s o u r c e " :   " L q C O a c 6 e M 1 w b E Y N p k 0 Q D r " ,  
-             " t a r g e t " :   " k - m R C C K 3 Q y x O p L e t v n a 9 m " ,  
-             " d a t a " :   {  
-                 " t y p e " :   " b e z i e r " ,  
-                 " v a l u e " :   2 ,  
-                 " e d g e B l o c k " :   " r e s o u r c e " ,  
-                 " e d g e S u b t y p e " :   " d e f a u l t " ,  
-                 " t o B e D e l e t e d " :   f a l s e ,  
-                 " p o s i t i o n H a n d l e r s " :   [ ] ,  
-                 " p r o b a b i l i t y V a l u e " :   0 . 7  
-             }  
-         } ,  
-         {  
-             " i d " :   " L q C O a c 6 e M 1 w b E Y N p k 0 Q D r - r i g h t - A r 8 S v v 8 h g 1 Z Y 5 4 J A p W k 6 v - l e f t - 1 7 8 3 0 8 1 0 1 7 6 8 6 " ,  
-             " s o u r c e " :   " L q C O a c 6 e M 1 w b E Y N p k 0 Q D r " ,  
-             " t a r g e t " :   " A r 8 S v v 8 h g 1 Z Y 5 4 J A p W k 6 v " ,  
-             " d a t a " :   {  
-                 " t y p e " :   " b e z i e r " ,  
-                 " v a l u e " :   2 ,  
-                 " e d g e B l o c k " :   " r e s o u r c e " ,  
-                 " e d g e S u b t y p e " :   " d e f a u l t " ,  
-                 " t o B e D e l e t e d " :   f a l s e ,  
-                 " p o s i t i o n H a n d l e r s " :   [ ] ,  
-                 " p r o b a b i l i t y V a l u e " :   0 . 3  
-             }  
-         } ,  
-         {  
-             " i d " :   " Q v V Q Z 1 G B 9 Q r o y R 4 u 9 y 8 _ b - r i g h t - Y U J O o A C M a b x l 5 5 Y n s U Z 9 4 - l e f t - 1 7 8 3 4 2 8 3 0 6 4 6 7 " ,  
-             " s o u r c e " :   " Q v V Q Z 1 G B 9 Q r o y R 4 u 9 y 8 _ b " ,  
-             " t a r g e t " :   " Y U J O o A C M a b x l 5 5 Y n s U Z 9 4 " ,  
-             " d a t a " :   {  
-                 " t y p e " :   " b e z i e r " ,  
-                 " v a l u e " :   1 ,  
-                 " e d g e B l o c k " :   " t r i g g e r " ,  
-                 " t o B e D e l e t e d " :   f a l s e ,  
-                 " p o s i t i o n H a n d l e r s " :   [ ]  
-             }  
-         }  
-     ]  
- }  
- U p d a t e G r a p h D t o   b o d y :   {  
-     " n o d e s " :   [  
-         {  
-             " i d " :   " A r 8 S v v 8 h g 1 Z Y 5 4 J A p W k 6 v " ,  
-             " t y p e " :   " p o o l N o d e " ,  
-             " d a t a " :   {  
-                 " n a m e " :   " g o l d " ,  
-                 " t y p e " :   " i n t " ,  
-                 " c o n s t " :   f a l s e ,  
-                 " l a b e l " :   " 0 " ,  
-                 " r a n g e " :   [  
-                     0 ,  
-                     1 0 0  
-                 ] ,  
-                 " v a l u e " :   0 ,  
-                 " s t r u c t " :   " P o o l " ,  
-                 " l i s t T y p e " :   " " ,  
-                 " m a x I t e m s " :   5 ,  
-                 " p o s i t i o n " :   {  
-                     " x " :   2 8 0 ,  
-                     " y " :   1 3 0  
-                 } ,  
-                 " e n u m V a l u e s " :   [ ] ,  
-                 " i n i t i a l V a l u e " :   0  
-             }  
-         } ,  
-         {  
-             " i d " :   " Q v V Q Z 1 G B 9 Q r o y R 4 u 9 y 8 _ b " ,  
-             " t y p e " :   " s o u r c e N o d e " ,  
-             " d a t a " :   {  
-                 " n a m e " :   " " ,  
-                 " l a b e l " :   " 0 " ,  
-                 " s t r u c t " :   " S o u r c e " ,  
-                 " p o s i t i o n " :   {  
-                     " x " :   1 4 ,  
-                     " y " :   3 6 6  
-                 } ,  
-                 " t r i g g e r E v e n t " :   " "  
-             }  
-         } ,  
-         {  
-             " i d " :   " Y U J O o A C M a b x l 5 5 Y n s U Z 9 4 " ,  
-             " t y p e " :   " t r i g g e r N o d e " ,  
-             " d a t a " :   {  
-                 " n a m e " :   " " ,  
-                 " l a b e l " :   " 0 " ,  
-                 " s t r u c t " :   " T r i g g e r " ,  
-                 " p o s i t i o n " :   {  
-                     " x " :   2 8 2 ,  
-                     " y " :   3 6 7  
-                 } ,  
-                 " t r i g g e r E v e n t " :   " L q C O a c 6 e M 1 w b E Y N p k 0 Q D r "  
-             }  
-         } ,  
-         {  
-             " i d " :   " L q C O a c 6 e M 1 w b E Y N p k 0 Q D r " ,  
-             " t y p e " :   " s o u r c e N o d e " ,  
-             " d a t a " :   {  
-                 " n a m e " :   " g e n " ,  
-                 " l a b e l " :   " 0 " ,  
-                 " s t r u c t " :   " S o u r c e " ,  
-                 " p o s i t i o n " :   {  
-                     " x " :   0 ,  
-                     " y " :   6 5  
-                 } ,  
-                 " t r i g g e r E v e n t " :   " g e n " ,  
-                 " d i s t r i b u t i o n T y p e " :   " d e t e r m i n i s t i c "  
-             }  
-         } ,  
-         {  
-             " i d " :   " k - m R C C K 3 Q y x O p L e t v n a 9 m " ,  
-             " t y p e " :   " p o o l N o d e " ,  
-             " d a t a " :   {  
-                 " n a m e " :   " s i l v e r " ,  
-                 " t y p e " :   " i n t " ,  
-                 " c o n s t " :   f a l s e ,  
-                 " l a b e l " :   " 2 " ,  
-                 " r a n g e " :   [  
-                     0 ,  
-                     1 0 0  
-                 ] ,  
-                 " v a l u e " :   2 ,  
-                 " s t r u c t " :   " P o o l " ,  
-                 " l i s t T y p e " :   " " ,  
-                 " m a x I t e m s " :   5 ,  
-                 " p o s i t i o n " :   {  
-                     " x " :   2 8 0 ,  
-                     " y " :   0  
-                 } ,  
-                 " e n u m V a l u e s " :   [ ] ,  
-                 " i n i t i a l V a l u e " :   0  
-             }  
-         }  
-     ] ,  
-     " e d g e s " :   [  
-         {  
-             " i d " :   " L q C O a c 6 e M 1 w b E Y N p k 0 Q D r - r i g h t - k - m R C C K 3 Q y x O p L e t v n a 9 m - l e f t - 1 7 8 3 0 7 9 2 8 4 9 1 1 " ,  
-             " s o u r c e " :   " L q C O a c 6 e M 1 w b E Y N p k 0 Q D r " ,  
-             " t a r g e t " :   " k - m R C C K 3 Q y x O p L e t v n a 9 m " ,  
-             " d a t a " :   {  
-                 " t y p e " :   " b e z i e r " ,  
-                 " v a l u e " :   2 ,  
-                 " e d g e B l o c k " :   " r e s o u r c e " ,  
-                 " e d g e S u b t y p e " :   " d e f a u l t " ,  
-                 " t o B e D e l e t e d " :   f a l s e ,  
-                 " p o s i t i o n H a n d l e r s " :   [ ] ,  
-                 " p r o b a b i l i t y V a l u e " :   0 . 7  
-             }  
-         } ,  
-         {  
-             " i d " :   " L q C O a c 6 e M 1 w b E Y N p k 0 Q D r - r i g h t - A r 8 S v v 8 h g 1 Z Y 5 4 J A p W k 6 v - l e f t - 1 7 8 3 0 8 1 0 1 7 6 8 6 " ,  
-             " s o u r c e " :   " L q C O a c 6 e M 1 w b E Y N p k 0 Q D r " ,  
-             " t a r g e t " :   " A r 8 S v v 8 h g 1 Z Y 5 4 J A p W k 6 v " ,  
-             " d a t a " :   {  
-                 " t y p e " :   " b e z i e r " ,  
-                 " v a l u e " :   2 ,  
-                 " e d g e B l o c k " :   " r e s o u r c e " ,  
-                 " e d g e S u b t y p e " :   " d e f a u l t " ,  
-                 " t o B e D e l e t e d " :   f a l s e ,  
-                 " p o s i t i o n H a n d l e r s " :   [ ] ,  
-                 " p r o b a b i l i t y V a l u e " :   0 . 3  
-             }  
-         } ,  
-         {  
-             " i d " :   " Q v V Q Z 1 G B 9 Q r o y R 4 u 9 y 8 _ b - r i g h t - Y U J O o A C M a b x l 5 5 Y n s U Z 9 4 - l e f t - 1 7 8 3 4 2 8 3 0 6 4 6 7 " ,  
-             " s o u r c e " :   " Q v V Q Z 1 G B 9 Q r o y R 4 u 9 y 8 _ b " ,  
-             " t a r g e t " :   " Y U J O o A C M a b x l 5 5 Y n s U Z 9 4 " ,  
-             " d a t a " :   {  
-                 " t y p e " :   " b e z i e r " ,  
-                 " v a l u e " :   1 ,  
-                 " e d g e B l o c k " :   " t r i g g e r " ,  
-                 " t o B e D e l e t e d " :   f a l s e ,  
-                 " p o s i t i o n H a n d l e r s " :   [ ]  
-             }  
-         }  
-     ]  
- }  
- U p d a t e G r a p h D t o   b o d y :   {  
-     " n o d e s " :   [  
-         {  
-             " i d " :   " A r 8 S v v 8 h g 1 Z Y 5 4 J A p W k 6 v " ,  
-             " t y p e " :   " p o o l N o d e " ,  
-             " d a t a " :   {  
-                 " n a m e " :   " g o l d " ,  
-                 " t y p e " :   " i n t " ,  
-                 " c o n s t " :   f a l s e ,  
-                 " l a b e l " :   " 0 " ,  
-                 " r a n g e " :   [  
-                     0 ,  
-                     1 0 0  
-                 ] ,  
-                 " v a l u e " :   0 ,  
-                 " s t r u c t " :   " P o o l " ,  
-                 " l i s t T y p e " :   " " ,  
-                 " m a x I t e m s " :   5 ,  
-                 " p o s i t i o n " :   {  
-                     " x " :   2 8 0 ,  
-                     " y " :   1 3 0  
-                 } ,  
-                 " e n u m V a l u e s " :   [ ] ,  
-                 " i n i t i a l V a l u e " :   0  
-             }  
-         } ,  
-         {  
-             " i d " :   " Q v V Q Z 1 G B 9 Q r o y R 4 u 9 y 8 _ b " ,  
-             " t y p e " :   " s o u r c e N o d e " ,  
-             " d a t a " :   {  
-                 " n a m e " :   " " ,  
-                 " l a b e l " :   " 0 " ,  
-                 " s t r u c t " :   " S o u r c e " ,  
-                 " p o s i t i o n " :   {  
-                     " x " :   1 4 ,  
-                     " y " :   3 6 6  
-                 } ,  
-                 " t r i g g e r E v e n t " :   " "  
-             }  
-         } ,  
-         {  
-             " i d " :   " Y U J O o A C M a b x l 5 5 Y n s U Z 9 4 " ,  
-             " t y p e " :   " t r i g g e r N o d e " ,  
-             " d a t a " :   {  
-                 " n a m e " :   " " ,  
-                 " l a b e l " :   " 0 " ,  
-                 " s t r u c t " :   " T r i g g e r " ,  
-                 " p o s i t i o n " :   {  
-                     " x " :   2 8 2 ,  
-                     " y " :   3 6 7  
-                 } ,  
-                 " t r i g g e r E v e n t " :   " L q C O a c 6 e M 1 w b E Y N p k 0 Q D r "  
-             }  
-         } ,  
-         {  
-             " i d " :   " L q C O a c 6 e M 1 w b E Y N p k 0 Q D r " ,  
-             " t y p e " :   " s o u r c e N o d e " ,  
-             " d a t a " :   {  
-                 " n a m e " :   " g e n " ,  
-                 " l a b e l " :   " 0 " ,  
-                 " s t r u c t " :   " S o u r c e " ,  
-                 " p o s i t i o n " :   {  
-                     " x " :   0 ,  
-                     " y " :   6 5  
-                 } ,  
-                 " t r i g g e r E v e n t " :   " g e n " ,  
-                 " d i s t r i b u t i o n T y p e " :   " d e t e r m i n i s t i c "  
-             }  
-         } ,  
-         {  
-             " i d " :   " k - m R C C K 3 Q y x O p L e t v n a 9 m " ,  
-             " t y p e " :   " p o o l N o d e " ,  
-             " d a t a " :   {  
-                 " n a m e " :   " s i l v e r " ,  
-                 " t y p e " :   " i n t " ,  
-                 " c o n s t " :   f a l s e ,  
-                 " l a b e l " :   " 2 " ,  
-                 " r a n g e " :   [  
-                     0 ,  
-                     1 0 0  
-                 ] ,  
-                 " v a l u e " :   2 ,  
-                 " s t r u c t " :   " P o o l " ,  
-                 " l i s t T y p e " :   " " ,  
-                 " m a x I t e m s " :   5 ,  
-                 " p o s i t i o n " :   {  
-                     " x " :   2 8 0 ,  
-                     " y " :   0  
-                 } ,  
-                 " e n u m V a l u e s " :   [ ] ,  
-                 " i n i t i a l V a l u e " :   0  
-             }  
-         }  
-     ] ,  
-     " e d g e s " :   [  
-         {  
-             " i d " :   " L q C O a c 6 e M 1 w b E Y N p k 0 Q D r - r i g h t - k - m R C C K 3 Q y x O p L e t v n a 9 m - l e f t - 1 7 8 3 0 7 9 2 8 4 9 1 1 " ,  
-             " s o u r c e " :   " L q C O a c 6 e M 1 w b E Y N p k 0 Q D r " ,  
-             " t a r g e t " :   " k - m R C C K 3 Q y x O p L e t v n a 9 m " ,  
-             " d a t a " :   {  
-                 " t y p e " :   " b e z i e r " ,  
-                 " v a l u e " :   2 ,  
-                 " e d g e B l o c k " :   " r e s o u r c e " ,  
-                 " e d g e S u b t y p e " :   " d e f a u l t " ,  
-                 " t o B e D e l e t e d " :   f a l s e ,  
-                 " p o s i t i o n H a n d l e r s " :   [ ] ,  
-                 " p r o b a b i l i t y V a l u e " :   0 . 7  
-             }  
-         } ,  
-         {  
-             " i d " :   " L q C O a c 6 e M 1 w b E Y N p k 0 Q D r - r i g h t - A r 8 S v v 8 h g 1 Z Y 5 4 J A p W k 6 v - l e f t - 1 7 8 3 0 8 1 0 1 7 6 8 6 " ,  
-             " s o u r c e " :   " L q C O a c 6 e M 1 w b E Y N p k 0 Q D r " ,  
-             " t a r g e t " :   " A r 8 S v v 8 h g 1 Z Y 5 4 J A p W k 6 v " ,  
-             " d a t a " :   {  
-                 " t y p e " :   " b e z i e r " ,  
-                 " v a l u e " :   2 ,  
-                 " e d g e B l o c k " :   " r e s o u r c e " ,  
-                 " e d g e S u b t y p e " :   " d e f a u l t " ,  
-                 " t o B e D e l e t e d " :   f a l s e ,  
-                 " p o s i t i o n H a n d l e r s " :   [ ] ,  
-                 " p r o b a b i l i t y V a l u e " :   0 . 3  
-             }  
-         } ,  
-         {  
-             " i d " :   " Q v V Q Z 1 G B 9 Q r o y R 4 u 9 y 8 _ b - r i g h t - Y U J O o A C M a b x l 5 5 Y n s U Z 9 4 - l e f t - 1 7 8 3 4 2 8 3 0 6 4 6 7 " ,  
-             " s o u r c e " :   " Q v V Q Z 1 G B 9 Q r o y R 4 u 9 y 8 _ b " ,  
-             " t a r g e t " :   " Y U J O o A C M a b x l 5 5 Y n s U Z 9 4 " ,  
-             " d a t a " :   {  
-                 " t y p e " :   " b e z i e r " ,  
-                 " v a l u e " :   1 ,  
-                 " e d g e B l o c k " :   " t r i g g e r " ,  
-                 " t o B e D e l e t e d " :   f a l s e ,  
-                 " p o s i t i o n H a n d l e r s " :   [ ]  
-             }  
-         }  
-     ]  
- }  
- [ S i m u l a t i o n   D e b u g ]   P r o c e s s e d   t r e e s :   1  
- [  
-     {  
-         i d :    [ 3 2 m ' Q v V Q Z 1 G B 9 Q r o y R 4 u 9 y 8 _ b B"Y U J O o A C M a b x l 5 5 Y n s U Z 9 4 # Q v V Q Z 1 G B 9 Q r o y R 4 u 9 y 8 _ b - r i g h t - Y U J O o A C M a b x l 5 5 Y n s U Z 9 4 - l e f t - 1 7 8 3 4 2 8 3 0 6 4 6 7 @ r o o t : Q v V Q Z 1 G B 9 Q r o y R 4 u 9 y 8 _ b / Q v V Q Z 1 G B 9 Q r o y R 4 u 9 y 8 _ b - r i g h t - Y U J O o A C M a b x l 5 5 Y n s U Z 9 4 - l e f t - 1 7 8 3 4 2 8 3 0 6 4 6 7 '  [ 3 9 m ,  
-         s o u r c e I d :    [ 3 2 m ' Q v V Q Z 1 G B 9 Q r o y R 4 u 9 y 8 _ b '  [ 3 9 m ,  
-         t a r g e t I d :    [ 3 2 m ' Y U J O o A C M a b x l 5 5 Y n s U Z 9 4 '  [ 3 9 m ,  
-         e d g e I d :    [ 3 2 m ' Q v V Q Z 1 G B 9 Q r o y R 4 u 9 y 8 _ b - r i g h t - Y U J O o A C M a b x l 5 5 Y n s U Z 9 4 - l e f t - 1 7 8 3 4 2 8 3 0 6 4 6 7 '  [ 3 9 m ,  
-         a m o u n t :    [ 3 3 m 1  [ 3 9 m ,  
-         p r i o r i t y :    [ 3 3 m 0  [ 3 9 m ,  
-         s k i p W i t h d r a w :    [ 3 3 m t r u e  [ 3 9 m ,  
-         i s T r i g g e r :    [ 3 3 m t r u e  [ 3 9 m ,  
-         c h i l d r e n :   [ ] ,  
-         s o u r c e T y p e :    [ 3 2 m ' s o u r c e '  [ 3 9 m ,  
-         t a r g e t T y p e :    [ 3 2 m ' t r i g g e r '  [ 3 9 m ,  
-         e d g e B l o c k :    [ 3 2 m ' t r i g g e r '  [ 3 9 m ,  
-         e d g e S u b t y p e :    [ 3 2 m ' d e f a u l t '  [ 3 9 m ,  
-         p a t h :    [ 3 2 m ' r o o t : Q v V Q Z 1 G B 9 Q r o y R 4 u 9 y 8 _ b / Q v V Q Z 1 G B 9 Q r o y R 4 u 9 y 8 _ b - r i g h t - Y U J O o A C M a b x l 5 5 Y n s U Z 9 4 - l e f t - 1 7 8 3 4 2 8 3 0 6 4 6 7 '  [ 3 9 m  
-     }  
- ]  
- U p d a t e G r a p h D t o   b o d y :   {  
-     " n o d e s " :   [  
-         {  
-             " i d " :   " A r 8 S v v 8 h g 1 Z Y 5 4 J A p W k 6 v " ,  
-             " t y p e " :   " p o o l N o d e " ,  
-             " d a t a " :   {  
-                 " n a m e " :   " g o l d " ,  
-                 " t y p e " :   " i n t " ,  
-                 " c o n s t " :   f a l s e ,  
-                 " l a b e l " :   " 0 " ,  
-                 " r a n g e " :   [  
-                     0 ,  
-                     1 0 0  
-                 ] ,  
-                 " v a l u e " :   0 ,  
-                 " s t r u c t " :   " P o o l " ,  
-                 " l i s t T y p e " :   " " ,  
-                 " m a x I t e m s " :   5 ,  
-                 " p o s i t i o n " :   {  
-                     " x " :   2 8 0 ,  
-                     " y " :   1 3 0  
-                 } ,  
-                 " e n u m V a l u e s " :   [ ] ,  
-                 " i n i t i a l V a l u e " :   0  
-             }  
-         } ,  
-         {  
-             " i d " :   " Q v V Q Z 1 G B 9 Q r o y R 4 u 9 y 8 _ b " ,  
-             " t y p e " :   " s o u r c e N o d e " ,  
-             " d a t a " :   {  
-                 " n a m e " :   " " ,  
-                 " l a b e l " :   " 0 " ,  
-                 " s t r u c t " :   " S o u r c e " ,  
-                 " p o s i t i o n " :   {  
-                     " x " :   1 4 ,  
-                     " y " :   3 6 6  
-                 } ,  
-                 " t r i g g e r E v e n t " :   " "  
-             }  
-         } ,  
-         {  
-             " i d " :   " Y U J O o A C M a b x l 5 5 Y n s U Z 9 4 " ,  
-             " t y p e " :   " t r i g g e r N o d e " ,  
-             " d a t a " :   {  
-                 " n a m e " :   " " ,  
-                 " l a b e l " :   " 0 " ,  
-                 " s t r u c t " :   " T r i g g e r " ,  
-                 " p o s i t i o n " :   {  
-                     " x " :   2 8 2 ,  
-                     " y " :   3 6 7  
-                 } ,  
-                 " t r i g g e r E v e n t " :   " L q C O a c 6 e M 1 w b E Y N p k 0 Q D r "  
-             }  
-         } ,  
-         {  
-             " i d " :   " L q C O a c 6 e M 1 w b E Y N p k 0 Q D r " ,  
-             " t y p e " :   " s o u r c e N o d e " ,  
-             " d a t a " :   {  
-                 " n a m e " :   " g e n " ,  
-                 " l a b e l " :   " 0 " ,  
-                 " s t r u c t " :   " S o u r c e " ,  
-                 " p o s i t i o n " :   {  
-                     " x " :   0 ,  
-                     " y " :   6 5  
-                 } ,  
-                 " t r i g g e r E v e n t " :   " g e n " ,  
-                 " d i s t r i b u t i o n T y p e " :   " d e t e r m i n i s t i c "  
-             }  
-         } ,  
-         {  
-             " i d " :   " k - m R C C K 3 Q y x O p L e t v n a 9 m " ,  
-             " t y p e " :   " p o o l N o d e " ,  
-             " d a t a " :   {  
-                 " n a m e " :   " s i l v e r " ,  
-                 " t y p e " :   " i n t " ,  
-                 " c o n s t " :   f a l s e ,  
-                 " l a b e l " :   " 2 " ,  
-                 " r a n g e " :   [  
-                     0 ,  
-                     1 0 0  
-                 ] ,  
-                 " v a l u e " :   2 ,  
-                 " s t r u c t " :   " P o o l " ,  
-                 " l i s t T y p e " :   " " ,  
-                 " m a x I t e m s " :   5 ,  
-                 " p o s i t i o n " :   {  
-                     " x " :   2 8 0 ,  
-                     " y " :   0  
-                 } ,  
-                 " e n u m V a l u e s " :   [ ] ,  
-                 " i n i t i a l V a l u e " :   0  
-             }  
-         }  
-     ] ,  
-     " e d g e s " :   [  
-         {  
-             " i d " :   " L q C O a c 6 e M 1 w b E Y N p k 0 Q D r - r i g h t - k - m R C C K 3 Q y x O p L e t v n a 9 m - l e f t - 1 7 8 3 0 7 9 2 8 4 9 1 1 " ,  
-             " s o u r c e " :   " L q C O a c 6 e M 1 w b E Y N p k 0 Q D r " ,  
-             " t a r g e t " :   " k - m R C C K 3 Q y x O p L e t v n a 9 m " ,  
-             " d a t a " :   {  
-                 " t y p e " :   " b e z i e r " ,  
-                 " v a l u e " :   2 ,  
-                 " e d g e B l o c k " :   " r e s o u r c e " ,  
-                 " e d g e S u b t y p e " :   " d e f a u l t " ,  
-                 " t o B e D e l e t e d " :   f a l s e ,  
-                 " p o s i t i o n H a n d l e r s " :   [ ] ,  
-                 " p r o b a b i l i t y V a l u e " :   0 . 7  
-             }  
-         } ,  
-         {  
-             " i d " :   " L q C O a c 6 e M 1 w b E Y N p k 0 Q D r - r i g h t - A r 8 S v v 8 h g 1 Z Y 5 4 J A p W k 6 v - l e f t - 1 7 8 3 0 8 1 0 1 7 6 8 6 " ,  
-             " s o u r c e " :   " L q C O a c 6 e M 1 w b E Y N p k 0 Q D r " ,  
-             " t a r g e t " :   " A r 8 S v v 8 h g 1 Z Y 5 4 J A p W k 6 v " ,  
-             " d a t a " :   {  
-                 " t y p e " :   " b e z i e r " ,  
-                 " v a l u e " :   2 ,  
-                 " e d g e B l o c k " :   " r e s o u r c e " ,  
-                 " e d g e S u b t y p e " :   " d e f a u l t " ,  
-                 " t o B e D e l e t e d " :   f a l s e ,  
-                 " p o s i t i o n H a n d l e r s " :   [ ] ,  
-                 " p r o b a b i l i t y V a l u e " :   0 . 3  
-             }  
-         } ,  
-         {  
-             " i d " :   " Q v V Q Z 1 G B 9 Q r o y R 4 u 9 y 8 _ b - r i g h t - Y U J O o A C M a b x l 5 5 Y n s U Z 9 4 - l e f t - 1 7 8 3 4 2 8 3 0 6 4 6 7 " ,  
-             " s o u r c e " :   " Q v V Q Z 1 G B 9 Q r o y R 4 u 9 y 8 _ b " ,  
-             " t a r g e t " :   " Y U J O o A C M a b x l 5 5 Y n s U Z 9 4 " ,  
-             " d a t a " :   {  
-                 " t y p e " :   " b e z i e r " ,  
-                 " v a l u e " :   1 ,  
-                 " e d g e B l o c k " :   " t r i g g e r " ,  
-                 " t o B e D e l e t e d " :   f a l s e ,  
-                 " p o s i t i o n H a n d l e r s " :   [ ]  
-             }  
-         }  
-     ]  
- }  
- [ S i m u l a t i o n   D e b u g ]   P r o c e s s e d   t r e e s :   1  
- [  
-     {  
-         i d :    [ 3 2 m ' Q v V Q Z 1 G B 9 Q r o y R 4 u 9 y 8 _ b B"Y U J O o A C M a b x l 5 5 Y n s U Z 9 4 # Q v V Q Z 1 G B 9 Q r o y R 4 u 9 y 8 _ b - r i g h t - Y U J O o A C M a b x l 5 5 Y n s U Z 9 4 - l e f t - 1 7 8 3 4 2 8 3 0 6 4 6 7 @ r o o t : Q v V Q Z 1 G B 9 Q r o y R 4 u 9 y 8 _ b / Q v V Q Z 1 G B 9 Q r o y R 4 u 9 y 8 _ b - r i g h t - Y U J O o A C M a b x l 5 5 Y n s U Z 9 4 - l e f t - 1 7 8 3 4 2 8 3 0 6 4 6 7 '  [ 3 9 m ,  
-         s o u r c e I d :    [ 3 2 m ' Q v V Q Z 1 G B 9 Q r o y R 4 u 9 y 8 _ b '  [ 3 9 m ,  
-         t a r g e t I d :    [ 3 2 m ' Y U J O o A C M a b x l 5 5 Y n s U Z 9 4 '  [ 3 9 m ,  
-         e d g e I d :    [ 3 2 m ' Q v V Q Z 1 G B 9 Q r o y R 4 u 9 y 8 _ b - r i g h t - Y U J O o A C M a b x l 5 5 Y n s U Z 9 4 - l e f t - 1 7 8 3 4 2 8 3 0 6 4 6 7 '  [ 3 9 m ,  
-         a m o u n t :    [ 3 3 m 1  [ 3 9 m ,  
-         p r i o r i t y :    [ 3 3 m 0  [ 3 9 m ,  
-         s k i p W i t h d r a w :    [ 3 3 m t r u e  [ 3 9 m ,  
-         i s T r i g g e r :    [ 3 3 m t r u e  [ 3 9 m ,  
-         c h i l d r e n :   [ ] ,  
-         s o u r c e T y p e :    [ 3 2 m ' s o u r c e '  [ 3 9 m ,  
-         t a r g e t T y p e :    [ 3 2 m ' t r i g g e r '  [ 3 9 m ,  
-         e d g e B l o c k :    [ 3 2 m ' t r i g g e r '  [ 3 9 m ,  
-         e d g e S u b t y p e :    [ 3 2 m ' d e f a u l t '  [ 3 9 m ,  
-         p a t h :    [ 3 2 m ' r o o t : Q v V Q Z 1 G B 9 Q r o y R 4 u 9 y 8 _ b / Q v V Q Z 1 G B 9 Q r o y R 4 u 9 y 8 _ b - r i g h t - Y U J O o A C M a b x l 5 5 Y n s U Z 9 4 - l e f t - 1 7 8 3 4 2 8 3 0 6 4 6 7 '  [ 3 9 m  
-     }  
- ]  
- U p d a t e G r a p h D t o   b o d y :   {  
-     " n o d e s " :   [  
-         {  
-             " i d " :   " A r 8 S v v 8 h g 1 Z Y 5 4 J A p W k 6 v " ,  
-             " t y p e " :   " p o o l N o d e " ,  
-             " d a t a " :   {  
-                 " n a m e " :   " g o l d " ,  
-                 " t y p e " :   " i n t " ,  
-                 " c o n s t " :   f a l s e ,  
-                 " l a b e l " :   " 0 " ,  
-                 " r a n g e " :   [  
-                     0 ,  
-                     1 0 0  
-                 ] ,  
-                 " v a l u e " :   0 ,  
-                 " s t r u c t " :   " P o o l " ,  
-                 " l i s t T y p e " :   " " ,  
-                 " m a x I t e m s " :   5 ,  
-                 " p o s i t i o n " :   {  
-                     " x " :   2 8 0 ,  
-                     " y " :   1 3 0  
-                 } ,  
-                 " e n u m V a l u e s " :   [ ] ,  
-                 " i n i t i a l V a l u e " :   0  
-             }  
-         } ,  
-         {  
-             " i d " :   " Q v V Q Z 1 G B 9 Q r o y R 4 u 9 y 8 _ b " ,  
-             " t y p e " :   " s o u r c e N o d e " ,  
-             " d a t a " :   {  
-                 " n a m e " :   " " ,  
-                 " l a b e l " :   " 0 " ,  
-                 " s t r u c t " :   " S o u r c e " ,  
-                 " p o s i t i o n " :   {  
-                     " x " :   1 4 ,  
-                     " y " :   3 6 6  
-                 } ,  
-                 " t r i g g e r E v e n t " :   " "  
-             }  
-         } ,  
-         {  
-             " i d " :   " Y U J O o A C M a b x l 5 5 Y n s U Z 9 4 " ,  
-             " t y p e " :   " t r i g g e r N o d e " ,  
-             " d a t a " :   {  
-                 " n a m e " :   " " ,  
-                 " l a b e l " :   " 0 " ,  
-                 " s t r u c t " :   " T r i g g e r " ,  
-                 " p o s i t i o n " :   {  
-                     " x " :   2 8 2 ,  
-                     " y " :   3 6 7  
-                 } ,  
-                 " t r i g g e r E v e n t " :   " L q C O a c 6 e M 1 w b E Y N p k 0 Q D r "  
-             }  
-         } ,  
-         {  
-             " i d " :   " L q C O a c 6 e M 1 w b E Y N p k 0 Q D r " ,  
-             " t y p e " :   " s o u r c e N o d e " ,  
-             " d a t a " :   {  
-                 " n a m e " :   " g e n " ,  
-                 " l a b e l " :   " 0 " ,  
-                 " s t r u c t " :   " S o u r c e " ,  
-                 " p o s i t i o n " :   {  
-                     " x " :   0 ,  
-                     " y " :   6 5  
-                 } ,  
-                 " t r i g g e r E v e n t " :   " g e n " ,  
-                 " d i s t r i b u t i o n T y p e " :   " d e t e r m i n i s t i c "  
-             }  
-         } ,  
-         {  
-             " i d " :   " k - m R C C K 3 Q y x O p L e t v n a 9 m " ,  
-             " t y p e " :   " p o o l N o d e " ,  
-             " d a t a " :   {  
-                 " n a m e " :   " s i l v e r " ,  
-                 " t y p e " :   " i n t " ,  
-                 " c o n s t " :   f a l s e ,  
-                 " l a b e l " :   " 2 " ,  
-                 " r a n g e " :   [  
-                     0 ,  
-                     1 0 0  
-                 ] ,  
-                 " v a l u e " :   2 ,  
-                 " s t r u c t " :   " P o o l " ,  
-                 " l i s t T y p e " :   " " ,  
-                 " m a x I t e m s " :   5 ,  
-                 " p o s i t i o n " :   {  
-                     " x " :   2 8 0 ,  
-                     " y " :   0  
-                 } ,  
-                 " e n u m V a l u e s " :   [ ] ,  
-                 " i n i t i a l V a l u e " :   0  
-             }  
-         }  
-     ] ,  
-     " e d g e s " :   [  
-         {  
-             " i d " :   " L q C O a c 6 e M 1 w b E Y N p k 0 Q D r - r i g h t - k - m R C C K 3 Q y x O p L e t v n a 9 m - l e f t - 1 7 8 3 0 7 9 2 8 4 9 1 1 " ,  
-             " s o u r c e " :   " L q C O a c 6 e M 1 w b E Y N p k 0 Q D r " ,  
-             " t a r g e t " :   " k - m R C C K 3 Q y x O p L e t v n a 9 m " ,  
-             " d a t a " :   {  
-                 " t y p e " :   " b e z i e r " ,  
-                 " v a l u e " :   2 ,  
-                 " e d g e B l o c k " :   " r e s o u r c e " ,  
-                 " e d g e S u b t y p e " :   " d e f a u l t " ,  
-                 " t o B e D e l e t e d " :   f a l s e ,  
-                 " p o s i t i o n H a n d l e r s " :   [ ] ,  
-                 " p r o b a b i l i t y V a l u e " :   0 . 7  
-             }  
-         } ,  
-         {  
-             " i d " :   " L q C O a c 6 e M 1 w b E Y N p k 0 Q D r - r i g h t - A r 8 S v v 8 h g 1 Z Y 5 4 J A p W k 6 v - l e f t - 1 7 8 3 0 8 1 0 1 7 6 8 6 " ,  
-             " s o u r c e " :   " L q C O a c 6 e M 1 w b E Y N p k 0 Q D r " ,  
-             " t a r g e t " :   " A r 8 S v v 8 h g 1 Z Y 5 4 J A p W k 6 v " ,  
-             " d a t a " :   {  
-                 " t y p e " :   " b e z i e r " ,  
-                 " v a l u e " :   2 ,  
-                 " e d g e B l o c k " :   " r e s o u r c e " ,  
-                 " e d g e S u b t y p e " :   " d e f a u l t " ,  
-                 " t o B e D e l e t e d " :   f a l s e ,  
-                 " p o s i t i o n H a n d l e r s " :   [ ] ,  
-                 " p r o b a b i l i t y V a l u e " :   0 . 3  
-             }  
-         } ,  
-         {  
-             " i d " :   " Q v V Q Z 1 G B 9 Q r o y R 4 u 9 y 8 _ b - r i g h t - Y U J O o A C M a b x l 5 5 Y n s U Z 9 4 - l e f t - 1 7 8 3 4 2 8 3 0 6 4 6 7 " ,  
-             " s o u r c e " :   " Q v V Q Z 1 G B 9 Q r o y R 4 u 9 y 8 _ b " ,  
-             " t a r g e t " :   " Y U J O o A C M a b x l 5 5 Y n s U Z 9 4 " ,  
-             " d a t a " :   {  
-                 " t y p e " :   " b e z i e r " ,  
-                 " v a l u e " :   1 ,  
-                 " e d g e B l o c k " :   " t r i g g e r " ,  
-                 " t o B e D e l e t e d " :   f a l s e ,  
-                 " p o s i t i o n H a n d l e r s " :   [ ]  
-             }  
-         }  
-     ]  
- }  
- 
-```
-
-
-## model.pm
-
-```pm
-// PRISM model auto-generated by Tula
-dtmc
-module game
-  coins : [0..100] init 0;
-endmodule
 ```
 
 
@@ -43441,148 +39940,5 @@ allowBuilds:
   protobufjs: true
   bcrypt: set this to true or false
   msgpackr-extract: set this to true or false
-```
-
-
-## test-transpile.js
-
-```js
-const fs = require('fs');
-const { transpileToPRISM } = require('./packages/verification-engine/dist/transpilers/prism.js');
-const payload = {
-  "nodes": [
-    {
-      "id": "VdxMyyJ_X0yv1CW-2d4Ck",
-      "type": "sourceNode",
-      "data": { "name": "", "struct": "Source" }
-    },
-    {
-      "id": "vOzVmzyL9eBmxr9OkLFa0",
-      "type": "poolNode",
-      "data": { "name": "coins", "type": "int", "range": [0, 100], "value": 0, "struct": "Pool", "initialValue": 0 }
-    }
-  ],
-  "edges": [
-    {
-      "source": "VdxMyyJ_X0yv1CW-2d4Ck",
-      "target": "vOzVmzyL9eBmxr9OkLFa0",
-      "data": { "value": 4 }
-    }
-  ],
-  "formula": "P>=0.9 [ F \"coins\" > 20 ]"
-};
-const code = transpileToPRISM(payload.nodes, payload.edges, payload.formula);
-console.log(code);
-```
-
-
-## test-transpile2.js
-
-```js
-const fs = require('fs');
-const { transpileToPRISM } = require('./packages/verification-engine/src/transpilers/prism.ts');
-// Create dummy data
-const nodes = [
-  { id: "s1", type: "sourceNode", data: { struct: "source" } },
-  { id: "p1", type: "poolNode", data: { name: "coins", struct: "pool", range: [0, 100], initialValue: 5 } },
-  { id: "p2", type: "poolNode", data: { name: "gems", struct: "pool", range: [0, 50], initialValue: 0 } },
-  { id: "d1", type: "poolNode", data: { struct: "pool", name: "drain", range: [0, 999] } }
-];
-const edges = [
-  { id: "e1", source: "s1", target: "p1", data: { value: 4, probability: 0.8 } },
-  { id: "e2", source: "p1", target: "d1", data: { value: "gems * 2" } },
-  { id: "e3", source: "p1", target: "p2", data: { value: 1 } }
-];
-try {
-  console.log(transpileToPRISM(nodes, edges, "P>=0.9 [ F coins > 20 ]"));
-} catch(e) {
-  console.error(e);
-}
-```
-
-
-## test.js
-
-```js
-fetch('http://localhost:3000/api/verify', { 
-  method: 'POST', 
-  headers: { 'Content-Type': 'application/json' }, 
-  body: JSON.stringify({ nodes: [], edges: [], formulas: ['P>=1.0 [ F "coins" > 0 ]'] }) 
-}).then(r => r.json()).then(console.log).catch(console.error);
-```
-
-
-## пример - исправлено.docx
-
-```docx
-PK     ! ߤ�lZ      [Content_Types].xml �(�                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 ���n�0E�����Ub袪*�>�-R�{V��Ǽ��QU�
-l"%3��3Vƃ�ښl	�w%�=���^i7+���-d&�0�A�6�l4��L60#�Ò�S
-O����X� �*��V$z�3��3������%p)O�^����5}nH"d�s�Xg�L�`���|�ԟ�|�P�rۃs��?�PW��tt4Q+��"�wa���|T\y���,N���U�%���-D/��ܚ��X�ݞ�(���<E��)�� ;�N�L?�F�˼��܉��<Fk�	�h�y����ڜ���q�i��?�ޯl��i� 1��]�H�g��m�@����m�  �� PK     ! ���   N   _rels/.rels �(�                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 ���j�0@���ѽQ���N/c���[IL��j���<��]�aG��ӓ�zs�Fu��]��U��	��^�[��x ����1x�p����f��#I)ʃ�Y���������*D��i")��c$���qU���~3��1��jH[{�=E����~
-f?��3-���޲]�Tꓸ2�j)�,l0/%��b�
-���z���ŉ�,	�	�/�|f\Z���?6�!Y�_�o�]A�  �� PK     ! �d�Q�   1   word/_rels/document.xml.rels �(�                                                                                                                                                                                                                                                                 ���j�0E�����}-;}PB�lJ!��� E?�,	��`HI��`��r��sπ6����w��{���r茯{�*x���AkWk�*�`[^^l��jNK���D�8R�1���d:4e>�K/����4�Vm^u�r��w2NP�0ŮVw�5�j��o����7o:>S!?p����8JX[d�0KD��EVK���c2�P,���ũ�a���]���.���ﰘs�Yҡ�+�����(!O>z�  �� PK     ! a阂p   �=    word/document.xml��o�F���p�����ؒ�3�:���F�I*'���@I����m'��v�I���k�8,�Ŷ��þ�7�5j�������g��e[Rd;rD����8��3���ə_��A���S-��Ɂ�`l@��](��&������Qu�r���99�Ь���?�ӯג;�R2ˮ�$���Z%?9�캕��P5�l���`��w쪽���Ґ��X̛Ck�SJ��1����y�Z�ߛ6ʫFu�O.����
-��F's�#C�e�q��i�O���Ѝ���	%ΐ]a"~2��S'56Ĺ:��ș�\�Hi�l)�������8����R>����R:!��I���Lm�d���,���J�:%\1�b�h݇�fl���Q,�?C�� ��p��)���i�ؓ+N9�=8�����������g��n�\��6�u�);}���XT�9�E�h����J�JgM�.7Y�T �%�o����ڹ�]�	v�}��J��y��.j����&G���)����T4M����4H�H`,ov�X4Ҙ���Z7�S�Ҭ��Z�t�����LSՂ[X>U*�F��k,�@蜢y�L��=,5�Qe�|��c�TS+�/��C���pr��|�j6���2��lT�S��ɹ���9�rD�!H�B� �Px���T8׵`3p��*g�"֒De���@,6�J$F��;N��s�X�ܓG�4���8��V�<e�"�L�y�l<�s�njŵ�(t�ÍE�t�Xj�X�!N���;���n�#V�E��ŒY��5��KF��0�������S�j���Փ���N����J�t�e�+<�%g�z�:IZ�%�]q(%�S畉r��!CAy9-K?zW��to�r����m�_�u�-w䮬�=���m	�F�˗��=���mz�(bM�������L�Wt�ko��o��k:��m�κ��l�:��'�9�Έ.���Az"116�;�$z����^qپ������P��b�4��t̼+���>�ѿl1KP_����.�C�~�w9926>8>Zq?Z6�K�nr0�;��}]�^1�<b2��t�c��Dvr�1���'�A����.e���՗Ţe�m˦����;�}�".�׫/���{m��*���U�Q�ｵ����j;5V��0<���<	�x�/��Z�?v�	���F~��ے>3�D��'1~R�0�υ��2��k����Q�S'+�'{���N\��>��m�%��h�%��ph�ݨ������qq������K�/d�ܾ=�_џeգ��eKd@�l:���MA$�XЌ
-.���{�m�8oyM�+N�t��-�c�p95u�=��&��.u�$(�阞��H�I����7�{�,���d���u��aU�ж�O�%��Y0Α���K:A�K�s�)��1���=�j:�;����FZ�W��ڤ����n�^�d���o�kb���U��k����7����k�W�}�n���1*�e��`q\�W���P,��k"�z��:���
-���$�W�?�wj�k�y2����ԑ��)�]
-���t�"}Mɒ!��N���e�e���ɝc����.���W��<BO%�Z֯q��j*�<�C�M��+��D��Rӟޛˤ�)���^U���%� ۞B 5j�my_�����k��T�O��5�ʥ�$)E'֙�z���������S�W�x�~n2eC�v+ig���e��躴�����/�W��Hg>�Z�Wl�����ç�Gr}O�-&[�rS�����D9�O�]�kosn;�y%wT_�K}��w�_�a��{���m���r�/�W�i���JW�R����3A9���w�W�_y���DeX�WF��IίY�;L����9�������;y������7���xɣ#t�1"ǮC��+�5x���q'�QzW��.U�a���$Zߖ���{�f�ssP�Q�^�\:�er�\���,��r
-����(��?�]"B�g<F��q/����iWRI1W�̡Y�*\SM{W��'���=e�ROB���ǚ�vA�#b1��1Pvl�F=P5D�~�zG�F�j����G�}&�M:�5%�*��<����E�G�����]u[�N�-()r�y3k>X6V��Y��tQ�9�v�4��U�������H^��Z�{��r:h6[�b�V�2WMKL��v\h;��m���fCc;J~<�Q���lz���iGc�)gN�c�<���Em��q�ɟ����7?�������!��,yG�`׺d(�%m6�٫{���=�OI7F����j�"�ʕ����{���؝��+�N� lp|~�N���?��ƫ�50Rr��U�$������s�?ӭ�ӥ����k�{r�3<����Y�oz�m]kba>�l�ۉ�Tk�
-���Y�R [uM];?^^�x��K�2��7������7���q��7�^p��=UM�3qexDxO�!\f£/7��Y��O$g��c��O[�a�$n�`u6��iY�P���a���H��:U��]\�\t;�ٮk�:Dp�ʹ=�W}439k޶��4�R��X$?��9޵���m��x����F��R�g��r!��L�)��yJ�c�X�K��4tև���&	�C	���9<:vC�N�^�g��n��w���ېXΚ5���F����y����$��7�Z�ud�X0�.��i������o��>�<2{>�����q*�A�Pt-�(�x[5D%Q��_���!�(���<�����*�����>)(�.�؉�/ݿ?-]>�镽�#����(ߘ\���܅v�Y�ֳ�W!!�PI�����c	�0b	��d�0<l?yX�k�ʿ5���Ť�n/W��ӂ�RZ�fXLT,f��Bhn7�0�
-d�@!г"sc*����>;(�.r��D�pF��A�!$�S�A�p���\ӟ�o�(��������蔪I�łe^Sj�^¼�I�֥� Ѱ��X�(|< :�}t�G���B����m�@0�^żѩץ���0����<8:�}l�}���B���h��1C�!�ݐ�������h�Gù���P(���!i�l魶4O�!JϤ��f��L��l
-���[�Iݚ��;H�[�������ٶZ�f��j��oګ�7�젠�T��ù�x3<���/a�3$
-���y���&���%<�p`8o1�x~�Bz��MOp��zC�\?N��Z!h�
-�b�V�2WMK|��~$b�eX,�/cm=�ry95�齹L�}��ؽ�g(�����/w�G�=��O?׼
-X�6Ŀ6��=��Y��m�Y����
-V�������;o��Eܥ6��0��07V+s�����oO��sG_�`n(
-����?�]fhY�Waٖ{�e�}zPR]J�ˉ:c�B�s�ynfc���f(
-=7��Z��
-w��7��������ӱ�܌Y.��Y�c,�S�i���f�X�HF�Τ�өP5/�
-�B�A����+������?�+<���u��ꇠ�0R�'�� w���B�О!��H�$�^�?Όw��_s����Z�)��i�@}���y�'(�.����E��," ;���4�$۷��A�}.�)�AÁᜁ��"�9��<z���Aϐ($�Cz�$�0Ω�����H�zj�3�k�:WLB���@1	5,s*^ƒ���0�rcj3�k��W<���B�0	5L&w�&��B�`�02wcj07�+�
-�B��l4&����rNe9	��t#:�I�����f(
-=37cj�L�����a��T�`g�W�3
-����1�4�Fw�ԍ5A�a�n5�4����B�gE�N5�^����E֥� �0�� 4VH@��ӷf����n�@�p�`h(
-=�B�r���37oP��\xo����K�/�D�;�ƪ� �0���8O�{H�o=,fσ@�Z��S4�*�σ��f��f�ul/6���
-h�@!г�i��I�2��ҙ���!x9����}�n:;7�»��!P�L�s�In{��S�{�m�:O��=�uoK<~!�s�,otZA�u�7P4�(2�UA�!��Y���B����N�7:��غ�(f��ڇ���R�,Ƣ�]A�(�;���dy��
-��K���aFQ1�a�f�1Ec,��B�=�h�EÌ`F�(���H��2�7��ec��~�o�l32�L��E�N�(,b1?�ba�jV�E���ۥ�e�&d/T�>{����YR�� !s���1%��"9�Q����� ��;I����]qNNW{�Z��<�?���N�ʌ5C�u��z��׹T>W<(Yʌ�v*�tV́�B~/k�Ȼ�ܟ����x_{���7��+�!�݇}�ܓu^d�oA��oJ�����s6嶷I�ԏ�v�s����̥��'�����}Ǳ���_��+�<id5�yW��1��-�c��ap�����"���rrdl|p|��~�l����`�wJU��:~�b:��'c*LG:�M�a'���"�	Tu)�����,-+o[6�}`��?�ر�qѿ^}����kki��V�lίZ�*O��f���JSl�����.{�{A���ｯ���8X���o�W���� mQc��_p�[�y��ħN����N]�.�!���iP{6j�����v8��]�.u���i{\�usfrּm��m$�.u�H~)cs"�k����i�Z)���7T��=;e���gzOٻ�CP�;�]�-���>��s$8>�]Ƒ��x�e��ʏ�l��;��5���F������PvG?Ϸ�L�"�ށ�����T������Y��z��՚�ې6�%iYC�ѓ�^DP���u��厬�Z{��F�Z����'��ޛ�pg�]��U��:#�����T�C�a��ۧƅ|�!�0��`�� x��Eҥ���0��v@�/���Rȝ����=ǔ(,<!.-��zTCDZ���# N��H�.׬�@
-���Z�@��o�;����Ig3�O�)H|з|�1<�L���Á�AИ��BC�� 4L&��s��}�_���?TrF���p'�x�z��i��ڥ�� �AN\mX���+�J��x�Ƌ��C�ƃ��D:��(8$��;�/ �a"0�NW�ӟ���?�>xJ\᷿�¹�J����nz��[��8�V"Y�TD>���ǉ�����0$�c	OϦ�?�z����A%똿o�P��A�t�&04�$*F2 CC�EKxnf>�F_�!���8x�B �a*0����9($���<�7��MMzo.���1��r!)*�me-sմćK�G���l`6���:�H�B��ީ��ӟ�g����7JH=	���D�fr����gYtn�,L�,�1��)�4XSlA�/n���ݭp�5ԣ»[����#XN��H�.ד%h�<1_$	���I���n�_�����S��By�c�ҥ���0��`t>���!ዖ�'���7��3�o��a*�0�����ܥ)q�����Ț�N�������=S⊷!�G��ko���G���Q�oC�{|�ۢuoK�p=\��Q�6:���j��n%����	0ON\-^܅~��^�i���#�T�xP��U�%2�
-E6�Usসr@�甠�oMw����������L&��D���Al!$6������>���S�=�H�Ld�BBÄ�ohŋ���ot/н��D�DF��Ah!$4L� ���q��Bw,��N��Et7`"!3�1xp�Zq�[@��/�\��x#��z0��������5��-S�
-���o��yrW�)P��=��Y
-��QC=�!�F�z<o=�D�[�d�r��8��E'�6��E�0$	O�Eǡ^�A��OD���
-华J�jD�H"��� @4$	_����/�� X�$S��t2�����b����1�?�8�_8���BRTl��Z�i��܏6���l:�M���@�ѐ'��z�J����_�A��z@������煽�忝��.��Ji��zTCx��x�z��i�������)0Dr�jC���<FI �PJ�1�3�B�_B�gO��
-华J�jF�H"��	�p00��/Z�j�b�xпxp�H�	S���^� �V��=Y���W.�Ŕ8x�B�o�d3��ݚ����QC=�!�G=��� pڭD�v���	9q�x��~{�_��!��E0�HG�����@��-���~���b�%&�LУ�� ��T�xC+^�3� �|�������A !$�����_�A���e	����D:�8<8$����!�Њ�6 >�a"t�9�y����m�����p�R0j�G5��P��G`�v+��]�Q�	0>N\->�_跗��V����̥� aB���`"0��}��!��#�;�o�C�@��E��].$������U�.�	�5���p�;X�y��!aH��$\5�բ]���R�2]2(���'E욨ض�!���%�8�<p�	C�-a�@ʛY����Ru��T3sO�aE����������q�nC� ���m�5l&z6�ӟ��W�Or�[����#oS��+�,�ޖ�;�ې��&_ұ��/���M�/�e��QC=�!̽�z<o=M�[�d��E�f�r�t��cɜrL�UĔ1<���ʉ�ň �T����ss�/��O��1���yML�m{��F��Q��l�f"s�}.D���!����Գ�/� 4H�l[B����>7(�.����D��G��%�j�Xk���@5���ڧi�U�l`6]P��:�TC�+`��1V<Uc���y;X�ñ�KB�%x,��|o�@��@�!�,t��t�g� 	1?c\�1?C���3�&V~�B� ���3�6�|C�ϐo��~?�D�j"#X b~� �b~�|��g���T5�ꜹh;��xL��M�1�Q���dA,�w,�*+H��8�?{�(����mx��uoC�y�dM�_侷)��kYW����&w��rO��N�)�ܥ������#�E/nq5���������Ww�M"��V{6[X�����v8��]�.u�����'���939k޶��7�R��Xt�n��DxW���{��mk�Tn:�PQ���Q.{��=e�:A	��u�������蘾�#����o�G��7�n��N�fM�`:��u�V-��D��7N5J��y�Uf��4�i���o��{������'��x�^تiUуrzM<u���r�l�xd]?��!������2�l
-��{�_��^�}/3�Vs����/:�[ 	,�I��HB$��|:�  �{��
-8{��t��	#�4�G��_�א��G`1���X�Y��H�# �װ 	�G`/�����*�#ađ����z���{�[�z73��_8��o��^z"116}5�����}Ǳ���_���*�<)g5�yW��1��-�c	bL�k~@T݇���b�]N�����V܏�M~,9�Rվ��_����dL��H���8 ��c���
-���MWW_����-��>0b��s���M���_���f� g۫�Q��*���U~KM������bN����oъ�ao�������y�.�Ț�Dn�=��_����{O�O��*_��c���
-�Z�@gn������ڢ�	�m�BH�A�R� QT(�鬚7�߼�+�厬{[�j�P<Ѽ?�V�C��ܝ����"!w��W�����.y�/8��ev��%}�mz$2�5�5�J,�N�N:"B�ۂ� P!5��=�0�:M�$��JWԀ���Y��^v�,x�ĺ���?yB:��$��~�dx����(���-H����/��1�N	�O
-�I���ǩ� �gG���JVM�Q'���v(+�c�d)
-S�8�z=�����(Wjڍ�*~]��W<������x_	�=�Mu��b���R���{�5[ ���4j���C����r��91.�u�}øߎ9S#��p+��h��֝@�MGUzKlTjB��1�>�>61<�Ϯ,����]��q�G��q�ir`bT�����(O�A{�1�A�j��Ɂ���.ڶ�"wi�U��f�[�v�+������08m��)�y���:i�q��k�.<T_蔕��n�?   �� PK     ! Pz���  �      word/theme/theme1.xml�Y[�7~/�?���6�K�챝�n���<jmyF�fd$y7�B�ԗ�BZ��@ۗ>�҅�4�����o$��#z��=#[n�f��ֺ|���9GG�3g�݉���� ,i��S%��ɀI����B�u�D�Q���;��=w���Π�2�1v@>�Qˍ���.� ��8�&8���1���aq���i�R*Պ1"��$(�G��t��ѡsu4"�]��Q��H���(�x!�������=>:������'Zv8.�/1��>�-���]|G�EB�D�-�?�x�Lq)D�ٜ\_�����qE��po)�y�Wk/�k ��^�W�Ֆ�4 �󔋩�^	�96J���z�Z6�9��5|�W�Ai�[���Af�(m�kx���tM��6kk�z����^�"J����ת�b�KȈ�Vx���������hK�����ی�A@;I�8r6�#4 � Q�ǉ�E�q�&`�T)�KU��>�ni���ӡ�XR�1�d"[�%��� ϟ<yv���??{�����k��]@I�����O�~t���ǯ�z��/�������M�4h}~�����/>�㻇x���<|��X8W��s�ŰA�x����n�H^���%H�X�=�+3D����orH6���m��Nħ�X���� n3F;�[�tY����4	��iw�}�����{�	�bSDؠy���Q�,5��[�nb�u�8l$�[�� b5�.�3�)�@b���F�m�f���aԦ���M$�Dm*15�xM%���QL��-$#ɝ<bʜ�a���g�ːf�nߦ��DrI�6�b,��q�xb�L�(��(��ȹƤ�3O��P���7	6���}Ґ=@�̔ێf�y���6�m)�͉5::���-�):@C��mx61l���AV��m����XU���b��X"����!��g{��xf(�ߤ����\u�5^�`l�R�ա���*bc�^��V�/��:��^匁��� �_[�+�fQc�,`vT�t"��3u����*72m��J����J�㿽�*��_>�`��ޱߤ�ٔLV�M�ժ&`|H�������5��zRӜ�4���f�y>�dN*��J�.�*��xя�~�������;rF��e��\0�à�h%ˇP����\ȑn;����v"4�e�z�P�U�0����Vto�a:Z./�{� ��8b�q(�d:Z�g���u/�f����-f��ZH��/!�wv,,��~#�5�
-\VRO�}/e�!>T~J��=vOo2���e{M��x<m�ȅ�I"�\&�����f�R��2�:�z�m�Z%���@�������f�&-w?��O@�P��0i�97��,.d�(��t�1��;���y7�$�V����Qr�һg9��w2��@nɺ0�*�ξ!Xu�H�D�g�N�u���ee�!ri�!��ά����G�x�QD'��(�d��u{I'��tuWf���P9�oݗ��\��p��[Ӟ?��%�c��}�U��Ws]s��6�o~!�e��c�lԤv�An�ehn�#��6X�ZuA,�L�[{��nC�w�z�R)4U��Q�xe�f=��.w�3��~X��^P�B���
-^�+~�Zh�~���˥n�r�"���k���?��_�������>5`q���E-�_��+����-����]��e>�U��j�S+4��~��v�fP������w����u�}�������Z9
-^���7���W���z����w綆�/��ռ��  �� PK     ! �"J6  �     word/settings.xml�V�n�6}/�0�\G_��,�8n���E�E�)�������]��;�D�i�E����䜙3��pF>>q��m��(=I���T��ї�y��E#&�F;b�����a�b-��P��rU֪<�MY�̉TD ���#[��9ҏ�ꗒ+diA��8K�q���iTk��}NK-�\Yg��Պ����-~��,kN��cM� ���2���(�U �|�΂�6M�pܭ�xo��Ҳ$��q��s<|A��}��#z*0O�:�|tA��`\���8&-G��<�3���.���ǂ9 0���(�,�5v�Ȣ
-�}9Fr\P�=ݎw92�-U�@w��H7o�-^�k!5*��Ӄ�����/$���%y�r���z�W)yo�+�Kx(�(�FQ� LV�f�K+�ly�L���F�%z�P	5|%�Ւ=,���
-z��o-|G�V˦;��@�~�qC��浦oϯ3�����;��M5����kiw��!�%�J.�TK�������{�<�~�)2'�֐�wr�obΨZP�����ݜ�Պhp@�%(������ C��ֆ���P����Z�ov��\��M&�o|X�0��	�{)�^5\��ɚH�!��i:8}���a:I�!דl2���������tX������
-�BS�[�;�B?^R��@�!�Ȳ.��7�ሱ9�7 >5<�ԨY�5[ ��x[��:̧=��>D��e�t��j�5���akI���<�M],����x ��h��.=�����G�|y]]�￴E���Y ��:+��4bt]�ԕ���/%�)�Y�e��oP�N����eAv�7�A'ٰ���l���A6v�
-:�fT<Bɇ���$crK�M��5I0Rd�L(/�ڱ`z��<�� �Z� Usi���y���N����Ü�z��Fk���gƾ����N%�r\�x��ߚ�5� �'+u�~�X:���&{OV���bX��nT��o��,;��I0�����۴?]����jx���i_a��>�  �� PK     ! �q�t     docProps/core.xml �(�                                                                                                                                                                                                                                                                 ��QO�0��M�K�G7H�,c$jx�h"D�[moP�ڦ=|{������]�w����tv(�`�I��$D$ ŵ�j=%��<�#�C�+��)9�#���&�&���,Jp�WR.�fJ6�&�����<�|1׶d�S����-[Fј��L0d�M�HN����fg�F@p
-����x�3�`Kw���� K�GWѮ��'{���A5jP�L�O��UC�j�8�,<A�d)=�>r��/��������fɭv:��9�%�`��6tG��o�Xi+�׹�<&�q+�m�\x�`��s	������`�ka/뿒�ѧ���vI�7,i��*o����d�h8�I���8�&I}�{^�����V�Z�.?m�  �� PK     ! �w��  �     word/fontTable.xmlܓ͎�0�������n�d�n7R�����c¨�F'$o_�5����́����~x<�*���UF�%�P\砶����[�-S9��9
-$��ϟ�e�����+\J����z��K!�t-�K�Hfݭ�ƒ�߻��kY3�����0��.
-���;)����#j�%�x�5��m��h.�̲jy���1��$����#7L�Q@�򄆕���� �`��ac�1bWy΁|g�s ?㼭�3 �6/Qғ���2�J��9Qkj���;�|�}��a�ʑ�[�܋��_���/,�!��d���Y*&]��`c $j�4�����ʈ�aM��ϒ�	�+��F^2��Cڍ�LBu<E��6Q���)�g|�m
-a�;�Ќ<SJ�/�5i#���G&�]$��
-��.2�#�Gx��ۤ������gƭ�� F?E�h��#)�9S�Û2bw������w1�w��N�ؘ;����1dC�\���(� �[���b2~�9�~���WO�?#��t\�  �� PK     ! �o�       word/webSettings.xml���n� ��'�,��iUV�JQ�i�4M[� p�
-$N��;'�]Խ1�����Ze;��$� �0�4�%���|sO2��T�Kr�<�>z��^4�D��gH1��lI�l��uBS?+.��48u�\S���7��A6R�pȫ�X���C���L<�jaB��N($���D��C��q�	���<M�9c��HK��CfX̐QB��,R��p7P]L�1�F��1G�i�ř#���dF ��&Q�ӹ��K����D1-��3��iV�p�QH�[����_�?)����
-�˝Ƭ��WeY�o��m�64�OiqGvɣ���M��g���t��_�^�k�?:&��.F��1��'�-�L1�~t��P�̦9��2��u�ʧX�K���4����o���A�K�JA���������   �� PK     ! ���       word/styles.xml��r۸��;�w�誽plI��z��q�����x#���HHBM*?���k�l��>C� J�A�Xo�Ӌ���#��98�H~��c�4�OO�W{���!�X:?��|�y=��yJOO4|�������8/�b����Ix2X��xw74!�+���X9�YB
-�5��&$�+�;!O��`S��iw��w8И���f,��xX&4-��nFcA�i�`˼�=t�=�,Zf<�y.:�+^BX���(aa�s>+^���-R(a>�S��x8�F p�G�f�
-K��"�p�a��qk�ȣ"Z�(��_w�-)Ȃ��Hq�:X��GIx|1OyF�� 	�!\���q���H�ry�7""��3R�E.�fי����?xZ���1�C�nD�^&vx~��l �P��9#�+�C�0/��oY��r�w4K��{�Fբ�o����3٨�e1I������|k6�d@ӝۉ\4�:�lgr����1����Db����Yt&��>%��ƻ�c��Fw-Wߪ�����s��*���tv��;M
-��d�'�%�^\g�g"����F/�Є��(���a�`����mN���>�$���L���ѡ�;Σ��!]ʔ#֦D��Gi˭K�޹2�k�n�_P"�n0|�P�G!F�"7���Y>;v�jG����K���vt�R;:z��~�)�/�#�F"ū��n u��h�%��K,�9�PAs,���Xͱ�1�cqS���g[����}�p�nܸ�G 7�����ݞ�ݸ�ӹw{�v�nO�xn5�
-.D��E�(�q^���������T�T1�'=�y9H�*�選7-$��vQA�>����,���,Nz7���4�K�(<�������#.>���hR�����i�L=��̽�hy�%)����B	���		3޿i�x��,��W�-�zb}��b�տ6P��������a`h櫋4�SOi���4O�V���~�4O��i��M����+b���Yǰ���������1a�T�?�M��L�k��yF��@�nƚǌ��[=7>ƴ�׼^��<��Ҳ�n�|׊�)�V<O����+1M��s?�̤��A�H��vBⲚ���6R���u |`Y�-��<����J9}d�u+�7l��Vϳ���i��V�<��ϟ�4e�]o����F���"㕯�!?R�t
-���rAr�j�D�����ApE���:&,�������8�7�8���n�R���c� ����7�>��/t�G?<Ep���hO=�R�3�a��H<�D�L�2/c��}O���d��uF����qB�e5��["/>���a6�x&��|Ս�q�0/��a�T��^�}*u�QMu��?\�i���A�)��v��`7p��,&yά�P�y����>��ş��g�2�ׁ5�[�@o]��2Is�G�xX�|�G�Q<���O����`��P0_2(�/̫ ��c���Lǀ���N�40`�������*���g
-���̗�)�/?��l&&���������&-h��ɞ<!��tN<� �h��ɛ@xZ���R���=N�+�/��Щ��I��vy8#J�sO���������63u�F�&\�$�G4���V�˓%	�izp���i�K6_�d�:�ob��Z�����6��������F�L�)�ݍ�Go�7ȴ�g�-�>�[�g��G-�>_w�Tq�a��Hv��Gm����,�w��E+��ݶ9�ʲ��ڼh#T��0�W�:�b�n�-x���(�S0�d�t�+;�-�>�{&GvL�T�[�z�}5��9(yu�~�S���.��)�i��w�p��e���9�����9��2�����ιɎ蜤�t��#.[A{\���.�
-R\�U�Y��y:`G�"Ё�c�`G��;*��"Ё
-�@�0\�B{\�B{�@��@�t�B:P!��T�@����j����T�@*D�U�{*��*�w	THq	THA*D�"Ё
-�@�t�B*P��S�B
-:P!����VC�@���@��.�
-).�
-)�@�t�B:P!��T�@*0w
-THA*D�"Ё�.�Th�Th�������T�@*D�"Ё
-�@�T�s�@�t�B:P!��?�%J�������_�w�t��ټ��D����V�Y��Ex��]�x��X�� l3�NQ[.��\��ԅ�Og�w����]��B�k� ����S�osy�y�m�nZ�Y�~[�5-�0�ߖtU\�?J�0nK3���bޖ�s��m9�0�=ܖ�C��m��0<dr~n}б�W�/�6w4GvB�[B��t��hvBW�섮2�	(=���vZa;�MjfX���N�J	NR����,5D�I#VjH�J힜�'��]j�r��ܤ�CVjH�J	X�{�V����,5D�I'wX�!+5$`��'��]j�r��ܤU2ZjH�J	X�!�Ij�q������6��Y��Q
-�I�a��C\r6�%�ڱZ2��Ԫ�W-���	]ճ��h'���b���Qh��(7�q�R���j'`��UKV�q�R�Ըj�Uj\�d�W-5I�����vO�v��Ըj�Uj\��*5�Z�K������UKMR㪥&�{�V��Ըj�Uj\�d�W-5I������UKMR�%�Ըj�Uj\��*5�Z�K������UKMR㪥&�qՒUj\��*5�Zj�W-]	��P��dE��yq�$_���	oӌ�<��Q��P/QG�����+�Vo�����Ѝە��	��6�$��`%�W|�W���+��Δ͖���#�]��J��D�'�j-ѝ#z�^4Ҟ���z���u���\�z����t4�]tY�p-�ny�L�S�DÇ{�n���iYp���"2+h��J}{�����L��q��Z�����nXB��#}>�(Z�S�a�z�[�0���.��?��_��o�g���k���^����n]�8���o)O����n(�[}G_���;�ߨ����|g�ۍw��/�;�B8O��g�n{��,O¶x�j����6�q�ZK+9���phI��Xl�b���&�1�+'.R���5�U�G>b���+Rm͗�Mc:+���=�(�g��S=�����Y������;C����$[W�1�~t`�^��a��nQ��󶍠�~������뿿�S��I��YLx����?7��z�h�[�=����/븓�c��z �_��WR��#�G6�3ܨYߔ��J�&��R��V}���7��P��ۄS��*�p~su	A.��qG��m-�t�ˌ�L�@W_zf"��\�<��ҋ�L�2ص����   �� PK     ! X��}  �   docProps/app.xml �(�                                                                                                                                                                                                                                                                 �R�N�0�#�Q��i�@��!<*5��eoǶlSѿgCh�FN������p�њl�!jg��tR�Z锶�2ߖw'�y��Jgq��1������yIc̈��eޤ����V�	�-M*Z��5sU�%�:�ޢMlV�?Z����y�x�K�%UNv��K���ǡ����?u�f�\j�(�.	S�yA���Z�����WT�����U#����g��� 7�-E�p����EW���Kq� r�A�t�wB�-<hK
-N醾"mA�A�&�i�)Z�HapE	�J���~ X��K�l���-n}�n�0�W~�#��:5/$i������6��"���{�-�tЮ�Q��t���O�'}_�02><�	  �� PK-      ! ߤ�lZ                      [Content_Types].xmlPK-      ! ���   N               �  _rels/.relsPK-      ! �d�Q�   1               �  word/_rels/document.xml.relsPK-      ! a阂p   �=              �  word/document.xmlPK-      ! Pz���  �                �)  word/theme/theme1.xmlPK-      ! �"J6  �               �0  word/settings.xmlPK-      ! �q�t                 �4  docProps/core.xmlPK-      ! �w��  �               �7  word/fontTable.xmlPK-      ! �o�                 �9  word/webSettings.xmlPK-      ! ���                 �;  word/styles.xmlPK-      ! X��}  �               I  docProps/app.xmlPK      �  �K    
 ```
 

@@ -169,10 +169,13 @@ export interface StepResult {
   trees: TransferTreeNode[];
   groups: TransferTreeNode[][];
   processedTrees: number;
-  events: TreeCommitEvent[];
+  statePatches?: {
+    nodeId: string;
+    data: Record<string, unknown>;
+  }[];
+  events?: TreeCommitEvent[];
   time: number;
   resolvedEdgeValues?: Record<string, number>;
-  statePatches?: Array<{ nodeId: string; data: any }>;
   missedEdges?: string[];
   pendingTasks?: PendingTransferTask[];
 }

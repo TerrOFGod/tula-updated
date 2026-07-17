@@ -30,16 +30,6 @@ export class SimulationService {
       },
     });
 
-    const plan = engine.step({
-      nodes,
-      edges,
-      mode,
-      limit,
-      pendingTasks
-    });
-    console.log(`[BACKEND SIMULATION] Step executed. Found ${plan.trees.length} trees. Missed edges: ${plan.missedEdges?.length || 0}`);
-    console.log(`[BACKEND SIMULATION] Trees detail:`, JSON.stringify(plan.trees.map(t => ({ id: t.id, amount: t.amount, isTrigger: t.isTrigger, children: t.children?.map(c => ({ id: c.id, amount: c.amount, edgeId: c.edgeId })) })), null, 2));
-
     const mergeConsumerTrees = (trees: TransferTreeNode[]): TransferTreeNode[] => {
       const consumerMap = new Map<string, { amount: number; tree: TransferTreeNode }>();
       const otherTrees: TransferTreeNode[] = [];
@@ -73,16 +63,20 @@ export class SimulationService {
       return merged;
     };
 
+    const plan = engine.step({
+      nodes,
+      edges,
+      mode: 'micro',
+      limit: 1,
+      pendingTasks: pendingTasks || []
+    });
+    
     const mergedTrees = mergeConsumerTrees(plan.trees);
-    const groups = groupTreesByPriority(mergedTrees);
-
-    plan.trees = mergedTrees;
-    plan.groups = groups;
-
+    let allTrees: TransferTreeNode[] = [];
+    let allMissedEdges: string[] = plan.missedEdges ? [...plan.missedEdges] : [];
+    
     if (plan.processedTrees > 0) {
-      console.log(`[Simulation Debug] Processed trees: ${plan.processedTrees}`);
-      console.dir(plan.trees, { depth: null, colors: true });
-      engine.executeTrees(plan.trees);
+      engine.executeTrees(mergedTrees);
 
       // Filter out trees that were aborted during lazy evaluation
       const abortedEdges: string[] = [];
@@ -101,32 +95,39 @@ export class SimulationService {
           }));
       };
       
-      plan.trees = removeAbortedTrees(plan.trees);
-      plan.groups = groupTreesByPriority(plan.trees);
+      allTrees = removeAbortedTrees(mergedTrees);
+      
       if (abortedEdges.length > 0) {
-        plan.missedEdges = [...(plan.missedEdges || []), ...abortedEdges];
+        allMissedEdges.push(...abortedEdges);
       }
     }
-
-    engine.advanceTime();
+    
+    // In all modes, if the turn is over, peek the next root tasks to highlight starting positions
+    let currentPending = plan.pendingTasks || [];
+    if (currentPending.length === 0) {
+       currentPending = engine.peekRootTasks();
+    }
+    
     const events = engine.consumeEvents();
-
+    
     const resolvedEdgeValues: Record<string, number> = {};
     const cache = new Map<string, number>();
     edges.forEach((edge) => {
       resolvedEdgeValues[edge.id] = resolveEdgeValue(edge, edges, nodes, new Set(), cache);
     });
 
+    const finalGroups = groupTreesByPriority(allTrees);
+
     return {
-      trees: plan.trees,
-      groups: plan.groups,
-      processedTrees: plan.processedTrees,
+      trees: allTrees,
+      groups: finalGroups,
+      processedTrees: allTrees.length,
       statePatches,
       events,
       time: engine.getTime(),
       resolvedEdgeValues,
-      missedEdges: plan.missedEdges,
-      pendingTasks: plan.pendingTasks,
+      missedEdges: allMissedEdges,
+      pendingTasks: currentPending,
     };
   }
 

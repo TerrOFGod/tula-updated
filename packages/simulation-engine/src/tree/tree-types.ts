@@ -4,4 +4,5 @@ import { SimGraph } from "../core/graph";
 import { TreeBuildContext as SharedTreeBuildContext } from "@tula/shared-types";
 export interface EngineTreeBuildContext extends Omit<SharedTreeBuildContext, 'graph'> {
   graph: SimGraph;
+  gateWaveSelections?: Map<string, string>;
 }

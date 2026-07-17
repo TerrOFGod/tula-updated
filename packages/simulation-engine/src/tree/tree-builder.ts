@@ -512,10 +512,26 @@ export function generateTasksFromSource(
     return isTriggerEdge(e) || (targetNode && getNodeType(targetNode) === "trigger");
   });
   
-  const resourceEdges = outgoingEdges.filter(e => !isTriggerEdge(e));
+  const nonModifierEdges = outgoingEdges.filter(e => !isModifierEdge(e) && (getNodeType(node) !== "pool" || !isTriggerEdge(e)));
   const tasks: PendingTransferTask[] = [];
-  let generatedAmount = 0;
+  if (getNodeType(node) === "pool") {
+    if (depth === 0) {
+      const allEdges = Array.from(ctx.graph.edges.values());
+      let isAutomatic = true;
+      for (const edge of allEdges) {
+        if (edge.target === node.id && !isModifierEdge(edge) && !isConditionalEdge(edge)) {
+          isAutomatic = false;
+          break;
+        }
+      }
+      if (!isAutomatic) {
+        return tasks;
+      }
+    }
+  }
 
+  const resourceEdges = outgoingEdges.filter(e => !isTriggerEdge(e));
+  let generatedAmount = 0;
   if (resourceEdges.length > 0) {
     const edgeAmounts = resourceEdges.map(e => getEdgeGenerationAmount(node, e, ctx));
     generatedAmount = Math.max(...edgeAmounts, 0);
@@ -523,28 +539,6 @@ export function generateTasksFromSource(
 
   if (generatedAmount > 0) {
     tasks.push(...generateTasksFromNode(node, generatedAmount, priority, ctx, ancestry, path, depth, parentTreeId));
-  }
-
-  for (const tEdge of triggerEdges) {
-    const amount = getEdgeGenerationAmount(node, tEdge, ctx);
-    if (amount > 0) {
-      const targetChild = ctx.graph.nodes.get(tEdge.target);
-      if (targetChild) {
-        tasks.push({
-          sourceId: node.id,
-          targetId: targetChild.id,
-          edgeId: tEdge.id,
-          amount: 1,
-          priority,
-          skipWithdraw: true,
-          isTrigger: true,
-          depth,
-          ancestry,
-          path,
-          parentTreeId,
-        });
-      }
-    }
   }
 
   return tasks;
@@ -556,9 +550,62 @@ export function generateRootTasks(
   const allNodes = Array.from(ctx.graph.nodes.values());
   const allEdges = Array.from(ctx.graph.edges.values());
   
+  const tasks: PendingTransferTask[] = [];
+
+  // Evaluate continuous triggers for ALL pools
+  const allPools = allNodes.filter(n => getNodeType(n) === "pool");
+  const contextWrapper = {
+    getNodeState: (id: string) => ctx.nodeStates.get(id),
+    getNodesByName: (name: string) => {
+      return Array.from(ctx.graph.nodes.values())
+        .filter((n) => n.data?.name === name)
+        .map((n) => ({ id: n.id, state: ctx.nodeStates.get(n.id) }));
+    },
+  };
+
+  for (const pool of allPools) {
+    const s = ctx.nodeStates.get(pool.id);
+    const poolVal = s && s.type === "pool" ? s.value : (typeof pool.data?.value === "number" ? pool.data.value : 0);
+    const triggerEdges = allEdges.filter(e => e.source === pool.id && isTriggerEdge(e));
+
+    if (poolVal <= 0) continue;
+
+    for (const tEdge of triggerEdges) {
+      if (isConditionalEdge(tEdge)) {
+        if (!evaluateEdgeCondition(tEdge, poolVal, "pool", contextWrapper)) {
+          if (ctx.missedEdges) ctx.missedEdges.push(tEdge.id);
+          continue;
+        }
+      }
+      if (isProbabilisticEdge(tEdge)) {
+        const prob = getEdgeWeight(tEdge);
+        const rand = getRandom(ctx);
+        if (rand > prob) {
+          if (ctx.missedEdges) ctx.missedEdges.push(tEdge.id);
+          continue;
+        }
+      }
+      const targetChild = ctx.graph.nodes.get(tEdge.target);
+      if (targetChild) {
+        tasks.push({
+          sourceId: pool.id,
+          targetId: targetChild.id,
+          edgeId: tEdge.id,
+          amount: 1,
+          priority: 0 as TreeNodePriority,
+          skipWithdraw: true,
+          isTrigger: true,
+          depth: 0,
+          ancestry: [pool.id],
+          path: `root:${pool.id}`,
+        });
+      }
+    }
+  }
+
   const unconditionalIncomingByNode = new Map<string, number>();
   for (const edge of allEdges) {
-    if (!isTriggerEdge(edge) && !isModifierEdge(edge) && !isConditionalEdge(edge)) {
+    if (!isModifierEdge(edge) && !isConditionalEdge(edge)) {
       unconditionalIncomingByNode.set(edge.target, (unconditionalIncomingByNode.get(edge.target) ?? 0) + 1);
     }
   }
@@ -566,16 +613,22 @@ export function generateRootTasks(
   const roots = allNodes.filter((node) => {
     const type = getNodeType(node);
     if (type === "source" && node.data?.distributionType !== "deterministic") return true;
-    if (type !== "pool") return false;
+    if (type !== "pool" && type !== "source") return false;
+    
     if ((unconditionalIncomingByNode.get(node.id) ?? 0) > 0) return false;
+    
     const state = ctx.nodeStates.get(node.id);
     const value = state && state.type === "pool" ? state.value : (typeof node.data?.value === "number" ? node.data.value : 0);
+    
+    if (type === "pool") {
+      return value > 0;
+    }
+
     const outgoing = allEdges.filter(e => e.source === node.id && !isModifierEdge(e));
     const totalDesired = outgoing.reduce((sum, e) => sum + (isTriggerEdge(e) ? 1 : resolveEdgeValue(e, allEdges, allNodes)), 0);
     return (totalDesired > 0 && value > 0);
   });
   
-  const tasks: PendingTransferTask[] = [];
   for (const root of roots) {
     tasks.push(...generateTasksFromSource(root, 0 as TreeNodePriority, ctx, [root.id], `root:${root.id}`, 0));
   }
