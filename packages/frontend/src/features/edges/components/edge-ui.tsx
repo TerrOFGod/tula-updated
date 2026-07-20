@@ -59,6 +59,7 @@ export const EdgeUI: React.FC<EdgeUIProps> = ({
         onUpdate={onUpdateEdgeData}
         sourceNodeId={sourceNodeId}
         edgeId={edgeId}
+        getPointAtProgress={getPointAtProgress}
       />
       <EdgeParticles
         particles={particles}

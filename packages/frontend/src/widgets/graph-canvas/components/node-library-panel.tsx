@@ -80,7 +80,7 @@ export const NodeLibraryPanel = () => {
               </Button>
             </CollapsibleTrigger>
             <CollapsibleContent className="transition-opacity ease-in duration-700">
-              <ScrollArea className="max-h-[200px] p-2">
+              <ScrollArea className="h-[30vh] p-2">
                 {pools.length === 0 ? (
                   <div className="text-center text-xs text-muted-foreground">
                     No pools available

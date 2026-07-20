@@ -26,6 +26,9 @@ export class Graph {
   @OneToMany(() => SimEdgeEntity, edge => edge.graph, { cascade: true })
   edges: SimEdgeEntity[];
 
+  @Column({ type: 'json', nullable: true })
+  parameters: any[];
+
   @CreateDateColumn()
   createdAt: Date;
 

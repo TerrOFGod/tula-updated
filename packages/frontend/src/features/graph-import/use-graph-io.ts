@@ -7,6 +7,7 @@ export const useGraphIO = () => {
     const graphData = {
       nodes: state.nodes,
       edges: state.edges,
+      parameters: state.parameters,
     };
 
     const jsonString = JSON.stringify(graphData, null, 2);
@@ -33,6 +34,9 @@ export const useGraphIO = () => {
           const state = useStore.getState();
           state.setNodes(data.nodes);
           state.setEdges(data.edges);
+          if (Array.isArray(data.parameters)) {
+            state.setParameters(data.parameters);
+          }
         } else {
           console.error("Invalid graph format: missing nodes or edges array");
           alert("Invalid graph format. File must contain nodes and edges arrays.");

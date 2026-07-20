@@ -14,6 +14,7 @@ export const isConditionalEdge = (edge: SimEdge): boolean => edge.data?.edgeSubt
 export const isProbabilisticEdge = (edge: SimEdge): boolean => {
   if (edge.data?.edgeSubtype === EdgeSubtype.Probabilistic) return true;
   if (edge.data?.edgeSubtype && edge.data.edgeSubtype !== EdgeSubtype.Probabilistic) return false;
+  if (typeof edge.data?.probabilityValue === 'string' && edge.data.probabilityValue.trim() !== '') return true;
   const p1 = Number(edge.data?.probabilityValue);
   const p2 = Number(edge.data?.probability);
   return (!Number.isNaN(p1) && p1 > 0) || (!Number.isNaN(p2) && p2 > 0);
@@ -21,11 +22,12 @@ export const isProbabilisticEdge = (edge: SimEdge): boolean => {
 export const isModifierEdge = (edge: SimEdge): boolean => edge.data?.edgeSubtype === EdgeSubtype.Modifier;
 
 export function resolveEdgeValue(
-  edge: { id: string; source: string; target: string; data?: { value?: number; edgeBlock?: string; edgeSubtype?: string } },
-  edges: Array<{ id: string; source: string; target: string; data?: { value?: number; edgeBlock?: string; edgeSubtype?: string } }>,
+  edge: { id: string; source: string; target: string; data?: { value?: number | string; edgeBlock?: string; edgeSubtype?: string } },
+  edges: Array<{ id: string; source: string; target: string; data?: { value?: number | string; edgeBlock?: string; edgeSubtype?: string } }>,
   nodes: Array<{ id: string; type?: string; data?: { struct?: string } }>,
   visited: Set<string> = new Set(),
-  cache: Map<string, number> = new Map()
+  cache: Map<string, number> = new Map(),
+  resolveParam?: (paramName: string) => number | undefined
 ): number {
   const cacheKey = `${edge.id}:${Array.from(visited).sort().join(",")}`;
   if (cache.has(cacheKey)) {
@@ -41,10 +43,18 @@ export function resolveEdgeValue(
     ["source", "pool", "converter", "state", "value"].includes(String(sourceNode.data?.struct ?? "").toLowerCase())
   );
 
-  if (isSourceNodeEditable && typeof edge.data?.value === "number") {
-    const val = edge.data.value;
-    cache.set(cacheKey, val);
-    return val;
+  if (isSourceNodeEditable && edge.data?.value !== undefined) {
+    let val: number | undefined;
+    if (typeof edge.data.value === 'string') {
+      val = resolveParam ? resolveParam(edge.data.value) : parseFloat(edge.data.value);
+    } else if (typeof edge.data.value === 'number') {
+      val = edge.data.value;
+    }
+    
+    if (val !== undefined && !Number.isNaN(val)) {
+      cache.set(cacheKey, val);
+      return val;
+    }
   }
 
   const sourceNodeId = edge.source;

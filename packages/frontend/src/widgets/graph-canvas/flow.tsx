@@ -24,6 +24,7 @@ import { edgeTypes } from "@/features/edges";
 import { nodeTypes } from "@/entities/node/nodes";
 
 import { NodeLibraryPanel } from "./components/node-library-panel";
+import { ParametersPanel } from "./components/parameters-panel";
 import { defaultEdgeOptions, nodeColor } from "./model/canvas-config";
 import { UnifiedCanvasHud } from "./components/unified-canvas-hud";
 import { RightSidebarTrigger } from "./components/right-sidebar-trigger";
@@ -212,6 +213,7 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
                         )}
 
                         <NodeLibraryPanel />
+                        <ParametersPanel />
 
                         {isEraserActive && <Eraser />}
                         <UnifiedCanvasHud

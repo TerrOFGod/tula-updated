@@ -110,6 +110,7 @@ export function useSimulation() {
           mode: 'micro', // always micro now since frontend drives the loop
           limit: 1,
           pendingTasks: useStore.getState().pendingTasks,
+          parameters: useStore.getState().parameters,
         });
       });
 

@@ -7,6 +7,8 @@ export function useGraphSync(graphId?: string | null) {
   const setEdges = useStore((s) => s.setEdges);
   const nodes = useStore((s) => s.nodes);
   const edges = useStore((s) => s.edges);
+  const parameters = useStore((s) => s.parameters);
+  const setParameters = useStore((s) => s.setParameters);
   
   const [loading, setLoading] = useState(false);
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'error' | ''>('');
@@ -35,6 +37,9 @@ export function useGraphSync(graphId?: string | null) {
 
           setNodes(mappedNodes);
           setEdges(mappedEdges);
+          if (Array.isArray(data.parameters)) {
+            setParameters(data.parameters);
+          }
         }
       } catch (e) {
         console.error(e);
@@ -55,7 +60,7 @@ export function useGraphSync(graphId?: string | null) {
         const res = await authenticatedFetch(`/api/graphs/${graphId}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ nodes: mappedNodes, edges: mappedEdges })
+          body: JSON.stringify({ nodes: mappedNodes, edges: mappedEdges, parameters })
         });
         if (res.ok) {
           setSaveStatus('saved');
@@ -68,7 +73,7 @@ export function useGraphSync(graphId?: string | null) {
     }, 1500);
 
     return () => clearTimeout(timeout);
-  }, [nodes, edges, graphId, loading]);
+  }, [nodes, edges, parameters, graphId, loading]);
 
   return { loading, saveStatus };
 }

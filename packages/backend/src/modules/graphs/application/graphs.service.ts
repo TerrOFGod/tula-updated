@@ -31,10 +31,10 @@ export class GraphsService {
     return this.graphRepository.saveGraph(graph);
   }
 
-  async update(id: string, userId: string, nodesData: GraphNodeDto[], edgesData: GraphEdgeDto[]): Promise<Graph> {
+  async update(id: string, userId: string, nodesData: GraphNodeDto[], edgesData: GraphEdgeDto[], parametersData?: any[]): Promise<Graph> {
     await this.findOne(id, userId); // verify ownership
 
-    await this.graphRepository.updateGraphElements(id, nodesData, edgesData);
+    await this.graphRepository.updateGraphElements(id, nodesData, edgesData, parametersData);
     
     return this.findOne(id, userId);
   }
@@ -44,13 +44,13 @@ export class GraphsService {
     await this.graphRepository.removeGraph(graph);
   }
 
-  async commitVersion(graphId: string, userId: string, message: string, nodesData: GraphNodeDto[], edgesData: GraphEdgeDto[]): Promise<GraphCommitEntity> {
+  async commitVersion(graphId: string, userId: string, message: string, nodesData: GraphNodeDto[], edgesData: GraphEdgeDto[], parametersData?: any[]): Promise<GraphCommitEntity> {
     const graph = await this.findOne(graphId, userId); // verify ownership
     
     // Auto-save graph before committing
-    await this.update(graphId, userId, nodesData, edgesData);
+    await this.update(graphId, userId, nodesData, edgesData, parametersData);
 
-    return this.graphRepository.createCommit(graphId, message, nodesData, edgesData);
+    return this.graphRepository.createCommit(graphId, message, nodesData, edgesData, parametersData);
   }
 
   async getHistory(graphId: string, userId: string): Promise<GraphCommitEntity[]> {
@@ -63,8 +63,8 @@ export class GraphsService {
     const commit = await this.graphRepository.findCommit(graphId, commitId);
     if (!commit) throw new NotFoundException('Commit not found');
 
-    const { nodes, edges } = commit.payload;
-    return this.update(graphId, userId, nodes || [], edges || []);
+    const { nodes, edges, parameters } = commit.payload;
+    return this.update(graphId, userId, nodes || [], edges || [], parameters);
   }
 }
 

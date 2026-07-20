@@ -21,7 +21,7 @@ export class SimulationService {
    * @param nodes Current list of simulation nodes
    * @param edges Current list of simulation edges
    */
-  step(nodes: SimNode[], edges: SimEdge[], mode?: 'turn' | 'micro', limit?: number, pendingTasks?: any[]) {
+  step(nodes: SimNode[], edges: SimEdge[], mode?: 'turn' | 'micro', limit?: number, pendingTasks?: any[], parameters?: any[]) {
     const statePatches: Array<{ nodeId: string; data: any }> = [];
 
     const engine = new TreeBasedEngine(nodes, edges, {
@@ -68,7 +68,8 @@ export class SimulationService {
       edges,
       mode: 'micro',
       limit: 1,
-      pendingTasks: pendingTasks || []
+      pendingTasks: pendingTasks || [],
+      parameters: parameters || [],
     });
     
     const mergedTrees = mergeConsumerTrees(plan.trees);

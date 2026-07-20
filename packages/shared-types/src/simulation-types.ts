@@ -129,6 +129,7 @@ export interface TreeBuildContext {
   random?: () => number;
   commitStore?: (nodeId: string, data: Record<string, unknown>) => void;
   missedEdges?: string[];
+  parameters?: import('./parameter').Parameter[];
 }
 
 export type TreeStoreCommitCallback = (nodeId: string, data: Record<string, unknown>) => void | Promise<void>;
@@ -200,6 +201,7 @@ export interface SimulationStepRequest {
   mode?: 'turn' | 'micro';
   limit?: number;
   pendingTasks?: PendingTransferTask[];
+  parameters?: import('./parameter').Parameter[];
 }
 
 export interface TreeEngineOptions {

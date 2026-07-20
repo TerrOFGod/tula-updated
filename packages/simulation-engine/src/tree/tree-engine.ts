@@ -136,6 +136,7 @@ export class TreeBasedEngine {
   private observers: SimulationObserver[] = [];
   private builder = new TreeBuilderService();
   private executor = new TreeExecutorService();
+  private parameters: import('@tula/shared-types').Parameter[] = [];
 
   constructor(nodes: SimNode[], edges: SimEdge[], options?: TreeEngineOptions) {
     this.graph = buildStateSnapshot(nodes, edges);
@@ -282,11 +283,15 @@ updateGraph(nodes: SimNode[], edges: SimEdge[]): void {
       setNodeState: (id, state) => this.setNodeState(id, state),
       commitNodePatch: (id, data) => this.commitNodePatch(id, data),
       pushEvent: (event) => this.pushEvent(event),
+      parameters: this.parameters,
     };
   }
 
   
   step(request?: SimulationStepRequest): StepResult {
+    if (request?.parameters) {
+      this.parameters = request.parameters;
+    }
     const missedEdges: string[] = [];
     const mode = request?.mode || 'turn';
     const limit = request?.limit || (mode === 'micro' ? 1 : 100);
@@ -301,6 +306,7 @@ updateGraph(nodes: SimNode[], edges: SimEdge[]): void {
       commitStore: this.commitStore,
       missedEdges,
       gateWaveSelections: new Map(),
+      parameters: request?.parameters || [],
     };
 
     if (pendingTasks.length === 0) {

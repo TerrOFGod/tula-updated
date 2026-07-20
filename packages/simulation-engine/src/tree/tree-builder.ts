@@ -1,5 +1,6 @@
 import { EdgeBlock, EdgeSubtype, PendingTransferTask } from "@tula/shared-types";
 import { evaluateEdgeCondition } from "../core/edge-strategies/condition-utils";
+import { resolveParameterValue } from "../core/edge-strategies/parameter-resolver";
 import { SimEdge, SimNode, NodeState, DelaySimState } from "../core/types";
 import {
   EngineTreeBuildContext,
@@ -29,6 +30,25 @@ function getPoolStateValue(
         ? node.data.initialValue
         : 0;
   return clampInt(value);
+}
+
+function resolveEdge(edge: SimEdge, ctx: EngineTreeBuildContext): number {
+  let resolveParam: undefined | ((paramName: string) => number | undefined) = undefined;
+  if (ctx.parameters) {
+    const getPoolValue = (id: string) => {
+      const node = ctx.graph.nodes.get(id);
+      return node ? getPoolStateValue(node, ctx.nodeStates.get(id)) : 0;
+    };
+    resolveParam = (paramName: string) => resolveParameterValue(paramName, ctx.parameters!, getPoolValue);
+  }
+  return resolveEdgeValue(
+    edge,
+    Array.from(ctx.graph.edges.values()),
+    Array.from(ctx.graph.nodes.values()),
+    new Set(),
+    new Map(),
+    resolveParam
+  );
 }
 
 /**
@@ -109,9 +129,19 @@ function makeTreeNodeId(
   return `${sourceId}→${targetId}#${edgeId}${path ? `@${path}` : ""}`;
 }
 
-function getEdgeWeight(edge: SimEdge): number {
+function getEdgeWeight(edge: SimEdge, ctx: EngineTreeBuildContext): number {
   const data = edge.data ?? {};
   const explicit = data.probabilityValue ?? data.probability;
+
+  if (typeof explicit === 'string' && ctx.parameters) {
+    const getPoolValue = (id: string) => {
+      const node = ctx.graph.nodes.get(id);
+      return node ? getPoolStateValue(node, ctx.nodeStates.get(id)) : 0;
+    };
+    const val = resolveParameterValue(explicit, ctx.parameters, getPoolValue);
+    if (val !== undefined && val > 0) return val;
+  }
+
   const num = Number(explicit);
   if (!Number.isNaN(num) && Number.isFinite(num) && num > 0) {
     return num;
@@ -176,7 +206,7 @@ function getEdgeGenerationAmount(
     if ((ctx.time - startTurn) % interval !== 0) return 0;
   }
 
-  const baseRate = resolveEdgeValue(edge, Array.from(ctx.graph.edges.values()), Array.from(ctx.graph.nodes.values()));
+  const baseRate = resolveEdge(edge, ctx);
 
   if (distributionType === "normal") {
     const mean =
@@ -211,8 +241,8 @@ function getConverterOutgoingAmountForEdge(
   incomingAmount: number,
   ctx: EngineTreeBuildContext,
 ): number {
-  const inVal = resolveEdgeValue(incomingEdge, Array.from(ctx.graph.edges.values()), Array.from(ctx.graph.nodes.values()));
-  const outVal = resolveEdgeValue(outgoingEdge, Array.from(ctx.graph.edges.values()), Array.from(ctx.graph.nodes.values()));
+  const inVal = resolveEdge(incomingEdge, ctx);
+  const outVal = resolveEdge(outgoingEdge, ctx);
   const ratio = inVal > 0 ? (outVal / inVal) : outVal;
   return clampInt(incomingAmount * ratio);
 }
@@ -237,7 +267,8 @@ function buildOutgoingAllocations(
     getNodesByName: (name: string) => {
       const nodes = Array.from(ctx.graph.nodes.values()).filter(n => n.data?.name === name);
       return nodes.map(n => ({ id: n.id, state: ctx.nodeStates.get(n.id) }));
-    }
+    },
+    parameters: ctx.parameters,
   };
 
   const resourceEdges = outgoingEdges.filter((edge) => !isTriggerEdge(edge));
@@ -255,14 +286,14 @@ function buildOutgoingAllocations(
   if (isDeterministicGate) {
     const validEdges = outgoingEdges.filter(edge => !isModifierEdge(edge) && (!isConditionalEdge(edge) || evaluateEdgeCondition(edge, sourceValue, "pool", contextWrapper)));
     const probabilisticEdges = validEdges.filter(isProbabilisticEdge);
-    const sortedEdges = [...probabilisticEdges].sort((a, b) => getEdgeWeight(b) - getEdgeWeight(a));
-    const totalWeight = sortedEdges.reduce((sum, e) => sum + getEdgeWeight(e), 0);
+    const sortedEdges = [...probabilisticEdges].sort((a, b) => getEdgeWeight(b, ctx) - getEdgeWeight(a, ctx));
+    const totalWeight = sortedEdges.reduce((sum, e) => sum + getEdgeWeight(e, ctx), 0);
     const rand = getRandom(ctx) * totalWeight;
     let cumulative = 0;
     let selectedEdge: SimEdge | null = null;
 
     for (const edge of sortedEdges) {
-      cumulative += getEdgeWeight(edge);
+      cumulative += getEdgeWeight(edge, ctx);
       if (rand <= cumulative) {
         selectedEdge = edge;
         break;
@@ -297,7 +328,7 @@ function buildOutgoingAllocations(
 
   for (const edge of validTriggerEdges) {
     if (isProbabilisticEdge(edge)) {
-      const prob = getEdgeWeight(edge);
+      const prob = getEdgeWeight(edge, ctx);
       const rand = getRandom(ctx);
       if (rand > prob) {
         if (ctx.missedEdges) ctx.missedEdges.push(edge.id);
@@ -333,7 +364,7 @@ function buildOutgoingAllocations(
   const probabilisticEdges = nonModifierEdges.filter(isProbabilisticEdge);
   if (probabilisticEdges.length > 0) {
     const sortedEdges = [...probabilisticEdges].sort(
-      (a, b) => getEdgeWeight(b) - getEdgeWeight(a)
+      (a, b) => getEdgeWeight(b, ctx) - getEdgeWeight(a, ctx)
     );
     let remainingAmount = amount;
     const allEdges = Array.from(ctx.graph.edges.values());
@@ -341,14 +372,14 @@ function buildOutgoingAllocations(
     const isGate = getNodeType(sourceNode) === "gate";
 
     if (isGate) {
-      const totalWeight = sortedEdges.reduce((sum, e) => sum + getEdgeWeight(e), 0);
+      const totalWeight = sortedEdges.reduce((sum, e) => sum + getEdgeWeight(e, ctx), 0);
       for (let unit = 0; unit < amount; unit++) {
         const rand = getRandom(ctx) * totalWeight;
         let cumulative = 0;
         let selectedEdge = null;
 
         for (const edge of sortedEdges) {
-          cumulative += getEdgeWeight(edge);
+          cumulative += getEdgeWeight(edge, ctx);
           if (rand <= cumulative) {
             selectedEdge = edge;
             break;
@@ -358,7 +389,7 @@ function buildOutgoingAllocations(
         if (selectedEdge) {
           let desired = remainingAmount;
           if (getNodeType(sourceNode) === "pool") {
-            desired = resolveEdgeValue(selectedEdge, allEdges, allNodes);
+            desired = resolveEdge(selectedEdge, ctx);
           }
           const toTake = Math.min(Math.max(0, desired), 1);
           if (toTake > 0) {
@@ -381,12 +412,12 @@ function buildOutgoingAllocations(
         if (ctx.missedEdges) ctx.missedEdges.push(edge.id);
         continue;
       }
-      const prob = getEdgeWeight(edge);
+      const prob = getEdgeWeight(edge, ctx);
       const rand = getRandom(ctx);
       if (rand <= prob) {
         let desired = remainingAmount;
         if (getNodeType(sourceNode) === "pool") {
-           desired = resolveEdgeValue(edge, allEdges, allNodes);
+           desired = resolveEdge(edge, ctx);
         } else if (getNodeType(sourceNode) === "source") {
            desired = amount;
         }
@@ -412,7 +443,7 @@ function buildOutgoingAllocations(
   }
 
   if (getNodeType(sourceNode) === "pool") {
-    const edgeDesired = nonModifierEdges.map(edge => resolveEdgeValue(edge, Array.from(ctx.graph.edges.values()), Array.from(ctx.graph.nodes.values())));
+    const edgeDesired = nonModifierEdges.map(edge => resolveEdge(edge, ctx));
     const targets = nonModifierEdges.map((edge, idx) => ({ edge, desired: edgeDesired[idx] }));
     const allocated = splitProportionally(amount, targets);
 
@@ -474,7 +505,7 @@ export function generateTasksFromNode(
     
     let finalAmount = totalAmount;
     if (getNodeType(targetNode) === "consumer") {
-      const limit = resolveEdgeValue(edge, Array.from(ctx.graph.edges.values()), Array.from(ctx.graph.nodes.values()));
+      const limit = resolveEdge(edge, ctx);
       finalAmount = Math.min(totalAmount, Math.max(1, Math.floor(limit)));
     }
 
@@ -561,6 +592,7 @@ export function generateRootTasks(
         .filter((n) => n.data?.name === name)
         .map((n) => ({ id: n.id, state: ctx.nodeStates.get(n.id) }));
     },
+    parameters: ctx.parameters,
   };
 
   for (const pool of allPools) {
@@ -578,7 +610,7 @@ export function generateRootTasks(
         }
       }
       if (isProbabilisticEdge(tEdge)) {
-        const prob = getEdgeWeight(tEdge);
+        const prob = getEdgeWeight(tEdge, ctx);
         const rand = getRandom(ctx);
         if (rand > prob) {
           if (ctx.missedEdges) ctx.missedEdges.push(tEdge.id);
@@ -625,7 +657,7 @@ export function generateRootTasks(
     }
 
     const outgoing = allEdges.filter(e => e.source === node.id && !isModifierEdge(e));
-    const totalDesired = outgoing.reduce((sum, e) => sum + (isTriggerEdge(e) ? 1 : resolveEdgeValue(e, allEdges, allNodes)), 0);
+    const totalDesired = outgoing.reduce((sum, e) => sum + (isTriggerEdge(e) ? 1 : resolveEdge(e, ctx)), 0);
     return (totalDesired > 0 && value > 0);
   });
   
@@ -730,7 +762,7 @@ export function processWaveTask(
     const triggerEdges = getOutgoingEdges(ctx, targetNode.id);
     for (const trigEdge of triggerEdges) {
       if (isProbabilisticEdge(trigEdge)) {
-        const prob = getEdgeWeight(trigEdge);
+        const prob = getEdgeWeight(trigEdge, ctx);
         if (getRandom(ctx) > prob) {
           ctx.missedEdges?.push(trigEdge.id);
           continue;

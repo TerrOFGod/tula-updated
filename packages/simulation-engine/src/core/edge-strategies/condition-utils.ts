@@ -1,12 +1,10 @@
 import { SimEdge, NodeState } from "../../core/types";
 import { NodeBehaviorEngineContext } from "../../tree/strategies/node-behavior.interface";
+import { resolveParameterValue } from "./parameter-resolver";
+import { Parameter } from "@tula/shared-types";
 
 /**
  * Checks whether the condition on the edge is satisfied for the given value.
- * @param edge edge containing conditionOperator and conditionValue.
- * @param value current value of the origin pool.
- * @param poolType type of source pool ('int', 'enum', 'list').
- * @param context Engine context to resolve cross-node variables by data.name.
  */
 export function evaluateEdgeCondition(
   edge: SimEdge,
@@ -15,6 +13,7 @@ export function evaluateEdgeCondition(
   context?: NodeBehaviorEngineContext | {
     getNodeState: (id: string) => NodeState | undefined;
     getNodesByName: (name: string) => Array<{ id: string; state: NodeState | undefined }>;
+    parameters?: Parameter[];
   }
 ): boolean {
   if ((edge.data?.edgeSubtype as string | undefined) !== 'conditional') return true;
@@ -22,8 +21,19 @@ export function evaluateEdgeCondition(
   const conditionVal = (edge.data?.conditionValue as string | undefined) ?? '';
   let operator = (edge.data?.conditionOperator as string | undefined) ?? '==';
 
+  const parameters = context?.parameters || [];
+  
+  // Helper to get pool value for bound parameters
+  const getPoolVal = (poolId: string) => {
+    const state = context?.getNodeState(poolId);
+    return state && state.type === 'pool' ? state.value : 0;
+  };
+
+  // Check if the condition value matches a parameter entirely (for simple operators)
+  const paramVal = resolveParameterValue(conditionVal, parameters, getPoolVal);
+
   // If complex expression (has && or variables), parse it
-  if (conditionVal.includes('&&') || /[a-zA-Z_]/.test(conditionVal)) {
+  if (conditionVal.includes('&&') || /[a-zA-Z_]/.test(conditionVal) && paramVal === undefined) {
     const expressions = conditionVal.split('&&').map(s => s.trim()).filter(Boolean);
 
     for (const expr of expressions) {
@@ -35,15 +45,21 @@ export function evaluateEdgeCondition(
       }
 
       const [, varName, op, targetStr] = match;
-      const targetNum = parseFloat(targetStr);
+      let targetNum = parseFloat(targetStr);
+      
+      // Also try resolving targetStr as a parameter
+      const targetParam = resolveParameterValue(targetStr.trim(), parameters, getPoolVal);
+      if (targetParam !== undefined) targetNum = targetParam;
 
       let varValue: number | string | undefined;
 
+      // Try resolving as a parameter first
+      varValue = resolveParameterValue(varName, parameters, getPoolVal);
+
       // Check if variable is a node name and resolve it via context
-      if (context && 'getNodesByName' in context) {
+      if (varValue === undefined && context && 'getNodesByName' in context) {
         const nodes = context.getNodesByName(varName);
         if (nodes.length > 0) {
-          // Take the state of the first matched node
           const state = nodes[0].state;
           if (state?.type === 'pool') {
             varValue = state.value;
@@ -51,10 +67,8 @@ export function evaluateEdgeCondition(
         }
       }
 
-      // Fallback: if varName matches origin node's name or we have no context, assume it refers to the origin `value`
+      // Fallback
       if (varValue === undefined) {
-         // (Strictly we should check if varName === edge.source.data.name, but we don't have source node here directly.
-         // For now, if we can't find it globally, we try to use the local `value`).
          varValue = value;
       }
 
@@ -80,7 +94,7 @@ export function evaluateEdgeCondition(
   // Legacy behavior (Simple condition from operator dropdown)
   if (poolType === 'int') {
     const numValue = typeof value === 'number' ? value : parseFloat(value as string);
-    const targetNum = parseFloat(conditionVal);
+    const targetNum = paramVal !== undefined ? paramVal : parseFloat(conditionVal);
     if (isNaN(numValue) || isNaN(targetNum)) return false;
     switch (operator) {
       case '==': return numValue === targetNum;

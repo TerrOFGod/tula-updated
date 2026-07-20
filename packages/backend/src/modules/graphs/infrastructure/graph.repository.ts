@@ -43,7 +43,7 @@ export class GraphRepository {
     return this.graphRepo.save(graph);
   }
 
-  async updateGraphElements(id: string, nodesData: GraphNodeDto[], edgesData: GraphEdgeDto[]) {
+  async updateGraphElements(id: string, nodesData: GraphNodeDto[], edgesData: GraphEdgeDto[], parametersData?: any[]) {
     // Fetch existing nodes and edges for this graph
     const existingNodes = await this.nodeRepo.find({ where: { graph: { id } } });
     const existingEdges = await this.edgeRepo.find({ where: { graph: { id } } });
@@ -128,17 +128,21 @@ export class GraphRepository {
       await this.edgeRepo.save(newDbEdges);
     }
 
-    await this.graphRepo.update(id, { updatedAt: new Date() });
+    if (parametersData !== undefined) {
+      await this.graphRepo.update(id, { updatedAt: new Date(), parameters: parametersData });
+    } else {
+      await this.graphRepo.update(id, { updatedAt: new Date() });
+    }
   }
 
   async removeGraph(graph: Graph): Promise<void> {
     await this.graphRepo.remove(graph);
   }
 
-  async createCommit(graphId: string, message: string, nodesData: GraphNodeDto[], edgesData: GraphEdgeDto[]): Promise<GraphCommitEntity> {
+  async createCommit(graphId: string, message: string, nodesData: GraphNodeDto[], edgesData: GraphEdgeDto[], parametersData?: any[]): Promise<GraphCommitEntity> {
     const commit = this.commitRepo.create({
       message,
-      payload: { nodes: nodesData, edges: edgesData },
+      payload: { nodes: nodesData, edges: edgesData, parameters: parametersData },
       graph: { id: graphId },
     });
     return this.commitRepo.save(commit);

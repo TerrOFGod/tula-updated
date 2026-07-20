@@ -8,6 +8,7 @@ export interface NodeBehaviorEngineContext {
   setNodeState(nodeId: string, state: NodeState): void;
   commitNodePatch(nodeId: string, data: Record<string, unknown>): void;
   pushEvent(event: TreeCommitEvent): void;
+  parameters?: import('@tula/shared-types').Parameter[];
 }
 
 export interface NodeBehaviorStrategy {

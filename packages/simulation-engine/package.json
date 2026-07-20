@@ -8,7 +8,8 @@
   },
   "dependencies": {
     "@tula/shared-types": "workspace:*",
-    "@tula/shared-utils": "workspace:*"
+    "@tula/shared-utils": "workspace:*",
+    "mathjs": "^15.2.0"
   },
   "devDependencies": {
     "typescript": "^5.7.2"

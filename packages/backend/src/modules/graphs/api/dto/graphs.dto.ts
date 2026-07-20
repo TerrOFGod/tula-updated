@@ -48,6 +48,11 @@ export class UpdateGraphDto {
   @ValidateNested({ each: true })
   @Type(() => GraphEdgeDto)
   edges: GraphEdgeDto[];
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsArray()
+  parameters?: any[];
 }
 
 export class CreateCommitDto {
@@ -66,4 +71,9 @@ export class CreateCommitDto {
   @ValidateNested({ each: true })
   @Type(() => GraphEdgeDto)
   edges: GraphEdgeDto[];
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsArray()
+  parameters?: any[];
 }
