@@ -88,7 +88,7 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
     if (isSimulating || !topKPaths || topKPaths.length === 0) {
       return edges;
     }
-    
+
     const topPathEdges = new Set(topKPaths[0] || []);
     const otherPathsEdges = new Set(topKPaths.slice(1).flat());
 
@@ -101,7 +101,7 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
           zIndex: 1000,
         };
       } else if (otherPathsEdges.has(edge.id)) {
-         return {
+        return {
           ...edge,
           animated: true,
           style: { ...edge.style, strokeWidth: 2, stroke: '#f97316' },
@@ -132,102 +132,102 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
 
   return (
     <ActiveCanvasProvider value={activeCanvasValue}>
-    <SidebarProvider
-      defaultOpen={true}
-      style={
-        {
-          "--sidebar-width": "5rem",
-          "--sidebar-width-mobile": "18rem",
-          "--sidebar-width-icon": "0rem",
-        } as React.CSSProperties
-      }
-    >
-      <div className="flex h-screen w-full">
-        <Toolbar />
-        <div className="flex flex-1 min-w-0">
-          <RightSidebarProvider>
-            <SidebarInset className="flex-1 overflow-hidden">
-              <div className="flex h-full flex-col">
-                <header className="flex h-14 shrink-0 items-center justify-between border-b px-6 bg-white/70 backdrop-blur-md sticky top-0 z-40">
-                  <div className="flex items-center gap-2">
-                    <SidebarTrigger className="hover:bg-neutral-100 rounded-md" />
-                    <div className="h-4 w-px bg-neutral-200 mx-1" />
-                    {onBack && (
-                      <Button variant="ghost" size="sm" className="h-8 px-2 text-neutral-600 hover:text-neutral-900 mr-2" onClick={onBack}>
-                        <ArrowLeft className="w-4 h-4 mr-1.5" /> Dashboard
-                      </Button>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <div className={cn(
-                      "hidden sm:inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold border transition-colors duration-300",
-                      isEraserActive 
-                        ? "bg-red-50 text-red-700 border-red-200/60" 
-                        : "bg-indigo-50 text-indigo-700 border-indigo-200/60"
-                    )}>
-                      {isEraserActive ? "Eraser Mode" : "Selection Mode"}
-                    </div>
-                    <RightSidebarTrigger />
-                  </div>
-                </header>
-                <div className="flex-1 min-h-0">
-                  <div className="relative h-[calc(100vh-3.5rem)] w-full">
-                      <ReactFlow
-                      nodes={visibleNodes}
-                      nodeTypes={nodeTypes}
-                      edges={displayedEdges}
-                      edgeTypes={edgeTypes}
-                      onNodesChange={onNodesChange}
-                      onEdgesChange={onEdgesChange}
-                      onConnect={onConnect}
-                      onReconnect={onReconnect}
-                      connectionMode={ConnectionMode.Loose}
-                      defaultEdgeOptions={defaultEdgeOptions}
-                      onNodeDoubleClick={handleNodeDoubleClick}
-                      onDragOver={(event) => event.preventDefault()}
-                    >
-                      <Background
-                        color="skyblue"
-                        variant={BackgroundVariant.Dots}
-                        gap={12}
-                        size={2}
-                      />
-                      <MiniMap
-                        bgColor="#f1f5f9"
-                        maskColor="rgba(255, 255, 255, 0.4)"
-                        maskStrokeColor="#cbd5e1"
-                        maskStrokeWidth={2}
-                        nodeColor={nodeColor}
-                        nodeStrokeWidth={3}
-                        zoomable
-                        pannable
-                      />
-                      <Controls />
-                      <NodeDetailsModal />
-                      {concreteConfigNode && (
-                        <AbstractionConcreteConfig
-                          entityNode={concreteConfigNode}
-                          onClose={handleCloseConcreteConfig}
-                        />
+      <SidebarProvider
+        defaultOpen={true}
+        style={
+          {
+            "--sidebar-width": "5rem",
+            "--sidebar-width-mobile": "18rem",
+            "--sidebar-width-icon": "0rem",
+          } as React.CSSProperties
+        }
+      >
+        <div className="flex h-screen w-full">
+          <Toolbar />
+          <div className="flex flex-1 min-w-0">
+            <RightSidebarProvider>
+              <SidebarInset className="flex-1 overflow-hidden">
+                <div className="flex h-full flex-col">
+                  <header className="flex h-14 shrink-0 items-center justify-between border-b px-6 bg-white/70 backdrop-blur-md sticky top-0 z-40">
+                    <div className="flex items-center gap-2">
+                      <SidebarTrigger className="hover:bg-neutral-100 rounded-md" />
+                      <div className="h-4 w-px bg-neutral-200 mx-1" />
+                      {onBack && (
+                        <Button variant="ghost" size="sm" className="h-8 px-2 text-neutral-600 hover:text-neutral-900 mr-2" onClick={onBack}>
+                          <ArrowLeft className="w-4 h-4 mr-1.5" /> Dashboard
+                        </Button>
                       )}
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <div className={cn(
+                        "hidden sm:inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold border transition-colors duration-300",
+                        isEraserActive
+                          ? "bg-red-50 text-red-700 border-red-200/60"
+                          : "bg-indigo-50 text-indigo-700 border-indigo-200/60"
+                      )}>
+                        {isEraserActive ? "Eraser Mode" : "Selection Mode"}
+                      </div>
+                      <RightSidebarTrigger />
+                    </div>
+                  </header>
+                  <div className="flex-1 min-h-0">
+                    <div className="relative h-[calc(100vh-3.5rem)] w-full">
+                      <ReactFlow
+                        nodes={visibleNodes}
+                        nodeTypes={nodeTypes}
+                        edges={displayedEdges}
+                        edgeTypes={edgeTypes}
+                        onNodesChange={onNodesChange}
+                        onEdgesChange={onEdgesChange}
+                        onConnect={onConnect}
+                        onReconnect={onReconnect}
+                        connectionMode={ConnectionMode.Loose}
+                        defaultEdgeOptions={defaultEdgeOptions}
+                        onNodeDoubleClick={handleNodeDoubleClick}
+                        onDragOver={(event) => event.preventDefault()}
+                      >
+                        <Background
+                          color="white"
+                          variant={BackgroundVariant.Dots}
+                          gap={12}
+                          size={2}
+                        />
+                        <MiniMap
+                          bgColor="#f1f5f9"
+                          maskColor="rgba(255, 255, 255, 0.4)"
+                          maskStrokeColor="#cbd5e1"
+                          maskStrokeWidth={2}
+                          nodeColor={nodeColor}
+                          nodeStrokeWidth={3}
+                          zoomable
+                          pannable
+                        />
+                        <Controls />
+                        <NodeDetailsModal />
+                        {concreteConfigNode && (
+                          <AbstractionConcreteConfig
+                            entityNode={concreteConfigNode}
+                            onClose={handleCloseConcreteConfig}
+                          />
+                        )}
 
-                      <NodeLibraryPanel />
+                        <NodeLibraryPanel />
 
-                      {isEraserActive && <Eraser />}
-                      <UnifiedCanvasHud
-                        isEraserActive={isEraserActive}
-                        setIsEraserActive={setIsEraserActive}
-                      />
-                    </ReactFlow>
+                        {isEraserActive && <Eraser />}
+                        <UnifiedCanvasHud
+                          isEraserActive={isEraserActive}
+                          setIsEraserActive={setIsEraserActive}
+                        />
+                      </ReactFlow>
+                    </div>
                   </div>
                 </div>
-              </div>
-            </SidebarInset>
-            <AbstractionLibrarySidebar graphId={graphId} />
-          </RightSidebarProvider>
+              </SidebarInset>
+              <AbstractionLibrarySidebar graphId={graphId} />
+            </RightSidebarProvider>
+          </div>
         </div>
-      </div>
-    </SidebarProvider>
+      </SidebarProvider>
     </ActiveCanvasProvider>
   );
 }
