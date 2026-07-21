@@ -13,6 +13,10 @@ export class SimulationStepDto {
   @ValidateNested({ each: true })
   @Type(() => GraphEdgeDto)
   edges: GraphEdgeDto[];
+
+  @IsArray()
+  @IsOptional()
+  parameters?: any[];
 }
 
 export class SimulationRunDto {
@@ -30,6 +34,10 @@ export class SimulationRunDto {
   @IsInt()
   @Min(1)
   steps?: number;
+
+  @IsArray()
+  @IsOptional()
+  parameters?: any[];
 }
 
 export class ScenarioAnalysisDto {
@@ -46,6 +54,10 @@ export class ScenarioAnalysisDto {
   @IsString()
   @IsNotEmpty()
   scenarioScript: string;
+
+  @IsArray()
+  @IsOptional()
+  parameters?: any[];
 }
 
 export class SimTraceRequestDto {
@@ -66,4 +78,8 @@ export class SimTraceRequestDto {
   @IsInt()
   @Min(1)
   nIterations: number;
+
+  @IsArray()
+  @IsOptional()
+  parameters?: any[];
 }

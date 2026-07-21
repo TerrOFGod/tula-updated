@@ -136,6 +136,7 @@ export const AnalyticsSidebar: React.FC = () => {
     setAutoVerificationResults,
     clearAutoVerificationResults,
     autoVerificationResults,
+    parameters,
   } = useStore();
 
   const [activeTab, setActiveTab] = useState("deadlocks");
@@ -150,7 +151,7 @@ export const AnalyticsSidebar: React.FC = () => {
       const res = await authenticatedFetch("/api/simulation/deadlock", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nodes, edges }),
+        body: JSON.stringify({ nodes, edges, parameters }),
       });
       const data = await res.json();
       if (res.ok) {
@@ -180,7 +181,7 @@ export const AnalyticsSidebar: React.FC = () => {
       const res = await authenticatedFetch("/api/simulation/clustering", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nodes, edges }),
+        body: JSON.stringify({ nodes, edges, parameters }),
       });
       const data = await res.json();
       if (res.ok && data.clusters) {
@@ -411,7 +412,7 @@ export const AnalyticsSidebar: React.FC = () => {
       const res = await authenticatedFetch("/api/simulation/scenario", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nodes, edges, scenarioScript: scenarioDsl }),
+        body: JSON.stringify({ nodes, edges, scenarioScript: scenarioDsl, parameters }),
       });
       const report = await res.json();
       if (res.ok) {
@@ -439,7 +440,8 @@ export const AnalyticsSidebar: React.FC = () => {
         body: JSON.stringify({
           nodes: toSimNodes(nodes as any),
           edges: toSimEdges(edges as any),
-          steps: 30
+          steps: 30,
+          parameters
         }),
       });
       const data = await res.json();

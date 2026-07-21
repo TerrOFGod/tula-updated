@@ -24,7 +24,7 @@ export class SimulationController {
   step(@Body() body: SimulationStepDto) {
     const nodes = GraphMapper.toDomainNodes(body.nodes);
     const edges = GraphMapper.toDomainEdges(body.edges);
-    return this.simulationService.step(nodes as any, edges as any);
+    return this.simulationService.step(nodes as any, edges as any, 'turn', undefined, undefined, body.parameters);
   }
 
   @Post('deadlock')
@@ -34,7 +34,7 @@ export class SimulationController {
   deadlock(@Body() body: SimulationStepDto) {
     const nodes = GraphMapper.toDomainNodes(body.nodes);
     const edges = GraphMapper.toDomainEdges(body.edges);
-    return this.workerService.detectDeadlocks(nodes as any, edges as any);
+    return this.workerService.detectDeadlocks(nodes as any, edges as any, body.parameters);
   }
 
   @Post('clustering')
@@ -44,7 +44,7 @@ export class SimulationController {
   clustering(@Body() body: SimulationStepDto) {
     const nodes = GraphMapper.toDomainNodes(body.nodes);
     const edges = GraphMapper.toDomainEdges(body.edges);
-    return this.workerService.computeModularity(nodes as any, edges as any);
+    return this.workerService.computeModularity(nodes as any, edges as any, body.parameters);
   }
 
   @Post('scenario')
@@ -54,7 +54,7 @@ export class SimulationController {
   scenario(@Body() body: ScenarioAnalysisDto) {
     const nodes = GraphMapper.toDomainNodes(body.nodes);
     const edges = GraphMapper.toDomainEdges(body.edges);
-    return this.workerService.analyzeScenario(nodes as any, edges as any, body.scenarioScript);
+    return this.workerService.analyzeScenario(nodes as any, edges as any, body.scenarioScript, body.parameters);
   }
 
   @Post('run')
@@ -64,7 +64,7 @@ export class SimulationController {
   run(@Body() body: SimulationRunDto) {
     const nodes = GraphMapper.toDomainNodes(body.nodes);
     const edges = GraphMapper.toDomainEdges(body.edges);
-    return this.simulationService.run(nodes as any, edges as any, body.steps);
+    return this.simulationService.run(nodes as any, edges as any, body.steps, body.parameters);
   }
 
   @Post('simtrace')
@@ -74,6 +74,6 @@ export class SimulationController {
   simtrace(@Body() body: any) {
     const nodes = GraphMapper.toDomainNodes(body.nodes);
     const edges = GraphMapper.toDomainEdges(body.edges);
-    return this.workerService.generateSimTraceAnalytics(nodes as any, edges as any, body.kSteps, body.nIterations);
+    return this.workerService.generateSimTraceAnalytics(nodes as any, edges as any, body.kSteps, body.nIterations, body.parameters);
   }
 }

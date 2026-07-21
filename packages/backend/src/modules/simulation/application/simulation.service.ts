@@ -139,8 +139,9 @@ export class SimulationService {
    * @param nodes Current list of simulation nodes
    * @param edges Current list of simulation edges
    * @param steps Total steps to simulate (default 30)
+   * @param parameters List of graph parameters
    */
-  run(nodes: SimNode[], edges: SimEdge[], steps = 30) {
+  run(nodes: SimNode[], edges: SimEdge[], steps = 30, parameters: any[] = []) {
     const engine = new TreeBasedEngine(nodes, edges);
     const poolNodes = nodes.filter((n) => n.type === "pool" || n.data?.struct === "pool");
     const data: Record<string, number | string | boolean | undefined>[] = [];
@@ -159,7 +160,7 @@ export class SimulationService {
       data.push(entry);
 
       if (s < steps) {
-        const stepResult = engine.step();
+        const stepResult = engine.step({ nodes, edges, parameters });
         engine.executeTrees(stepResult.trees);
         engine.advanceTime();
       }

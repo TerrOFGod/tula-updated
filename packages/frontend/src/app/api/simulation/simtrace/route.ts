@@ -3,7 +3,7 @@ import { getProxyHeaders, handleProxyResponse } from "../../proxy-helper";
 
 export async function POST(req: NextRequest) {
   try {
-    const { nodes, edges, kSteps, nIterations } = await req.json();
+    const { nodes, edges, kSteps, nIterations, parameters } = await req.json();
 
     if (!nodes || !edges) {
       return NextResponse.json(
@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
     const backendRes = await fetch(`${backendUrl}/simulation/simtrace`, {
       method: "POST",
       headers: getProxyHeaders(req),
-      body: JSON.stringify({ nodes, edges, kSteps, nIterations }),
+      body: JSON.stringify({ nodes, edges, kSteps, nIterations, parameters }),
       signal: AbortSignal.timeout(30000), // SimTrace might take some time depending on N
     });
 

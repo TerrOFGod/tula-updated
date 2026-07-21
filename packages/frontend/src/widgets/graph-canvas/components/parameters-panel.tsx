@@ -25,7 +25,7 @@ export const ParametersPanel = () => {
   const removeParameter = useStore((state) => state.removeParameter);
   const showParamNames = useStore((state) => state.showParamNames);
   const setShowParamNames = useStore((state) => state.setShowParamNames);
-  
+
   // To allow binding, we need to list all available pools
   const nodes = useStore((state) => state.nodes);
   const pools = nodes.filter(
@@ -49,7 +49,7 @@ export const ParametersPanel = () => {
     <Panel position="bottom-right" className={cn("z-50 transition-transform duration-500 pr-4 mb-2", openDropdowns === 0 && "translate-x-[calc(100%-12px)] hover:translate-x-0")}>
       <Card className="w-80 shadow-xl pointer-events-auto">
         <CardContent className="p-0">
-          <Collapsible className="p-2" defaultOpen>
+          <Collapsible className="p-2" defaultOpen={false}>
             <CollapsibleTrigger asChild>
               <Button variant="ghost" className="w-full flex-col h-auto py-2 items-start text-left">
                 <div className="flex w-full items-center justify-between">
@@ -115,7 +115,7 @@ export const ParametersPanel = () => {
                             <Trash2 className="h-3.5 w-3.5" />
                           </Button>
                         </div>
-                        
+
                         {param.type === 'static' && (
                           <div className="flex items-center gap-2">
                             <span className="text-xs text-muted-foreground w-12 shrink-0">Value:</span>
@@ -161,7 +161,7 @@ export const ParametersPanel = () => {
                             />
                           </div>
                         )}
-                        
+
                         <div className="flex justify-end">
                           <Select
                             value={param.scope}
@@ -181,7 +181,7 @@ export const ParametersPanel = () => {
                     ))}
                   </div>
                 )}
-                
+
                 <Button variant="outline" size="sm" className="w-full mt-3 h-7 text-xs border-dashed" onClick={handleAddParam}>
                   <Plus className="h-3.5 w-3.5 mr-1" /> Add Parameter
                 </Button>

@@ -24,19 +24,19 @@ export class SimulationWorkerService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  async detectDeadlocks(nodes: Node[], edges: Edge[]) {
-    return this.piscina.run({ nodes, edges }, { name: 'detectDeadlocks' });
+  async detectDeadlocks(nodes: Node[], edges: Edge[], parameters: any[] = []) {
+    return this.piscina.run({ nodes, edges, parameters }, { name: 'detectDeadlocks' });
   }
 
-  async computeModularity(nodes: Node[], edges: Edge[]) {
-    return this.piscina.run({ nodes, edges }, { name: 'computeModularity' });
+  async computeModularity(nodes: Node[], edges: Edge[], parameters: any[] = []) {
+    return this.piscina.run({ nodes, edges, parameters }, { name: 'computeModularity' });
   }
 
-  async analyzeScenario(nodes: Node[], edges: Edge[], scenarioScript: string) {
-    return this.piscina.run({ nodes, edges, scenarioScript }, { name: 'analyzeScenario' });
+  async analyzeScenario(nodes: Node[], edges: Edge[], scenarioScript: string, parameters: any[] = []) {
+    return this.piscina.run({ nodes, edges, scenarioScript, parameters }, { name: 'analyzeScenario' });
   }
 
-  async generateSimTraceAnalytics(nodes: any[], edges: any[], K: number, N: number) {
-    return this.piscina.run({ nodes, edges, K, N }, { name: 'generateSimTraceAnalytics' });
+  async generateSimTraceAnalytics(nodes: any[], edges: any[], K: number, N: number, parameters: any[] = []) {
+    return this.piscina.run({ nodes, edges, K, N, parameters }, { name: 'generateSimTraceAnalytics' });
   }
 }

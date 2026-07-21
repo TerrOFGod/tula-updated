@@ -67,7 +67,7 @@ export const NodeLibraryPanel = () => {
     <Panel position="top-right" className="z-50 transition-transform duration-500 translate-x-[calc(100%-12px)] hover:translate-x-0 pr-4 mt-16">
       <Card className="w-64 shadow-xl pointer-events-auto">
         <CardContent className="p-0">
-          <Collapsible className="p-2" defaultOpen>
+          <Collapsible className="p-2" defaultOpen={false}>
             <CollapsibleTrigger asChild>
               <Button variant="ghost" className="w-full flex-col h-auto py-2 items-start text-left">
                 <div className="flex w-full items-center justify-between">

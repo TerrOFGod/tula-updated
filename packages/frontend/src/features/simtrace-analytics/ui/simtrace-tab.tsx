@@ -31,7 +31,7 @@ export const SimTraceTab: React.FC = () => {
   const { 
     chartMode, setChartMode, 
     kSteps, nIterations, setSimParams, 
-    nodes, edges, setSimTraceResults, clearSimTraceResults,
+    nodes, edges, parameters, setSimTraceResults, clearSimTraceResults,
     liveAccuracyData, liveScalabilityData
   } = useStore();
   
@@ -40,7 +40,7 @@ export const SimTraceTab: React.FC = () => {
   const handleRunAnalysis = async () => {
     setIsRunning(true);
     try {
-      const data = await runSimTraceAnalysis(nodes, edges, kSteps, nIterations);
+      const data = await runSimTraceAnalysis(nodes, edges, kSteps, nIterations, parameters);
       setSimTraceResults(
         data.frequencies,
         data.endProbabilities,

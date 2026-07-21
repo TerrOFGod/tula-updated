@@ -3,7 +3,7 @@ import { getProxyHeaders, handleProxyResponse } from "../../proxy-helper";
 
 export async function POST(req: NextRequest) {
   try {
-    const { nodes, edges, scenarioScript } = await req.json();
+    const { nodes, edges, scenarioScript, parameters } = await req.json();
 
     if (!nodes || !edges || !scenarioScript) {
       return NextResponse.json(
@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
     const backendRes = await fetch(`${backendUrl}/simulation/scenario`, {
       method: "POST",
       headers: getProxyHeaders(req),
-      body: JSON.stringify({ nodes, edges, scenarioScript }),
+      body: JSON.stringify({ nodes, edges, scenarioScript, parameters }),
       signal: AbortSignal.timeout(3000),
     });
 

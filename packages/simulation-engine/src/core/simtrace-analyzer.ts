@@ -26,7 +26,7 @@ function extractEdgesFromTree(tree: TransferTreeNode): string[] {
 }
 
 export class SimTraceAnalyzer {
-  constructor(private nodes: SimNode[], private edges: SimEdge[]) {}
+  constructor(private nodes: SimNode[], private edges: SimEdge[], private parameters: any[] = []) {}
 
   /**
    * Generates Monte-Carlo simulation trace analytics.
@@ -60,7 +60,7 @@ export class SimTraceAnalyzer {
       let microstepMisses = 0;
 
       while (substepsTaken < K) {
-        const stepResult = engine.step({ nodes: this.nodes, edges: this.edges, mode: 'micro', pendingTasks: currentPending });
+        const stepResult = engine.step({ nodes: this.nodes, edges: this.edges, mode: 'micro', pendingTasks: currentPending, parameters: this.parameters });
         
         if (stepResult.trees.length === 0 && currentPending.length === 0) {
           // If no trees are generated, advance time to see if delays trigger anything

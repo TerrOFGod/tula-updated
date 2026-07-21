@@ -25,8 +25,8 @@ export function analyzeScenario({ nodes, edges, scenarioScript }: { nodes: Node[
   return analyzeReachability(graph);
 }
 
-export function generateSimTraceAnalytics({ nodes, edges, K, N }: { nodes: any[]; edges: any[]; K: number; N: number }) {
+export function generateSimTraceAnalytics({ nodes, edges, K, N, parameters }: { nodes: any[]; edges: any[]; K: number; N: number; parameters?: any[] }) {
   const { SimTraceAnalyzer } = require('@tula/simulation-engine');
-  const analyzer = new SimTraceAnalyzer(nodes, edges);
+  const analyzer = new SimTraceAnalyzer(nodes, edges, parameters || []);
   return analyzer.generateAnalytics(K, N);
 }
