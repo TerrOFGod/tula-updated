@@ -2,6 +2,7 @@ export const translations = {
   en: {
     eraser: "Eraser",
     select: "Select",
+    pan: "Pan",
     toggleCanvasMode: "Toggle canvas interaction mode",
     executeStep: "Execute simulation step",
     startContinuous: "Start continuous simulation",
@@ -92,6 +93,7 @@ export const translations = {
   ru: {
     eraser: "Ластик",
     select: "Выбор",
+    pan: "Прокрутка",
     toggleCanvasMode: "Переключить режим холста",
     executeStep: "Выполнить шаг симуляции",
     startContinuous: "Запустить непрерывную симуляцию",

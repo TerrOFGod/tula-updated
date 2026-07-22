@@ -220,6 +220,8 @@ packages/
         layout.tsx
         page.tsx
         xy-theme.css
+      components/
+        ui/
       entities/
         node/
           context/
@@ -256,6 +258,8 @@ packages/
               node.types.ts
             index.tsx
           node-info-fields.ts
+        parameter/
+          parameter.model.ts
       features/
         abstractions/
           components/
@@ -405,6 +409,7 @@ packages/
           dialog.tsx
           input.tsx
           label.tsx
+          popover.tsx
           right-sidebar-provider.tsx
           right-sidebar.tsx
           scroll-area.tsx
@@ -433,6 +438,7 @@ packages/
             drag-slice.ts
             edge-slice.ts
             node-slice.ts
+            parameter-slice.ts
             simtrace-slice.ts
             verification-slice.ts
           helpers.ts
@@ -447,6 +453,7 @@ packages/
             analytics-sidebar.tsx
             eraser.tsx
             node-library-panel.tsx
+            parameters-panel.tsx
             right-sidebar-trigger.tsx
             toolbar.tsx
             unified-canvas-hud.tsx
@@ -480,6 +487,7 @@ packages/
     src/
       enums.ts
       index.ts
+      parameter.ts
       simulation-types.ts
   shared-utils/
     src/
@@ -490,6 +498,7 @@ packages/
       core/
         edge-strategies/
           condition-utils.ts
+          parameter-resolver.ts
         graph.ts
         simtrace-analyzer.ts
         types.ts
@@ -1423,6 +1432,9 @@ export class Graph {
 
   @OneToMany(() => SimEdgeEntity, edge => edge.graph, { cascade: true })
   edges: SimEdgeEntity[];
+
+  @Column({ type: 'json', nullable: true })
+  parameters: any[];
 
   @CreateDateColumn()
   createdAt: Date;
@@ -2936,6 +2948,11 @@ export class UpdateGraphDto {
   @ValidateNested({ each: true })
   @Type(() => GraphEdgeDto)
   edges: GraphEdgeDto[];
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsArray()
+  parameters?: any[];
 }
 
 export class CreateCommitDto {
@@ -2954,6 +2971,11 @@ export class CreateCommitDto {
   @ValidateNested({ each: true })
   @Type(() => GraphEdgeDto)
   edges: GraphEdgeDto[];
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsArray()
+  parameters?: any[];
 }
 ```
 
@@ -3002,7 +3024,7 @@ export class GraphsController {
   @ApiOperation({ summary: 'Update graph nodes and edges (Auto-save)' })
   update(@Request() req, @Param('id') id: string, @Body() body: UpdateGraphDto) {
     console.log('UpdateGraphDto body:', JSON.stringify(body, null, 2));
-    return this.graphsService.update(id, req.user.id, body.nodes, body.edges);
+    return this.graphsService.update(id, req.user.id, body.nodes, body.edges, body.parameters);
   }
 
   @Delete(':id')
@@ -3018,7 +3040,7 @@ export class GraphsController {
     @Param('id') id: string,
     @Body() body: CreateCommitDto,
   ) {
-    return this.graphsService.commitVersion(id, req.user.id, body.message, body.nodes, body.edges);
+    return this.graphsService.commitVersion(id, req.user.id, body.message, body.nodes, body.edges, (body as any).parameters);
   }
 
   @Get(':id/commits')
@@ -3105,10 +3127,10 @@ export class GraphsService {
     return this.graphRepository.saveGraph(graph);
   }
 
-  async update(id: string, userId: string, nodesData: GraphNodeDto[], edgesData: GraphEdgeDto[]): Promise<Graph> {
+  async update(id: string, userId: string, nodesData: GraphNodeDto[], edgesData: GraphEdgeDto[], parametersData?: any[]): Promise<Graph> {
     await this.findOne(id, userId); // verify ownership
 
-    await this.graphRepository.updateGraphElements(id, nodesData, edgesData);
+    await this.graphRepository.updateGraphElements(id, nodesData, edgesData, parametersData);
     
     return this.findOne(id, userId);
   }
@@ -3118,13 +3140,13 @@ export class GraphsService {
     await this.graphRepository.removeGraph(graph);
   }
 
-  async commitVersion(graphId: string, userId: string, message: string, nodesData: GraphNodeDto[], edgesData: GraphEdgeDto[]): Promise<GraphCommitEntity> {
+  async commitVersion(graphId: string, userId: string, message: string, nodesData: GraphNodeDto[], edgesData: GraphEdgeDto[], parametersData?: any[]): Promise<GraphCommitEntity> {
     const graph = await this.findOne(graphId, userId); // verify ownership
     
     // Auto-save graph before committing
-    await this.update(graphId, userId, nodesData, edgesData);
+    await this.update(graphId, userId, nodesData, edgesData, parametersData);
 
-    return this.graphRepository.createCommit(graphId, message, nodesData, edgesData);
+    return this.graphRepository.createCommit(graphId, message, nodesData, edgesData, parametersData);
   }
 
   async getHistory(graphId: string, userId: string): Promise<GraphCommitEntity[]> {
@@ -3137,8 +3159,8 @@ export class GraphsService {
     const commit = await this.graphRepository.findCommit(graphId, commitId);
     if (!commit) throw new NotFoundException('Commit not found');
 
-    const { nodes, edges } = commit.payload;
-    return this.update(graphId, userId, nodes || [], edges || []);
+    const { nodes, edges, parameters } = commit.payload;
+    return this.update(graphId, userId, nodes || [], edges || [], parameters);
   }
 }
 ```
@@ -3192,7 +3214,7 @@ export class GraphRepository {
     return this.graphRepo.save(graph);
   }
 
-  async updateGraphElements(id: string, nodesData: GraphNodeDto[], edgesData: GraphEdgeDto[]) {
+  async updateGraphElements(id: string, nodesData: GraphNodeDto[], edgesData: GraphEdgeDto[], parametersData?: any[]) {
     // Fetch existing nodes and edges for this graph
     const existingNodes = await this.nodeRepo.find({ where: { graph: { id } } });
     const existingEdges = await this.edgeRepo.find({ where: { graph: { id } } });
@@ -3277,17 +3299,21 @@ export class GraphRepository {
       await this.edgeRepo.save(newDbEdges);
     }
 
-    await this.graphRepo.update(id, { updatedAt: new Date() });
+    if (parametersData !== undefined) {
+      await this.graphRepo.update(id, { updatedAt: new Date(), parameters: parametersData });
+    } else {
+      await this.graphRepo.update(id, { updatedAt: new Date() });
+    }
   }
 
   async removeGraph(graph: Graph): Promise<void> {
     await this.graphRepo.remove(graph);
   }
 
-  async createCommit(graphId: string, message: string, nodesData: GraphNodeDto[], edgesData: GraphEdgeDto[]): Promise<GraphCommitEntity> {
+  async createCommit(graphId: string, message: string, nodesData: GraphNodeDto[], edgesData: GraphEdgeDto[], parametersData?: any[]): Promise<GraphCommitEntity> {
     const commit = this.commitRepo.create({
       message,
-      payload: { nodes: nodesData, edges: edgesData },
+      payload: { nodes: nodesData, edges: edgesData, parameters: parametersData },
       graph: { id: graphId },
     });
     return this.commitRepo.save(commit);
@@ -3349,6 +3375,10 @@ export class SimulationStepDto {
   @ValidateNested({ each: true })
   @Type(() => GraphEdgeDto)
   edges: GraphEdgeDto[];
+
+  @IsArray()
+  @IsOptional()
+  parameters?: any[];
 }
 
 export class SimulationRunDto {
@@ -3366,6 +3396,10 @@ export class SimulationRunDto {
   @IsInt()
   @Min(1)
   steps?: number;
+
+  @IsArray()
+  @IsOptional()
+  parameters?: any[];
 }
 
 export class ScenarioAnalysisDto {
@@ -3382,6 +3416,10 @@ export class ScenarioAnalysisDto {
   @IsString()
   @IsNotEmpty()
   scenarioScript: string;
+
+  @IsArray()
+  @IsOptional()
+  parameters?: any[];
 }
 
 export class SimTraceRequestDto {
@@ -3402,6 +3440,10 @@ export class SimTraceRequestDto {
   @IsInt()
   @Min(1)
   nIterations: number;
+
+  @IsArray()
+  @IsOptional()
+  parameters?: any[];
 }
 ```
 
@@ -3435,7 +3477,7 @@ export class SimulationController {
   step(@Body() body: SimulationStepDto) {
     const nodes = GraphMapper.toDomainNodes(body.nodes);
     const edges = GraphMapper.toDomainEdges(body.edges);
-    return this.simulationService.step(nodes as any, edges as any);
+    return this.simulationService.step(nodes as any, edges as any, 'turn', undefined, undefined, body.parameters);
   }
 
   @Post('deadlock')
@@ -3445,7 +3487,7 @@ export class SimulationController {
   deadlock(@Body() body: SimulationStepDto) {
     const nodes = GraphMapper.toDomainNodes(body.nodes);
     const edges = GraphMapper.toDomainEdges(body.edges);
-    return this.workerService.detectDeadlocks(nodes as any, edges as any);
+    return this.workerService.detectDeadlocks(nodes as any, edges as any, body.parameters);
   }
 
   @Post('clustering')
@@ -3455,7 +3497,7 @@ export class SimulationController {
   clustering(@Body() body: SimulationStepDto) {
     const nodes = GraphMapper.toDomainNodes(body.nodes);
     const edges = GraphMapper.toDomainEdges(body.edges);
-    return this.workerService.computeModularity(nodes as any, edges as any);
+    return this.workerService.computeModularity(nodes as any, edges as any, body.parameters);
   }
 
   @Post('scenario')
@@ -3465,7 +3507,7 @@ export class SimulationController {
   scenario(@Body() body: ScenarioAnalysisDto) {
     const nodes = GraphMapper.toDomainNodes(body.nodes);
     const edges = GraphMapper.toDomainEdges(body.edges);
-    return this.workerService.analyzeScenario(nodes as any, edges as any, body.scenarioScript);
+    return this.workerService.analyzeScenario(nodes as any, edges as any, body.scenarioScript, body.parameters);
   }
 
   @Post('run')
@@ -3475,7 +3517,7 @@ export class SimulationController {
   run(@Body() body: SimulationRunDto) {
     const nodes = GraphMapper.toDomainNodes(body.nodes);
     const edges = GraphMapper.toDomainEdges(body.edges);
-    return this.simulationService.run(nodes as any, edges as any, body.steps);
+    return this.simulationService.run(nodes as any, edges as any, body.steps, body.parameters);
   }
 
   @Post('simtrace')
@@ -3485,7 +3527,7 @@ export class SimulationController {
   simtrace(@Body() body: any) {
     const nodes = GraphMapper.toDomainNodes(body.nodes);
     const edges = GraphMapper.toDomainEdges(body.edges);
-    return this.workerService.generateSimTraceAnalytics(nodes as any, edges as any, body.kSteps, body.nIterations);
+    return this.workerService.generateSimTraceAnalytics(nodes as any, edges as any, body.kSteps, body.nIterations, body.parameters);
   }
 }
 ```
@@ -3534,11 +3576,11 @@ export class SimulationGateway implements OnGatewayConnection, OnGatewayDisconne
 
   @SubscribeMessage('step')
   handleStep(
-    @MessageBody() data: { nodes: SimNode[]; edges: SimEdge[]; mode?: 'turn' | 'micro'; limit?: number; pendingTasks?: any[] },
+    @MessageBody() data: { nodes: SimNode[]; edges: SimEdge[]; mode?: 'turn' | 'micro'; limit?: number; pendingTasks?: any[]; parameters?: any[] },
     @ConnectedSocket() client: Socket,
   ) {
     try {
-      const result = this.simulationService.step(data.nodes, data.edges, data.mode, data.limit, data.pendingTasks);
+      const result = this.simulationService.step(data.nodes, data.edges, data.mode, data.limit, data.pendingTasks, data.parameters);
       client.emit('stepResult', result);
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Unknown error';
@@ -3676,7 +3718,7 @@ export class SimulationService {
    * @param nodes Current list of simulation nodes
    * @param edges Current list of simulation edges
    */
-  step(nodes: SimNode[], edges: SimEdge[], mode?: 'turn' | 'micro', limit?: number, pendingTasks?: any[]) {
+  step(nodes: SimNode[], edges: SimEdge[], mode?: 'turn' | 'micro', limit?: number, pendingTasks?: any[], parameters?: any[]) {
     const statePatches: Array<{ nodeId: string; data: any }> = [];
 
     const engine = new TreeBasedEngine(nodes, edges, {
@@ -3723,7 +3765,8 @@ export class SimulationService {
       edges,
       mode: 'micro',
       limit: 1,
-      pendingTasks: pendingTasks || []
+      pendingTasks: pendingTasks || [],
+      parameters: parameters || [],
     });
     
     const mergedTrees = mergeConsumerTrees(plan.trees);
@@ -3793,8 +3836,9 @@ export class SimulationService {
    * @param nodes Current list of simulation nodes
    * @param edges Current list of simulation edges
    * @param steps Total steps to simulate (default 30)
+   * @param parameters List of graph parameters
    */
-  run(nodes: SimNode[], edges: SimEdge[], steps = 30) {
+  run(nodes: SimNode[], edges: SimEdge[], steps = 30, parameters: any[] = []) {
     const engine = new TreeBasedEngine(nodes, edges);
     const poolNodes = nodes.filter((n) => n.type === "pool" || n.data?.struct === "pool");
     const data: Record<string, number | string | boolean | undefined>[] = [];
@@ -3813,7 +3857,7 @@ export class SimulationService {
       data.push(entry);
 
       if (s < steps) {
-        const stepResult = engine.step();
+        const stepResult = engine.step({ nodes, edges, parameters });
         engine.executeTrees(stepResult.trees);
         engine.advanceTime();
       }
@@ -3881,20 +3925,20 @@ export class SimulationWorkerService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  async detectDeadlocks(nodes: Node[], edges: Edge[]) {
-    return this.piscina.run({ nodes, edges }, { name: 'detectDeadlocks' });
+  async detectDeadlocks(nodes: Node[], edges: Edge[], parameters: any[] = []) {
+    return this.piscina.run({ nodes, edges, parameters }, { name: 'detectDeadlocks' });
   }
 
-  async computeModularity(nodes: Node[], edges: Edge[]) {
-    return this.piscina.run({ nodes, edges }, { name: 'computeModularity' });
+  async computeModularity(nodes: Node[], edges: Edge[], parameters: any[] = []) {
+    return this.piscina.run({ nodes, edges, parameters }, { name: 'computeModularity' });
   }
 
-  async analyzeScenario(nodes: Node[], edges: Edge[], scenarioScript: string) {
-    return this.piscina.run({ nodes, edges, scenarioScript }, { name: 'analyzeScenario' });
+  async analyzeScenario(nodes: Node[], edges: Edge[], scenarioScript: string, parameters: any[] = []) {
+    return this.piscina.run({ nodes, edges, scenarioScript, parameters }, { name: 'analyzeScenario' });
   }
 
-  async generateSimTraceAnalytics(nodes: any[], edges: any[], K: number, N: number) {
-    return this.piscina.run({ nodes, edges, K, N }, { name: 'generateSimTraceAnalytics' });
+  async generateSimTraceAnalytics(nodes: any[], edges: any[], K: number, N: number, parameters: any[] = []) {
+    return this.piscina.run({ nodes, edges, K, N, parameters }, { name: 'generateSimTraceAnalytics' });
   }
 }
 ```
@@ -3930,9 +3974,9 @@ export function analyzeScenario({ nodes, edges, scenarioScript }: { nodes: Node[
   return analyzeReachability(graph);
 }
 
-export function generateSimTraceAnalytics({ nodes, edges, K, N }: { nodes: any[]; edges: any[]; K: number; N: number }) {
+export function generateSimTraceAnalytics({ nodes, edges, K, N, parameters }: { nodes: any[]; edges: any[]; K: number; N: number; parameters?: any[] }) {
   const { SimTraceAnalyzer } = require('@tula/simulation-engine');
-  const analyzer = new SimTraceAnalyzer(nodes, edges);
+  const analyzer = new SimTraceAnalyzer(nodes, edges, parameters || []);
   return analyzer.generateAnalytics(K, N);
 }
 ```
@@ -5205,7 +5249,7 @@ import { getProxyHeaders, handleProxyResponse } from "../../proxy-helper";
 
 export async function POST(req: NextRequest) {
   try {
-    const { nodes, edges } = await req.json();
+    const { nodes, edges, parameters } = await req.json();
 
     if (!nodes || !edges) {
       return NextResponse.json(
@@ -5218,7 +5262,7 @@ export async function POST(req: NextRequest) {
     const backendRes = await fetch(`${backendUrl}/simulation/clustering`, {
       method: "POST",
       headers: getProxyHeaders(req),
-      body: JSON.stringify({ nodes, edges }),
+      body: JSON.stringify({ nodes, edges, parameters }),
       signal: AbortSignal.timeout(3000),
     });
 
@@ -5241,7 +5285,7 @@ import { getProxyHeaders, handleProxyResponse } from "../../proxy-helper";
 
 export async function POST(req: NextRequest) {
   try {
-    const { nodes, edges } = await req.json();
+    const { nodes, edges, parameters } = await req.json();
 
     if (!nodes || !edges) {
       return NextResponse.json(
@@ -5254,7 +5298,7 @@ export async function POST(req: NextRequest) {
     const backendRes = await fetch(`${backendUrl}/simulation/deadlock`, {
       method: "POST",
       headers: getProxyHeaders(req),
-      body: JSON.stringify({ nodes, edges }),
+      body: JSON.stringify({ nodes, edges, parameters }),
       signal: AbortSignal.timeout(3000),
     });
 
@@ -5277,7 +5321,7 @@ import { getProxyHeaders, handleProxyResponse } from "../../proxy-helper";
 
 export async function POST(req: NextRequest) {
   try {
-    const { nodes, edges, steps } = await req.json();
+    const { nodes, edges, steps, parameters } = await req.json();
 
     if (!nodes || !edges) {
       return NextResponse.json(
@@ -5290,7 +5334,7 @@ export async function POST(req: NextRequest) {
     const backendRes = await fetch(`${backendUrl}/simulation/run`, {
       method: "POST",
       headers: getProxyHeaders(req),
-      body: JSON.stringify({ nodes, edges, steps }),
+      body: JSON.stringify({ nodes, edges, steps, parameters }),
       signal: AbortSignal.timeout(5000),
     });
 
@@ -5313,7 +5357,7 @@ import { getProxyHeaders, handleProxyResponse } from "../../proxy-helper";
 
 export async function POST(req: NextRequest) {
   try {
-    const { nodes, edges, scenarioScript } = await req.json();
+    const { nodes, edges, scenarioScript, parameters } = await req.json();
 
     if (!nodes || !edges || !scenarioScript) {
       return NextResponse.json(
@@ -5326,7 +5370,7 @@ export async function POST(req: NextRequest) {
     const backendRes = await fetch(`${backendUrl}/simulation/scenario`, {
       method: "POST",
       headers: getProxyHeaders(req),
-      body: JSON.stringify({ nodes, edges, scenarioScript }),
+      body: JSON.stringify({ nodes, edges, scenarioScript, parameters }),
       signal: AbortSignal.timeout(3000),
     });
 
@@ -5349,7 +5393,7 @@ import { getProxyHeaders, handleProxyResponse } from "../../proxy-helper";
 
 export async function POST(req: NextRequest) {
   try {
-    const { nodes, edges, kSteps, nIterations } = await req.json();
+    const { nodes, edges, kSteps, nIterations, parameters } = await req.json();
 
     if (!nodes || !edges) {
       return NextResponse.json(
@@ -5362,7 +5406,7 @@ export async function POST(req: NextRequest) {
     const backendRes = await fetch(`${backendUrl}/simulation/simtrace`, {
       method: "POST",
       headers: getProxyHeaders(req),
-      body: JSON.stringify({ nodes, edges, kSteps, nIterations }),
+      body: JSON.stringify({ nodes, edges, kSteps, nIterations, parameters }),
       signal: AbortSignal.timeout(30000), // SimTrace might take some time depending on N
     });
 
@@ -5385,7 +5429,7 @@ import { getProxyHeaders, handleProxyResponse } from "../../proxy-helper";
 
 export async function POST(req: NextRequest) {
   try {
-    const { nodes, edges } = await req.json();
+    const { nodes, edges, parameters } = await req.json();
 
     if (!nodes || !edges) {
       return NextResponse.json(
@@ -5398,7 +5442,7 @@ export async function POST(req: NextRequest) {
     const backendRes = await fetch(`${backendUrl}/simulation/step`, {
       method: "POST",
       headers: getProxyHeaders(req),
-      body: JSON.stringify({ nodes, edges }),
+      body: JSON.stringify({ nodes, edges, parameters }),
       signal: AbortSignal.timeout(3000),
     });
 
@@ -8491,6 +8535,39 @@ export function generateInfoFields(
       return [];
   }
 }
+```
+
+
+## packages\frontend\src\entities\parameter\parameter.model.ts
+
+```ts
+export type ParameterScope = 'global' | 'local';
+export type ParameterType = 'static' | 'bound' | 'formula';
+
+export interface BaseParameter {
+  id: string;
+  name: string;
+  scope: ParameterScope;
+  nodeId?: string; // If local, which node does it belong to (e.g. an abstraction node)
+  type: ParameterType;
+}
+
+export interface StaticParameter extends BaseParameter {
+  type: 'static';
+  value: number;
+}
+
+export interface BoundParameter extends BaseParameter {
+  type: 'bound';
+  targetPoolId: string;
+}
+
+export interface FormulaParameter extends BaseParameter {
+  type: 'formula';
+  formula: string; // e.g. "max(param1, param2)"
+}
+
+export type Parameter = StaticParameter | BoundParameter | FormulaParameter;
 ```
 
 
@@ -11773,6 +11850,7 @@ export const EdgeUI: React.FC<EdgeUIProps> = ({
         onUpdate={onUpdateEdgeData}
         sourceNodeId={sourceNodeId}
         edgeId={edgeId}
+        getPointAtProgress={getPointAtProgress}
       />
       <EdgeParticles
         particles={particles}
@@ -11788,15 +11866,15 @@ export const EdgeUI: React.FC<EdgeUIProps> = ({
 ## packages\frontend\src\features\edges\components\edge-value-input.tsx
 
 ```tsx
-import React from "react";
+import React, { useState } from "react";
 import { EdgeLabelRenderer } from "@xyflow/react";
 import { Input } from '@/shared/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
+import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 import { Button } from '@/shared/ui/button';
-import { EdgeSubtype } from '@tula/shared-types';
+import { EdgeSubtype, Parameter } from '@tula/shared-types';
 import { resolveEdgeValue } from '@tula/shared-utils';
 import { useStore } from "@/state/store/store";
-import { StructType } from '@tula/shared-types';
 
 interface EdgeValueInputProps {
   x: number;
@@ -11806,6 +11884,7 @@ interface EdgeValueInputProps {
   onUpdate: (updates: Record<string, unknown>) => void;
   sourceNodeId: string;
   edgeId: string;
+  getPointAtProgress?: (progress: number) => { x: number; y: number };
 }
 
 export const EdgeValueInput: React.FC<EdgeValueInputProps> = ({
@@ -11816,113 +11895,103 @@ export const EdgeValueInput: React.FC<EdgeValueInputProps> = ({
   onUpdate,
   sourceNodeId,
   edgeId,
+  getPointAtProgress,
 }) => {
+  const [isHovered, setIsHovered] = useState(false);
   const nodes = useStore((state) => state.nodes);
   const edges = useStore((state) => state.edges);
+  const parameters = useStore((state) => state.parameters);
+  const showParamNames = useStore((state) => state.showParamNames);
+  const resolvedEdgeValues = useStore((state) => state.resolvedEdgeValues || {});
 
   const sourceNode = nodes.find((n) => n.id === sourceNodeId);
   const struct = (sourceNode?.data as { struct?: string })?.struct;
   const isEditable = sourceNode && (
-    ["sourceNode", "poolNode", "converterNode", "stateNode", "valueNode"].includes(sourceNode.type ?? "") ||
-    ["source", "pool", "converter", "state", "value"].includes(String(struct ?? "").toLowerCase())
+    ["sourceNode", "poolNode", "converterNode", "stateNode", "valueNode", "gateNode", "triggerNode"].includes(sourceNode.type ?? "") ||
+    ["source", "pool", "converter", "state", "value", "gate", "trigger"].includes(String(struct ?? "").toLowerCase())
   );
 
-  // Do not show the value for Modifier edges
+  // Modifiers don't have these inputs
   if (subtype === EdgeSubtype.Modifier) return null;
 
-  const resolvedEdgeValues = useStore((state) => state.resolvedEdgeValues || {});
-  const resolvedValue = resolvedEdgeValues[edgeId] ?? resolveEdgeValue({ id: edgeId, source: sourceNodeId, target: "", data }, edges, nodes);
+  const isTrigger = data?.edgeBlock === "trigger" || struct?.toLowerCase() === "trigger";
 
-  const renderValueField = () => {
-    if (isEditable) {
-      return (
-        <Input
-          type="number"
-          min={1}
-          value={String(data?.value ?? 1)}
-          onChange={(e) => onUpdate({ value: parseFloat(e.target.value) || 1 })}
-          className="h-6 w-12 text-center bg-transparent border-transparent focus:border-transparent focus:ring-0 rounded-none font-bold text-sm shadow-none p-0 text-slate-800"
-          placeholder="1"
-        />
-      );
-    } else {
-      // Display calculated/inherited value as a badge
-      return (
-        <span
-          title="Inherited rate"
-          className="flex h-6 items-center justify-center bg-transparent text-sm font-bold text-slate-800 shadow-none px-1"
-        >
-          {resolvedValue}
-        </span>
-      );
+  const formatParam = (p: Parameter) => {
+    if (showParamNames) return p.name;
+    if (p.type === 'static') return String(p.value);
+    if (p.type === 'bound') {
+      const targetPool = nodes.find(n => n.id === p.targetPoolId);
+      return (targetPool?.data?.name as string) || (targetPool?.data?.label as string) || "UnknownPool";
     }
+    return `{${p.formula || 'fx'}}`;
   };
 
-  const renderSubtypeFields = () => {
+  const getDisplayExpression = (expr: string) => {
+    if (showParamNames) return expr;
+    let res = expr;
+    const sortedParams = [...parameters].sort((a, b) => b.name.length - a.name.length);
+    sortedParams.forEach(p => {
+      const regex = new RegExp(`\\b${p.name}\\b`, 'g');
+      res = res.replace(regex, String(formatParam(p)));
+    });
+    return res;
+  };
+
+  const badgeText = (() => {
+    const displayAmount = getDisplayExpression(String(data?.value ?? 1));
+    const displayProb = getDisplayExpression(String(data?.probabilityValue ?? (data?.probability ?? 0.5)));
+
     if (subtype === EdgeSubtype.Probabilistic) {
-      return (
-        <div className="flex items-center gap-1">
-          <span className="text-[10px] font-medium text-slate-500">p:</span>
-          <Input
-            type="number"
-            min={0}
-            max={1}
-            step={0.01}
-            value={String(data?.probabilityValue ?? 0.5)}
-            onChange={(e) => onUpdate({ probabilityValue: parseFloat(e.target.value) || 0 })}
-            className="h-6 w-12 text-center bg-transparent border-transparent focus:border-transparent focus:ring-0 shadow-none rounded-none text-xs p-0 text-slate-800"
-          />
-        </div>
-      );
+      if (isTrigger) return `p=${displayProb}`;
+      return `p[${displayAmount}]=${displayProb}`;
     }
 
     if (subtype === EdgeSubtype.Conditional) {
       const isCustom = data?.conditionMode === "custom";
-      return (
-        <div className="flex items-center gap-1">
-          {isCustom ? (
-            <Input
-              value={String(data?.conditionValue ?? "")}
-              onChange={(e) => onUpdate({ conditionValue: e.target.value })}
-              placeholder="x > 5"
-              className="h-6 w-20 text-center bg-transparent border-transparent focus:border-transparent focus:ring-0 shadow-none rounded-none text-xs p-0 text-slate-800"
-            />
-          ) : (
-            <div className="flex items-center">
-              <Select
-                value={String(data?.conditionOperator ?? "==")}
-                onValueChange={(v: string) => onUpdate({ conditionOperator: v })}
-              >
-                <SelectTrigger className="h-6 w-12 bg-transparent border-transparent focus:ring-0 shadow-none rounded-none text-xs p-0 text-slate-800 font-bold justify-center">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className="min-w-[4rem]">
-                  {["==", "!=", ">", "<", ">=", "<="].map((op) => (
-                    <SelectItem key={op} value={op} className="text-xs">
-                      {op}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Input
-                value={String(data?.conditionValue ?? "")}
-                onChange={(e) => onUpdate({ conditionValue: e.target.value })}
-                className="h-6 w-12 text-center bg-transparent border-transparent focus:border-transparent focus:ring-0 shadow-none rounded-none text-xs p-0 text-slate-800"
-              />
-            </div>
-          )}
-          <Button
-            size="sm"
-            variant="ghost"
-            className="h-6 px-1 text-xs text-slate-400 hover:text-slate-600 hover:bg-transparent"
-            onClick={() => onUpdate({ conditionMode: isCustom ? "default" : "custom" })}
-          >
-            {isCustom ? "↺" : "✏️"}
-          </Button>
-        </div>
-      );
+      const op = String(data?.conditionOperator ?? "==");
+      const condVal = String(data?.conditionValue ?? "");
+      const displayCond = getDisplayExpression(condVal);
+      const condText = isCustom ? displayCond : `${op} ${displayCond || '?'}`;
+      if (isTrigger) return `fx(${condText})`;
+      return `fx(${condText})=${displayAmount}`;
     }
-    return null;
+
+    // Default edge
+    if (isTrigger) return null; // No badge for default trigger
+    return `${displayAmount}`;
+  })();
+
+  let angle = 0;
+  if (getPointAtProgress) {
+    const p1 = getPointAtProgress(0.49);
+    const p2 = getPointAtProgress(0.51);
+    angle = Math.atan2(p2.y - p1.y, p2.x - p1.x) * (180 / Math.PI);
+    if (angle > 90 || angle < -90) {
+      angle += 180;
+    }
+  }
+
+  const handleInsertParam = (field: string, paramName: string, append = false) => {
+    const current = String(data?.[field] ?? "").trim();
+    onUpdate({ [field]: append && current ? `${current} ${paramName}` : paramName });
+  };
+
+  const renderParamSelector = (field: string, append = false) => {
+    if (parameters.length === 0) return null;
+    return (
+      <Select value="" onValueChange={(v) => handleInsertParam(field, v, append)}>
+        <SelectTrigger className="h-6 w-24 text-[10px] bg-slate-50 border-dashed shrink-0">
+          <SelectValue placeholder="Param..." />
+        </SelectTrigger>
+        <SelectContent className="z-[1005]">
+          {parameters.map(p => (
+            <SelectItem key={p.id} value={p.name} className="text-[10px]">
+              {p.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    );
   };
 
   return (
@@ -11930,14 +11999,113 @@ export const EdgeValueInput: React.FC<EdgeValueInputProps> = ({
       <div
         style={{
           position: "absolute",
-          transform: `translate(-50%, -100%) translate(${x}px,${y}px)`, // Lifted slightly above (-100%)
+          transform: `translate(-50%, -100%) translate(${x}px,${y}px)`,
           pointerEvents: "all",
           zIndex: 1001,
         }}
-        className="nodrag nopan flex items-center justify-center gap-1 p-0.5 bg-transparent"
+        className="nodrag nopan flex items-center justify-center p-0.5 bg-transparent group"
+        onMouseEnter={() => setIsHovered(true)}
+        onMouseLeave={() => setIsHovered(false)}
       >
-        {renderValueField()}
-        {renderSubtypeFields()}
+        <div style={{ transform: `rotate(${isHovered ? 0 : angle}deg)` }} className="transition-transform duration-300 ease-in-out">
+          {badgeText && <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="outline" size="sm" className={`h-6 px-2 text-[10px] font-mono rounded-full border-neutral-300 shadow-sm ${isEditable ? 'bg-white/90 hover:bg-neutral-50 cursor-pointer' : 'bg-neutral-100 cursor-default'} text-slate-700`}>
+                {badgeText}
+              </Button>
+            </PopoverTrigger>
+            {isEditable && (
+              <PopoverContent className="w-72 p-3 bg-white shadow-xl rounded-xl z-[1002]" align="center" side="top">
+                <div className="flex flex-col gap-4">
+
+                  {/* Condition Block */}
+                  {subtype === EdgeSubtype.Conditional && (
+                    <div className="flex flex-col gap-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold text-slate-700">Condition</span>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-6 px-2 text-[10px] text-indigo-600 bg-indigo-50 hover:bg-indigo-100"
+                          onClick={() => onUpdate({ conditionMode: data?.conditionMode === "custom" ? "default" : "custom" })}
+                        >
+                          {data?.conditionMode === "custom" ? "Expression" : "Operator"}
+                        </Button>
+                      </div>
+                      {data?.conditionMode === "custom" ? (
+                        <div className="flex items-center gap-2">
+                          <Input
+                            value={String(data?.conditionValue ?? "")}
+                            onChange={(e) => onUpdate({ conditionValue: e.target.value })}
+                            placeholder="e.g. x > 5"
+                            className="h-8 text-xs font-mono flex-1"
+                          />
+                          {renderParamSelector("conditionValue", true)}
+                        </div>
+                      ) : (
+                        <div className="flex items-center gap-2">
+                          <Select
+                            value={String(data?.conditionOperator ?? "==")}
+                            onValueChange={(v: string) => onUpdate({ conditionOperator: v })}
+                          >
+                            <SelectTrigger className="h-8 w-16 text-xs font-bold justify-center shrink-0">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent className="min-w-[4rem] z-[1005]">
+                              {["==", "!=", ">", "<", ">=", "<="].map((o) => (
+                                <SelectItem key={o} value={o} className="text-xs">{o}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <Input
+                            value={String(data?.conditionValue ?? "")}
+                            onChange={(e) => onUpdate({ conditionValue: e.target.value })}
+                            placeholder="Value"
+                            className="h-8 text-xs font-mono flex-1 min-w-0"
+                          />
+                          {renderParamSelector("conditionValue", false)}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Probability Block */}
+                  {subtype === EdgeSubtype.Probabilistic && (
+                    <div className="flex flex-col gap-2">
+                      <span className="text-xs font-semibold text-slate-700">Probability (0 to 1)</span>
+                      <div className="flex items-center gap-2">
+                        <Input
+                          value={String(data?.probabilityValue ?? (data?.probability ?? 0.5))}
+                          onChange={(e) => onUpdate({ probabilityValue: e.target.value })}
+                          placeholder="0.5 or Param"
+                          className="h-8 text-xs font-mono flex-1"
+                        />
+                        {renderParamSelector("probabilityValue", false)}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Amount Block */}
+                  {!isTrigger && (
+                    <div className="flex flex-col gap-2">
+                      <span className="text-xs font-semibold text-slate-700">Transferred Amount</span>
+                      <div className="flex items-center gap-2">
+                        <Input
+                          value={String(data?.value ?? 1)}
+                          onChange={(e) => onUpdate({ value: e.target.value })}
+                          placeholder="1 or Param"
+                          className="h-8 text-xs font-mono flex-1"
+                        />
+                        {renderParamSelector("value", false)}
+                      </div>
+                    </div>
+                  )}
+
+                </div>
+              </PopoverContent>
+            )}
+          </Popover>}
+        </div>
       </div>
     </EdgeLabelRenderer>
   );
@@ -12792,6 +12960,7 @@ export const useGraphIO = () => {
     const graphData = {
       nodes: state.nodes,
       edges: state.edges,
+      parameters: state.parameters,
     };
 
     const jsonString = JSON.stringify(graphData, null, 2);
@@ -12818,6 +12987,9 @@ export const useGraphIO = () => {
           const state = useStore.getState();
           state.setNodes(data.nodes);
           state.setEdges(data.edges);
+          if (Array.isArray(data.parameters)) {
+            state.setParameters(data.parameters);
+          }
         } else {
           console.error("Invalid graph format: missing nodes or edges array");
           alert("Invalid graph format. File must contain nodes and edges arrays.");
@@ -14373,7 +14545,7 @@ export const SimTraceTab: React.FC = () => {
   const { 
     chartMode, setChartMode, 
     kSteps, nIterations, setSimParams, 
-    nodes, edges, setSimTraceResults, clearSimTraceResults,
+    nodes, edges, parameters, setSimTraceResults, clearSimTraceResults,
     liveAccuracyData, liveScalabilityData
   } = useStore();
   
@@ -14382,7 +14554,7 @@ export const SimTraceTab: React.FC = () => {
   const handleRunAnalysis = async () => {
     setIsRunning(true);
     try {
-      const data = await runSimTraceAnalysis(nodes, edges, kSteps, nIterations);
+      const data = await runSimTraceAnalysis(nodes, edges, kSteps, nIterations, parameters);
       setSimTraceResults(
         data.frequencies,
         data.endProbabilities,
@@ -14639,6 +14811,7 @@ export function useSimulation() {
           mode: 'micro', // always micro now since frontend drives the loop
           limit: 1,
           pendingTasks: useStore.getState().pendingTasks,
+          parameters: useStore.getState().parameters,
         });
       });
 
@@ -14968,11 +15141,11 @@ export async function authenticatedFetch(url: string, options: RequestInit = {})
   return res;
 }
 
-export async function runSimTraceAnalysis(nodes: any[], edges: any[], kSteps: number, nIterations: number) {
+export async function runSimTraceAnalysis(nodes: any[], edges: any[], kSteps: number, nIterations: number, parameters: any[] = []) {
   const res = await authenticatedFetch('/api/simulation/simtrace', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ nodes, edges, kSteps, nIterations }),
+    body: JSON.stringify({ nodes, edges, kSteps, nIterations, parameters }),
   });
   if (!res.ok) throw new Error('Failed to run simtrace analysis');
   return res.json();
@@ -17970,6 +18143,101 @@ export { Label }
 ```
 
 
+## packages\frontend\src\shared\ui\popover.tsx
+
+```tsx
+"use client"
+
+import * as React from "react"
+import { Popover as PopoverPrimitive } from "radix-ui"
+
+import { cn } from "@/shared/utils"
+
+function Popover({
+  ...props
+}: React.ComponentProps<typeof PopoverPrimitive.Root>) {
+  return <PopoverPrimitive.Root data-slot="popover" {...props} />
+}
+
+function PopoverTrigger({
+  ...props
+}: React.ComponentProps<typeof PopoverPrimitive.Trigger>) {
+  return <PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} />
+}
+
+function PopoverContent({
+  className,
+  align = "center",
+  sideOffset = 4,
+  ...props
+}: React.ComponentProps<typeof PopoverPrimitive.Content>) {
+  return (
+    <PopoverPrimitive.Portal>
+      <PopoverPrimitive.Content
+        data-slot="popover-content"
+        align={align}
+        sideOffset={sideOffset}
+        className={cn(
+          "z-50 flex w-72 origin-(--radix-popover-content-transform-origin) flex-col gap-2.5 rounded-lg bg-popover p-2.5 text-sm text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-hidden duration-100 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+          className
+        )}
+        {...props}
+      />
+    </PopoverPrimitive.Portal>
+  )
+}
+
+function PopoverAnchor({
+  ...props
+}: React.ComponentProps<typeof PopoverPrimitive.Anchor>) {
+  return <PopoverPrimitive.Anchor data-slot="popover-anchor" {...props} />
+}
+
+function PopoverHeader({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="popover-header"
+      className={cn("flex flex-col gap-0.5 text-sm", className)}
+      {...props}
+    />
+  )
+}
+
+function PopoverTitle({ className, ...props }: React.ComponentProps<"h2">) {
+  return (
+    <div
+      data-slot="popover-title"
+      className={cn("font-medium", className)}
+      {...props}
+    />
+  )
+}
+
+function PopoverDescription({
+  className,
+  ...props
+}: React.ComponentProps<"p">) {
+  return (
+    <p
+      data-slot="popover-description"
+      className={cn("text-muted-foreground", className)}
+      {...props}
+    />
+  )
+}
+
+export {
+  Popover,
+  PopoverAnchor,
+  PopoverContent,
+  PopoverDescription,
+  PopoverHeader,
+  PopoverTitle,
+  PopoverTrigger,
+}
+```
+
+
 ## packages\frontend\src\shared\ui\right-sidebar-provider.tsx
 
 ```tsx
@@ -20454,6 +20722,49 @@ export const createNodeSlice: StateCreator<NodeSlice> = (set, get, api) => ({
 ```
 
 
+## packages\frontend\src\state\store\slices\parameter-slice.ts
+
+```ts
+import { StateCreator } from "zustand";
+import { Parameter } from "@tula/shared-types";
+
+export interface ParameterSlice {
+  parameters: Parameter[];
+  addParameter: (param: Parameter) => void;
+  updateParameter: (id: string, updates: Partial<Parameter>) => void;
+  removeParameter: (id: string) => void;
+  showParamNames: boolean;
+  setShowParamNames: (show: boolean) => void;
+  setParameters: (params: Parameter[]) => void;
+}
+
+export const createParameterSlice: StateCreator<ParameterSlice> = (set) => ({
+  parameters: [],
+  showParamNames: true,
+  
+  addParameter: (param) =>
+    set((state) => ({
+      parameters: [...state.parameters, param],
+    })),
+
+  updateParameter: (id, updates) =>
+    set((state) => ({
+      parameters: state.parameters.map((p) =>
+        p.id === id ? { ...p, ...updates } as Parameter : p
+      ),
+    })),
+
+  removeParameter: (id) =>
+    set((state) => ({
+      parameters: state.parameters.filter((p) => p.id !== id),
+    })),
+
+  setShowParamNames: (show) => set({ showParamNames: show }),
+  setParameters: (params) => set({ parameters: params }),
+});
+```
+
+
 ## packages\frontend\src\state\store\slices\simtrace-slice.ts
 
 ```ts
@@ -20596,6 +20907,7 @@ import { CanvasSlice, createCanvasSlice } from "./slices/canvas-slice";
 import { AbstractionSlice, createAbstractionSlice } from "./slices/abstraction-slice";
 import { VerificationSlice, createVerificationSlice } from "./slices/verification-slice";
 import { SimTraceSlice, createSimTraceSlice } from "./slices/simtrace-slice";
+import { ParameterSlice, createParameterSlice } from "./slices/parameter-slice";
 
 export type StoreState =
   NodeSlice &
@@ -20604,7 +20916,8 @@ export type StoreState =
   CanvasSlice &
   AbstractionSlice &
   VerificationSlice &
-  SimTraceSlice;
+  SimTraceSlice &
+  ParameterSlice;
 
 export const useStore = create<StoreState>((...args) => ({
   ...createNodeSlice(...args),
@@ -20614,6 +20927,7 @@ export const useStore = create<StoreState>((...args) => ({
   ...createAbstractionSlice(...args),
   ...createVerificationSlice(...args),
   ...createSimTraceSlice(...args),
+  ...createParameterSlice(...args),
 }));
 ```
 
@@ -21252,6 +21566,7 @@ export const AnalyticsSidebar: React.FC = () => {
     setAutoVerificationResults,
     clearAutoVerificationResults,
     autoVerificationResults,
+    parameters,
   } = useStore();
 
   const [activeTab, setActiveTab] = useState("deadlocks");
@@ -21266,7 +21581,7 @@ export const AnalyticsSidebar: React.FC = () => {
       const res = await authenticatedFetch("/api/simulation/deadlock", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nodes, edges }),
+        body: JSON.stringify({ nodes, edges, parameters }),
       });
       const data = await res.json();
       if (res.ok) {
@@ -21296,7 +21611,7 @@ export const AnalyticsSidebar: React.FC = () => {
       const res = await authenticatedFetch("/api/simulation/clustering", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nodes, edges }),
+        body: JSON.stringify({ nodes, edges, parameters }),
       });
       const data = await res.json();
       if (res.ok && data.clusters) {
@@ -21527,7 +21842,7 @@ export const AnalyticsSidebar: React.FC = () => {
       const res = await authenticatedFetch("/api/simulation/scenario", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nodes, edges, scenarioScript: scenarioDsl }),
+        body: JSON.stringify({ nodes, edges, scenarioScript: scenarioDsl, parameters }),
       });
       const report = await res.json();
       if (res.ok) {
@@ -21555,7 +21870,8 @@ export const AnalyticsSidebar: React.FC = () => {
         body: JSON.stringify({
           nodes: toSimNodes(nodes as any),
           edges: toSimEdges(edges as any),
-          steps: 30
+          steps: 30,
+          parameters
         }),
       });
       const data = await res.json();
@@ -22218,7 +22534,7 @@ export const NodeLibraryPanel = () => {
     <Panel position="top-right" className="z-50 transition-transform duration-500 translate-x-[calc(100%-12px)] hover:translate-x-0 pr-4 mt-16">
       <Card className="w-64 shadow-xl pointer-events-auto">
         <CardContent className="p-0">
-          <Collapsible className="p-2" defaultOpen>
+          <Collapsible className="p-2" defaultOpen={false}>
             <CollapsibleTrigger asChild>
               <Button variant="ghost" className="w-full flex-col h-auto py-2 items-start text-left">
                 <div className="flex w-full items-center justify-between">
@@ -22231,7 +22547,7 @@ export const NodeLibraryPanel = () => {
               </Button>
             </CollapsibleTrigger>
             <CollapsibleContent className="transition-opacity ease-in duration-700">
-              <ScrollArea className="max-h-[200px] p-2">
+              <ScrollArea className="h-[30vh] p-2">
                 {pools.length === 0 ? (
                   <div className="text-center text-xs text-muted-foreground">
                     No pools available
@@ -22259,6 +22575,207 @@ export const NodeLibraryPanel = () => {
                     );
                   })
                 )}
+              </ScrollArea>
+            </CollapsibleContent>
+          </Collapsible>
+        </CardContent>
+      </Card>
+    </Panel>
+  );
+};
+```
+
+
+## packages\frontend\src\widgets\graph-canvas\components\parameters-panel.tsx
+
+```tsx
+import { Panel } from "@xyflow/react";
+import { useState } from "react";
+import { useStore } from "@/state/store/store";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@/shared/ui/collapsible';
+import { ChevronsUpDown, Plus, Trash2, Settings2 } from "lucide-react";
+import { cn } from '@/shared/utils';
+import { nanoid } from "nanoid/non-secure";
+import { Parameter, ParameterScope, ParameterType } from "@tula/shared-types";
+import { Card, CardContent } from '@/shared/ui/card';
+import { ScrollArea } from '@/shared/ui/scroll-area';
+import { Button } from '@/shared/ui/button';
+import { Input } from "@/shared/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
+import { Switch } from "@/shared/ui/switch";
+import { Label } from "@/shared/ui/label";
+
+export const ParametersPanel = () => {
+  const parameters = useStore((state) => state.parameters);
+  const addParameter = useStore((state) => state.addParameter);
+  const updateParameter = useStore((state) => state.updateParameter);
+  const removeParameter = useStore((state) => state.removeParameter);
+  const showParamNames = useStore((state) => state.showParamNames);
+  const setShowParamNames = useStore((state) => state.setShowParamNames);
+
+  // To allow binding, we need to list all available pools
+  const nodes = useStore((state) => state.nodes);
+  const pools = nodes.filter(
+    (n) => (n.type === "poolNode" || (n.data as any)?.struct === "pool") && !n.data?.hidden
+  );
+
+  const [openDropdowns, setOpenDropdowns] = useState(0);
+
+  const handleAddParam = () => {
+    const newParam: Parameter = {
+      id: nanoid(),
+      name: `param_${parameters.length + 1}`,
+      scope: 'global',
+      type: 'static',
+      value: 0,
+    };
+    addParameter(newParam);
+  };
+
+  return (
+    <Panel position="bottom-right" className={cn("z-50 transition-transform duration-500 pr-4 mb-2", openDropdowns === 0 && "translate-x-[calc(100%-12px)] hover:translate-x-0")}>
+      <Card className="w-80 shadow-xl pointer-events-auto">
+        <CardContent className="p-0">
+          <Collapsible className="p-2" defaultOpen={false}>
+            <CollapsibleTrigger asChild>
+              <Button variant="ghost" className="w-full flex-col h-auto py-2 items-start text-left">
+                <div className="flex w-full items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Settings2 className="h-4 w-4" />
+                    <span className="font-semibold">Parameters</span>
+                  </div>
+                  <ChevronsUpDown className="h-4 w-4 shrink-0" />
+                </div>
+                <span className="text-[10px] text-muted-foreground mt-1 whitespace-normal">
+                  Manage static, bound, and formula variables
+                </span>
+              </Button>
+            </CollapsibleTrigger>
+            <CollapsibleContent className="transition-opacity ease-in duration-700">
+              <div className="px-2 py-2 border-b flex items-center justify-between">
+                <Label className="text-xs font-semibold cursor-pointer select-none" htmlFor="param-view-toggle">
+                  Show Param Names
+                </Label>
+                <Switch
+                  id="param-view-toggle"
+                  checked={showParamNames}
+                  onCheckedChange={setShowParamNames}
+                />
+              </div>
+              <ScrollArea className="h-[40vh] p-2">
+                {parameters.length === 0 ? (
+                  <div className="text-center text-xs text-muted-foreground py-4">
+                    No parameters created
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {parameters.map((param) => (
+                      <div key={param.id} className="border rounded-md p-2 flex flex-col gap-2 bg-neutral-50/50">
+                        <div className="flex items-center gap-2">
+                          <Input
+                            value={param.name}
+                            onChange={(e) => updateParameter(param.id, { name: e.target.value })}
+                            className="h-7 text-xs font-semibold"
+                            placeholder="Name"
+                          />
+                          <Select
+                            value={param.type}
+                            onOpenChange={(open) => setOpenDropdowns(p => open ? p + 1 : Math.max(0, p - 1))}
+                            onValueChange={(val: ParameterType) => {
+                              const baseUpdates = { type: val } as any;
+                              if (val === 'static') baseUpdates.value = 0;
+                              if (val === 'bound') baseUpdates.targetPoolId = pools[0]?.id || "";
+                              if (val === 'formula') baseUpdates.formula = "";
+                              updateParameter(param.id, baseUpdates);
+                            }}
+                          >
+                            <SelectTrigger className="h-7 w-28 text-xs">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="static">Static</SelectItem>
+                              <SelectItem value="bound">Bound (Pool)</SelectItem>
+                              <SelectItem value="formula">Formula</SelectItem>
+                            </SelectContent>
+                          </Select>
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-red-500 hover:text-red-700 shrink-0" onClick={() => removeParameter(param.id)}>
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+
+                        {param.type === 'static' && (
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs text-muted-foreground w-12 shrink-0">Value:</span>
+                            <Input
+                              type="number"
+                              value={param.value}
+                              onChange={(e) => updateParameter(param.id, { value: parseFloat(e.target.value) || 0 })}
+                              className="h-7 text-xs"
+                            />
+                          </div>
+                        )}
+
+                        {param.type === 'bound' && (
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs text-muted-foreground w-12 shrink-0">Pool:</span>
+                            <Select
+                              value={param.targetPoolId}
+                              onOpenChange={(open) => setOpenDropdowns(p => open ? p + 1 : Math.max(0, p - 1))}
+                              onValueChange={(val) => updateParameter(param.id, { targetPoolId: val })}
+                            >
+                              <SelectTrigger className="h-7 text-xs">
+                                <SelectValue placeholder="Select Pool" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {pools.map(pool => (
+                                  <SelectItem key={pool.id} value={pool.id}>
+                                    {(pool.data as any)?.name || pool.id.slice(0, 6)}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        )}
+
+                        {param.type === 'formula' && (
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs text-muted-foreground w-12 shrink-0">Fx:</span>
+                            <Input
+                              value={param.formula}
+                              onChange={(e) => updateParameter(param.id, { formula: e.target.value })}
+                              className="h-7 text-xs font-mono"
+                              placeholder="e.g. min(p1, p2)"
+                            />
+                          </div>
+                        )}
+
+                        <div className="flex justify-end">
+                          <Select
+                            value={param.scope}
+                            onOpenChange={(open) => setOpenDropdowns(p => open ? p + 1 : Math.max(0, p - 1))}
+                            onValueChange={(val: ParameterScope) => updateParameter(param.id, { scope: val })}
+                          >
+                            <SelectTrigger className="h-6 w-20 text-[10px] bg-transparent border-none shadow-none text-muted-foreground hover:text-foreground">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="global" className="text-[10px]">Global</SelectItem>
+                              <SelectItem value="local" className="text-[10px]">Local</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <Button variant="outline" size="sm" className="w-full mt-3 h-7 text-xs border-dashed" onClick={handleAddParam}>
+                  <Plus className="h-3.5 w-3.5 mr-1" /> Add Parameter
+                </Button>
               </ScrollArea>
             </CollapsibleContent>
           </Collapsible>
@@ -23417,6 +23934,8 @@ export function useGraphSync(graphId?: string | null) {
   const setEdges = useStore((s) => s.setEdges);
   const nodes = useStore((s) => s.nodes);
   const edges = useStore((s) => s.edges);
+  const parameters = useStore((s) => s.parameters);
+  const setParameters = useStore((s) => s.setParameters);
   
   const [loading, setLoading] = useState(false);
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'error' | ''>('');
@@ -23445,6 +23964,9 @@ export function useGraphSync(graphId?: string | null) {
 
           setNodes(mappedNodes);
           setEdges(mappedEdges);
+          if (Array.isArray(data.parameters)) {
+            setParameters(data.parameters);
+          }
         }
       } catch (e) {
         console.error(e);
@@ -23465,7 +23987,7 @@ export function useGraphSync(graphId?: string | null) {
         const res = await authenticatedFetch(`/api/graphs/${graphId}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ nodes: mappedNodes, edges: mappedEdges })
+          body: JSON.stringify({ nodes: mappedNodes, edges: mappedEdges, parameters })
         });
         if (res.ok) {
           setSaveStatus('saved');
@@ -23478,7 +24000,7 @@ export function useGraphSync(graphId?: string | null) {
     }, 1500);
 
     return () => clearTimeout(timeout);
-  }, [nodes, edges, graphId, loading]);
+  }, [nodes, edges, parameters, graphId, loading]);
 
   return { loading, saveStatus };
 }
@@ -23558,6 +24080,7 @@ import { edgeTypes } from "@/features/edges";
 import { nodeTypes } from "@/entities/node/nodes";
 
 import { NodeLibraryPanel } from "./components/node-library-panel";
+import { ParametersPanel } from "./components/parameters-panel";
 import { defaultEdgeOptions, nodeColor } from "./model/canvas-config";
 import { UnifiedCanvasHud } from "./components/unified-canvas-hud";
 import { RightSidebarTrigger } from "./components/right-sidebar-trigger";
@@ -23622,7 +24145,7 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
     if (isSimulating || !topKPaths || topKPaths.length === 0) {
       return edges;
     }
-    
+
     const topPathEdges = new Set(topKPaths[0] || []);
     const otherPathsEdges = new Set(topKPaths.slice(1).flat());
 
@@ -23635,7 +24158,7 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
           zIndex: 1000,
         };
       } else if (otherPathsEdges.has(edge.id)) {
-         return {
+        return {
           ...edge,
           animated: true,
           style: { ...edge.style, strokeWidth: 2, stroke: '#f97316' },
@@ -23666,102 +24189,103 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
 
   return (
     <ActiveCanvasProvider value={activeCanvasValue}>
-    <SidebarProvider
-      defaultOpen={true}
-      style={
-        {
-          "--sidebar-width": "5rem",
-          "--sidebar-width-mobile": "18rem",
-          "--sidebar-width-icon": "0rem",
-        } as React.CSSProperties
-      }
-    >
-      <div className="flex h-screen w-full">
-        <Toolbar />
-        <div className="flex flex-1 min-w-0">
-          <RightSidebarProvider>
-            <SidebarInset className="flex-1 overflow-hidden">
-              <div className="flex h-full flex-col">
-                <header className="flex h-14 shrink-0 items-center justify-between border-b px-6 bg-white/70 backdrop-blur-md sticky top-0 z-40">
-                  <div className="flex items-center gap-2">
-                    <SidebarTrigger className="hover:bg-neutral-100 rounded-md" />
-                    <div className="h-4 w-px bg-neutral-200 mx-1" />
-                    {onBack && (
-                      <Button variant="ghost" size="sm" className="h-8 px-2 text-neutral-600 hover:text-neutral-900 mr-2" onClick={onBack}>
-                        <ArrowLeft className="w-4 h-4 mr-1.5" /> Dashboard
-                      </Button>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <div className={cn(
-                      "hidden sm:inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold border transition-colors duration-300",
-                      isEraserActive 
-                        ? "bg-red-50 text-red-700 border-red-200/60" 
-                        : "bg-indigo-50 text-indigo-700 border-indigo-200/60"
-                    )}>
-                      {isEraserActive ? "Eraser Mode" : "Selection Mode"}
-                    </div>
-                    <RightSidebarTrigger />
-                  </div>
-                </header>
-                <div className="flex-1 min-h-0">
-                  <div className="relative h-[calc(100vh-3.5rem)] w-full">
-                      <ReactFlow
-                      nodes={visibleNodes}
-                      nodeTypes={nodeTypes}
-                      edges={displayedEdges}
-                      edgeTypes={edgeTypes}
-                      onNodesChange={onNodesChange}
-                      onEdgesChange={onEdgesChange}
-                      onConnect={onConnect}
-                      onReconnect={onReconnect}
-                      connectionMode={ConnectionMode.Loose}
-                      defaultEdgeOptions={defaultEdgeOptions}
-                      onNodeDoubleClick={handleNodeDoubleClick}
-                      onDragOver={(event) => event.preventDefault()}
-                    >
-                      <Background
-                        color="skyblue"
-                        variant={BackgroundVariant.Dots}
-                        gap={12}
-                        size={2}
-                      />
-                      <MiniMap
-                        bgColor="#f1f5f9"
-                        maskColor="rgba(255, 255, 255, 0.4)"
-                        maskStrokeColor="#cbd5e1"
-                        maskStrokeWidth={2}
-                        nodeColor={nodeColor}
-                        nodeStrokeWidth={3}
-                        zoomable
-                        pannable
-                      />
-                      <Controls />
-                      <NodeDetailsModal />
-                      {concreteConfigNode && (
-                        <AbstractionConcreteConfig
-                          entityNode={concreteConfigNode}
-                          onClose={handleCloseConcreteConfig}
-                        />
+      <SidebarProvider
+        defaultOpen={true}
+        style={
+          {
+            "--sidebar-width": "5rem",
+            "--sidebar-width-mobile": "18rem",
+            "--sidebar-width-icon": "0rem",
+          } as React.CSSProperties
+        }
+      >
+        <div className="flex h-screen w-full">
+          <Toolbar />
+          <div className="flex flex-1 min-w-0">
+            <RightSidebarProvider>
+              <SidebarInset className="flex-1 overflow-hidden">
+                <div className="flex h-full flex-col">
+                  <header className="flex h-14 shrink-0 items-center justify-between border-b px-6 bg-white/70 backdrop-blur-md sticky top-0 z-40">
+                    <div className="flex items-center gap-2">
+                      <SidebarTrigger className="hover:bg-neutral-100 rounded-md" />
+                      <div className="h-4 w-px bg-neutral-200 mx-1" />
+                      {onBack && (
+                        <Button variant="ghost" size="sm" className="h-8 px-2 text-neutral-600 hover:text-neutral-900 mr-2" onClick={onBack}>
+                          <ArrowLeft className="w-4 h-4 mr-1.5" /> Dashboard
+                        </Button>
                       )}
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <div className={cn(
+                        "hidden sm:inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold border transition-colors duration-300",
+                        isEraserActive
+                          ? "bg-red-50 text-red-700 border-red-200/60"
+                          : "bg-indigo-50 text-indigo-700 border-indigo-200/60"
+                      )}>
+                        {isEraserActive ? "Eraser Mode" : "Selection Mode"}
+                      </div>
+                      <RightSidebarTrigger />
+                    </div>
+                  </header>
+                  <div className="flex-1 min-h-0">
+                    <div className="relative h-[calc(100vh-3.5rem)] w-full">
+                      <ReactFlow
+                        nodes={visibleNodes}
+                        nodeTypes={nodeTypes}
+                        edges={displayedEdges}
+                        edgeTypes={edgeTypes}
+                        onNodesChange={onNodesChange}
+                        onEdgesChange={onEdgesChange}
+                        onConnect={onConnect}
+                        onReconnect={onReconnect}
+                        connectionMode={ConnectionMode.Loose}
+                        defaultEdgeOptions={defaultEdgeOptions}
+                        onNodeDoubleClick={handleNodeDoubleClick}
+                        onDragOver={(event) => event.preventDefault()}
+                      >
+                        <Background
+                          color="white"
+                          variant={BackgroundVariant.Dots}
+                          gap={12}
+                          size={2}
+                        />
+                        <MiniMap
+                          bgColor="#f1f5f9"
+                          maskColor="rgba(255, 255, 255, 0.4)"
+                          maskStrokeColor="#cbd5e1"
+                          maskStrokeWidth={2}
+                          nodeColor={nodeColor}
+                          nodeStrokeWidth={3}
+                          zoomable
+                          pannable
+                        />
+                        <Controls />
+                        <NodeDetailsModal />
+                        {concreteConfigNode && (
+                          <AbstractionConcreteConfig
+                            entityNode={concreteConfigNode}
+                            onClose={handleCloseConcreteConfig}
+                          />
+                        )}
 
-                      <NodeLibraryPanel />
+                        <NodeLibraryPanel />
+                        <ParametersPanel />
 
-                      {isEraserActive && <Eraser />}
-                      <UnifiedCanvasHud
-                        isEraserActive={isEraserActive}
-                        setIsEraserActive={setIsEraserActive}
-                      />
-                    </ReactFlow>
+                        {isEraserActive && <Eraser />}
+                        <UnifiedCanvasHud
+                          isEraserActive={isEraserActive}
+                          setIsEraserActive={setIsEraserActive}
+                        />
+                      </ReactFlow>
+                    </div>
                   </div>
                 </div>
-              </div>
-            </SidebarInset>
-            <AbstractionLibrarySidebar graphId={graphId} />
-          </RightSidebarProvider>
+              </SidebarInset>
+              <AbstractionLibrarySidebar graphId={graphId} />
+            </RightSidebarProvider>
+          </div>
         </div>
-      </div>
-    </SidebarProvider>
+      </SidebarProvider>
     </ActiveCanvasProvider>
   );
 }
@@ -24401,6 +24925,40 @@ export enum EdgesTypes {
 ```ts
 export * from './enums';
 export * from './simulation-types';
+export * from './parameter';
+```
+
+
+## packages\shared-types\src\parameter.ts
+
+```ts
+export type ParameterScope = 'global' | 'local';
+export type ParameterType = 'static' | 'bound' | 'formula';
+
+export interface BaseParameter {
+  id: string;
+  name: string;
+  scope: ParameterScope;
+  nodeId?: string;
+  type: ParameterType;
+}
+
+export interface StaticParameter extends BaseParameter {
+  type: 'static';
+  value: number;
+}
+
+export interface BoundParameter extends BaseParameter {
+  type: 'bound';
+  targetPoolId: string;
+}
+
+export interface FormulaParameter extends BaseParameter {
+  type: 'formula';
+  formula: string;
+}
+
+export type Parameter = StaticParameter | BoundParameter | FormulaParameter;
 ```
 
 
@@ -24538,6 +25096,7 @@ export interface TreeBuildContext {
   random?: () => number;
   commitStore?: (nodeId: string, data: Record<string, unknown>) => void;
   missedEdges?: string[];
+  parameters?: import('./parameter').Parameter[];
 }
 
 export type TreeStoreCommitCallback = (nodeId: string, data: Record<string, unknown>) => void | Promise<void>;
@@ -24609,6 +25168,7 @@ export interface SimulationStepRequest {
   mode?: 'turn' | 'micro';
   limit?: number;
   pendingTasks?: PendingTransferTask[];
+  parameters?: import('./parameter').Parameter[];
 }
 
 export interface TreeEngineOptions {
@@ -24654,6 +25214,7 @@ export const isConditionalEdge = (edge: SimEdge): boolean => edge.data?.edgeSubt
 export const isProbabilisticEdge = (edge: SimEdge): boolean => {
   if (edge.data?.edgeSubtype === EdgeSubtype.Probabilistic) return true;
   if (edge.data?.edgeSubtype && edge.data.edgeSubtype !== EdgeSubtype.Probabilistic) return false;
+  if (typeof edge.data?.probabilityValue === 'string' && edge.data.probabilityValue.trim() !== '') return true;
   const p1 = Number(edge.data?.probabilityValue);
   const p2 = Number(edge.data?.probability);
   return (!Number.isNaN(p1) && p1 > 0) || (!Number.isNaN(p2) && p2 > 0);
@@ -24661,11 +25222,12 @@ export const isProbabilisticEdge = (edge: SimEdge): boolean => {
 export const isModifierEdge = (edge: SimEdge): boolean => edge.data?.edgeSubtype === EdgeSubtype.Modifier;
 
 export function resolveEdgeValue(
-  edge: { id: string; source: string; target: string; data?: { value?: number; edgeBlock?: string; edgeSubtype?: string } },
-  edges: Array<{ id: string; source: string; target: string; data?: { value?: number; edgeBlock?: string; edgeSubtype?: string } }>,
+  edge: { id: string; source: string; target: string; data?: { value?: number | string; edgeBlock?: string; edgeSubtype?: string } },
+  edges: Array<{ id: string; source: string; target: string; data?: { value?: number | string; edgeBlock?: string; edgeSubtype?: string } }>,
   nodes: Array<{ id: string; type?: string; data?: { struct?: string } }>,
   visited: Set<string> = new Set(),
-  cache: Map<string, number> = new Map()
+  cache: Map<string, number> = new Map(),
+  resolveParam?: (paramName: string) => number | undefined
 ): number {
   const cacheKey = `${edge.id}:${Array.from(visited).sort().join(",")}`;
   if (cache.has(cacheKey)) {
@@ -24681,10 +25243,18 @@ export function resolveEdgeValue(
     ["source", "pool", "converter", "state", "value"].includes(String(sourceNode.data?.struct ?? "").toLowerCase())
   );
 
-  if (isSourceNodeEditable && typeof edge.data?.value === "number") {
-    const val = edge.data.value;
-    cache.set(cacheKey, val);
-    return val;
+  if (isSourceNodeEditable && edge.data?.value !== undefined) {
+    let val: number | undefined;
+    if (typeof edge.data.value === 'string') {
+      val = resolveParam ? resolveParam(edge.data.value) : parseFloat(edge.data.value);
+    } else if (typeof edge.data.value === 'number') {
+      val = edge.data.value;
+    }
+    
+    if (val !== undefined && !Number.isNaN(val)) {
+      cache.set(cacheKey, val);
+      return val;
+    }
   }
 
   const sourceNodeId = edge.source;
@@ -24714,13 +25284,11 @@ export function resolveEdgeValue(
 ```ts
 import { SimEdge, NodeState } from "../../core/types";
 import { NodeBehaviorEngineContext } from "../../tree/strategies/node-behavior.interface";
+import { resolveParameterValue } from "./parameter-resolver";
+import { Parameter } from "@tula/shared-types";
 
 /**
  * Checks whether the condition on the edge is satisfied for the given value.
- * @param edge edge containing conditionOperator and conditionValue.
- * @param value current value of the origin pool.
- * @param poolType type of source pool ('int', 'enum', 'list').
- * @param context Engine context to resolve cross-node variables by data.name.
  */
 export function evaluateEdgeCondition(
   edge: SimEdge,
@@ -24729,6 +25297,7 @@ export function evaluateEdgeCondition(
   context?: NodeBehaviorEngineContext | {
     getNodeState: (id: string) => NodeState | undefined;
     getNodesByName: (name: string) => Array<{ id: string; state: NodeState | undefined }>;
+    parameters?: Parameter[];
   }
 ): boolean {
   if ((edge.data?.edgeSubtype as string | undefined) !== 'conditional') return true;
@@ -24736,8 +25305,19 @@ export function evaluateEdgeCondition(
   const conditionVal = (edge.data?.conditionValue as string | undefined) ?? '';
   let operator = (edge.data?.conditionOperator as string | undefined) ?? '==';
 
+  const parameters = context?.parameters || [];
+  
+  // Helper to get pool value for bound parameters
+  const getPoolVal = (poolId: string) => {
+    const state = context?.getNodeState(poolId);
+    return state && state.type === 'pool' ? state.value : 0;
+  };
+
+  // Check if the condition value matches a parameter entirely (for simple operators)
+  const paramVal = resolveParameterValue(conditionVal, parameters, getPoolVal);
+
   // If complex expression (has && or variables), parse it
-  if (conditionVal.includes('&&') || /[a-zA-Z_]/.test(conditionVal)) {
+  if (conditionVal.includes('&&') || /[a-zA-Z_]/.test(conditionVal) && paramVal === undefined) {
     const expressions = conditionVal.split('&&').map(s => s.trim()).filter(Boolean);
 
     for (const expr of expressions) {
@@ -24749,15 +25329,21 @@ export function evaluateEdgeCondition(
       }
 
       const [, varName, op, targetStr] = match;
-      const targetNum = parseFloat(targetStr);
+      let targetNum = parseFloat(targetStr);
+      
+      // Also try resolving targetStr as a parameter
+      const targetParam = resolveParameterValue(targetStr.trim(), parameters, getPoolVal);
+      if (targetParam !== undefined) targetNum = targetParam;
 
       let varValue: number | string | undefined;
 
+      // Try resolving as a parameter first
+      varValue = resolveParameterValue(varName, parameters, getPoolVal);
+
       // Check if variable is a node name and resolve it via context
-      if (context && 'getNodesByName' in context) {
+      if (varValue === undefined && context && 'getNodesByName' in context) {
         const nodes = context.getNodesByName(varName);
         if (nodes.length > 0) {
-          // Take the state of the first matched node
           const state = nodes[0].state;
           if (state?.type === 'pool') {
             varValue = state.value;
@@ -24765,12 +25351,8 @@ export function evaluateEdgeCondition(
         }
       }
 
-      console.log(`Eval: ${varName} ${op} ${targetStr}, varValue=${varValue}`);
-
-      // Fallback: if varName matches origin node's name or we have no context, assume it refers to the origin `value`
+      // Fallback
       if (varValue === undefined) {
-         // (Strictly we should check if varName === edge.source.data.name, but we don't have source node here directly.
-         // For now, if we can't find it globally, we try to use the local `value`).
          varValue = value;
       }
 
@@ -24796,7 +25378,7 @@ export function evaluateEdgeCondition(
   // Legacy behavior (Simple condition from operator dropdown)
   if (poolType === 'int') {
     const numValue = typeof value === 'number' ? value : parseFloat(value as string);
-    const targetNum = parseFloat(conditionVal);
+    const targetNum = paramVal !== undefined ? paramVal : parseFloat(conditionVal);
     if (isNaN(numValue) || isNaN(targetNum)) return false;
     switch (operator) {
       case '==': return numValue === targetNum;
@@ -24812,6 +25394,57 @@ export function evaluateEdgeCondition(
   }
   
   return false;
+}
+```
+
+
+## packages\simulation-engine\src\core\edge-strategies\parameter-resolver.ts
+
+```ts
+import { evaluate } from 'mathjs';
+import { Parameter } from '@tula/shared-types';
+
+export function resolveParameterValue(
+  parameterNameOrId: string,
+  parameters: Parameter[],
+  getPoolValue: (poolId: string) => number,
+  visited: Set<string> = new Set()
+): number | undefined {
+  const param = parameters.find(p => p.id === parameterNameOrId || p.name === parameterNameOrId);
+  if (!param) return undefined;
+
+  // Prevent circular resolution
+  if (visited.has(param.id)) return undefined;
+  visited.add(param.id);
+
+  if (param.type === 'static') {
+    return param.value;
+  }
+  
+  if (param.type === 'bound') {
+    return getPoolValue(param.targetPoolId);
+  }
+
+  if (param.type === 'formula' && param.formula) {
+    try {
+      // Create a scope containing all other parameters resolved recursively
+      const scope: Record<string, number> = {};
+      for (const p of parameters) {
+        if (p.id !== param.id) {
+           const val = resolveParameterValue(p.id, parameters, getPoolValue, new Set(visited));
+           if (val !== undefined) {
+             scope[p.name] = val;
+           }
+        }
+      }
+      return evaluate(param.formula, scope);
+    } catch (err) {
+      console.warn(`Error evaluating parameter formula ${param.name}: ${err}`);
+      return 0; // fallback
+    }
+  }
+
+  return 0;
 }
 ```
 
@@ -24882,7 +25515,7 @@ function extractEdgesFromTree(tree: TransferTreeNode): string[] {
 }
 
 export class SimTraceAnalyzer {
-  constructor(private nodes: SimNode[], private edges: SimEdge[]) {}
+  constructor(private nodes: SimNode[], private edges: SimEdge[], private parameters: any[] = []) {}
 
   /**
    * Generates Monte-Carlo simulation trace analytics.
@@ -24916,7 +25549,7 @@ export class SimTraceAnalyzer {
       let microstepMisses = 0;
 
       while (substepsTaken < K) {
-        const stepResult = engine.step({ nodes: this.nodes, edges: this.edges, mode: 'micro', pendingTasks: currentPending });
+        const stepResult = engine.step({ nodes: this.nodes, edges: this.edges, mode: 'micro', pendingTasks: currentPending, parameters: this.parameters });
         
         if (stepResult.trees.length === 0 && currentPending.length === 0) {
           // If no trees are generated, advance time to see if delays trigger anything
@@ -25266,6 +25899,7 @@ export interface NodeBehaviorEngineContext {
   setNodeState(nodeId: string, state: NodeState): void;
   commitNodePatch(nodeId: string, data: Record<string, unknown>): void;
   pushEvent(event: TreeCommitEvent): void;
+  parameters?: import('@tula/shared-types').Parameter[];
 }
 
 export interface NodeBehaviorStrategy {
@@ -25383,6 +26017,7 @@ export class TreeBuilderService {
 ```ts
 import { EdgeBlock, EdgeSubtype, PendingTransferTask } from "@tula/shared-types";
 import { evaluateEdgeCondition } from "../core/edge-strategies/condition-utils";
+import { resolveParameterValue } from "../core/edge-strategies/parameter-resolver";
 import { SimEdge, SimNode, NodeState, DelaySimState } from "../core/types";
 import {
   EngineTreeBuildContext,
@@ -25412,6 +26047,25 @@ function getPoolStateValue(
         ? node.data.initialValue
         : 0;
   return clampInt(value);
+}
+
+function resolveEdge(edge: SimEdge, ctx: EngineTreeBuildContext): number {
+  let resolveParam: undefined | ((paramName: string) => number | undefined) = undefined;
+  if (ctx.parameters) {
+    const getPoolValue = (id: string) => {
+      const node = ctx.graph.nodes.get(id);
+      return node ? getPoolStateValue(node, ctx.nodeStates.get(id)) : 0;
+    };
+    resolveParam = (paramName: string) => resolveParameterValue(paramName, ctx.parameters!, getPoolValue);
+  }
+  return resolveEdgeValue(
+    edge,
+    Array.from(ctx.graph.edges.values()),
+    Array.from(ctx.graph.nodes.values()),
+    new Set(),
+    new Map(),
+    resolveParam
+  );
 }
 
 /**
@@ -25492,9 +26146,19 @@ function makeTreeNodeId(
   return `${sourceId}→${targetId}#${edgeId}${path ? `@${path}` : ""}`;
 }
 
-function getEdgeWeight(edge: SimEdge): number {
+function getEdgeWeight(edge: SimEdge, ctx: EngineTreeBuildContext): number {
   const data = edge.data ?? {};
   const explicit = data.probabilityValue ?? data.probability;
+
+  if (typeof explicit === 'string' && ctx.parameters) {
+    const getPoolValue = (id: string) => {
+      const node = ctx.graph.nodes.get(id);
+      return node ? getPoolStateValue(node, ctx.nodeStates.get(id)) : 0;
+    };
+    const val = resolveParameterValue(explicit, ctx.parameters, getPoolValue);
+    if (val !== undefined && val > 0) return val;
+  }
+
   const num = Number(explicit);
   if (!Number.isNaN(num) && Number.isFinite(num) && num > 0) {
     return num;
@@ -25559,7 +26223,7 @@ function getEdgeGenerationAmount(
     if ((ctx.time - startTurn) % interval !== 0) return 0;
   }
 
-  const baseRate = resolveEdgeValue(edge, Array.from(ctx.graph.edges.values()), Array.from(ctx.graph.nodes.values()));
+  const baseRate = resolveEdge(edge, ctx);
 
   if (distributionType === "normal") {
     const mean =
@@ -25594,8 +26258,8 @@ function getConverterOutgoingAmountForEdge(
   incomingAmount: number,
   ctx: EngineTreeBuildContext,
 ): number {
-  const inVal = resolveEdgeValue(incomingEdge, Array.from(ctx.graph.edges.values()), Array.from(ctx.graph.nodes.values()));
-  const outVal = resolveEdgeValue(outgoingEdge, Array.from(ctx.graph.edges.values()), Array.from(ctx.graph.nodes.values()));
+  const inVal = resolveEdge(incomingEdge, ctx);
+  const outVal = resolveEdge(outgoingEdge, ctx);
   const ratio = inVal > 0 ? (outVal / inVal) : outVal;
   return clampInt(incomingAmount * ratio);
 }
@@ -25620,7 +26284,8 @@ function buildOutgoingAllocations(
     getNodesByName: (name: string) => {
       const nodes = Array.from(ctx.graph.nodes.values()).filter(n => n.data?.name === name);
       return nodes.map(n => ({ id: n.id, state: ctx.nodeStates.get(n.id) }));
-    }
+    },
+    parameters: ctx.parameters,
   };
 
   const resourceEdges = outgoingEdges.filter((edge) => !isTriggerEdge(edge));
@@ -25638,14 +26303,14 @@ function buildOutgoingAllocations(
   if (isDeterministicGate) {
     const validEdges = outgoingEdges.filter(edge => !isModifierEdge(edge) && (!isConditionalEdge(edge) || evaluateEdgeCondition(edge, sourceValue, "pool", contextWrapper)));
     const probabilisticEdges = validEdges.filter(isProbabilisticEdge);
-    const sortedEdges = [...probabilisticEdges].sort((a, b) => getEdgeWeight(b) - getEdgeWeight(a));
-    const totalWeight = sortedEdges.reduce((sum, e) => sum + getEdgeWeight(e), 0);
+    const sortedEdges = [...probabilisticEdges].sort((a, b) => getEdgeWeight(b, ctx) - getEdgeWeight(a, ctx));
+    const totalWeight = sortedEdges.reduce((sum, e) => sum + getEdgeWeight(e, ctx), 0);
     const rand = getRandom(ctx) * totalWeight;
     let cumulative = 0;
     let selectedEdge: SimEdge | null = null;
 
     for (const edge of sortedEdges) {
-      cumulative += getEdgeWeight(edge);
+      cumulative += getEdgeWeight(edge, ctx);
       if (rand <= cumulative) {
         selectedEdge = edge;
         break;
@@ -25680,7 +26345,7 @@ function buildOutgoingAllocations(
 
   for (const edge of validTriggerEdges) {
     if (isProbabilisticEdge(edge)) {
-      const prob = getEdgeWeight(edge);
+      const prob = getEdgeWeight(edge, ctx);
       const rand = getRandom(ctx);
       if (rand > prob) {
         if (ctx.missedEdges) ctx.missedEdges.push(edge.id);
@@ -25716,7 +26381,7 @@ function buildOutgoingAllocations(
   const probabilisticEdges = nonModifierEdges.filter(isProbabilisticEdge);
   if (probabilisticEdges.length > 0) {
     const sortedEdges = [...probabilisticEdges].sort(
-      (a, b) => getEdgeWeight(b) - getEdgeWeight(a)
+      (a, b) => getEdgeWeight(b, ctx) - getEdgeWeight(a, ctx)
     );
     let remainingAmount = amount;
     const allEdges = Array.from(ctx.graph.edges.values());
@@ -25724,14 +26389,14 @@ function buildOutgoingAllocations(
     const isGate = getNodeType(sourceNode) === "gate";
 
     if (isGate) {
-      const totalWeight = sortedEdges.reduce((sum, e) => sum + getEdgeWeight(e), 0);
+      const totalWeight = sortedEdges.reduce((sum, e) => sum + getEdgeWeight(e, ctx), 0);
       for (let unit = 0; unit < amount; unit++) {
         const rand = getRandom(ctx) * totalWeight;
         let cumulative = 0;
         let selectedEdge = null;
 
         for (const edge of sortedEdges) {
-          cumulative += getEdgeWeight(edge);
+          cumulative += getEdgeWeight(edge, ctx);
           if (rand <= cumulative) {
             selectedEdge = edge;
             break;
@@ -25741,7 +26406,7 @@ function buildOutgoingAllocations(
         if (selectedEdge) {
           let desired = remainingAmount;
           if (getNodeType(sourceNode) === "pool") {
-            desired = resolveEdgeValue(selectedEdge, allEdges, allNodes);
+            desired = resolveEdge(selectedEdge, ctx);
           }
           const toTake = Math.min(Math.max(0, desired), 1);
           if (toTake > 0) {
@@ -25764,12 +26429,12 @@ function buildOutgoingAllocations(
         if (ctx.missedEdges) ctx.missedEdges.push(edge.id);
         continue;
       }
-      const prob = getEdgeWeight(edge);
+      const prob = getEdgeWeight(edge, ctx);
       const rand = getRandom(ctx);
       if (rand <= prob) {
         let desired = remainingAmount;
         if (getNodeType(sourceNode) === "pool") {
-           desired = resolveEdgeValue(edge, allEdges, allNodes);
+           desired = resolveEdge(edge, ctx);
         } else if (getNodeType(sourceNode) === "source") {
            desired = amount;
         }
@@ -25795,7 +26460,7 @@ function buildOutgoingAllocations(
   }
 
   if (getNodeType(sourceNode) === "pool") {
-    const edgeDesired = nonModifierEdges.map(edge => resolveEdgeValue(edge, Array.from(ctx.graph.edges.values()), Array.from(ctx.graph.nodes.values())));
+    const edgeDesired = nonModifierEdges.map(edge => resolveEdge(edge, ctx));
     const targets = nonModifierEdges.map((edge, idx) => ({ edge, desired: edgeDesired[idx] }));
     const allocated = splitProportionally(amount, targets);
 
@@ -25857,7 +26522,7 @@ export function generateTasksFromNode(
     
     let finalAmount = totalAmount;
     if (getNodeType(targetNode) === "consumer") {
-      const limit = resolveEdgeValue(edge, Array.from(ctx.graph.edges.values()), Array.from(ctx.graph.nodes.values()));
+      const limit = resolveEdge(edge, ctx);
       finalAmount = Math.min(totalAmount, Math.max(1, Math.floor(limit)));
     }
 
@@ -25944,6 +26609,7 @@ export function generateRootTasks(
         .filter((n) => n.data?.name === name)
         .map((n) => ({ id: n.id, state: ctx.nodeStates.get(n.id) }));
     },
+    parameters: ctx.parameters,
   };
 
   for (const pool of allPools) {
@@ -25961,7 +26627,7 @@ export function generateRootTasks(
         }
       }
       if (isProbabilisticEdge(tEdge)) {
-        const prob = getEdgeWeight(tEdge);
+        const prob = getEdgeWeight(tEdge, ctx);
         const rand = getRandom(ctx);
         if (rand > prob) {
           if (ctx.missedEdges) ctx.missedEdges.push(tEdge.id);
@@ -26008,7 +26674,7 @@ export function generateRootTasks(
     }
 
     const outgoing = allEdges.filter(e => e.source === node.id && !isModifierEdge(e));
-    const totalDesired = outgoing.reduce((sum, e) => sum + (isTriggerEdge(e) ? 1 : resolveEdgeValue(e, allEdges, allNodes)), 0);
+    const totalDesired = outgoing.reduce((sum, e) => sum + (isTriggerEdge(e) ? 1 : resolveEdge(e, ctx)), 0);
     return (totalDesired > 0 && value > 0);
   });
   
@@ -26113,7 +26779,7 @@ export function processWaveTask(
     const triggerEdges = getOutgoingEdges(ctx, targetNode.id);
     for (const trigEdge of triggerEdges) {
       if (isProbabilisticEdge(trigEdge)) {
-        const prob = getEdgeWeight(trigEdge);
+        const prob = getEdgeWeight(trigEdge, ctx);
         if (getRandom(ctx) > prob) {
           ctx.missedEdges?.push(trigEdge.id);
           continue;
@@ -26327,6 +26993,7 @@ export class TreeBasedEngine {
   private observers: SimulationObserver[] = [];
   private builder = new TreeBuilderService();
   private executor = new TreeExecutorService();
+  private parameters: import('@tula/shared-types').Parameter[] = [];
 
   constructor(nodes: SimNode[], edges: SimEdge[], options?: TreeEngineOptions) {
     this.graph = buildStateSnapshot(nodes, edges);
@@ -26473,11 +27140,15 @@ updateGraph(nodes: SimNode[], edges: SimEdge[]): void {
       setNodeState: (id, state) => this.setNodeState(id, state),
       commitNodePatch: (id, data) => this.commitNodePatch(id, data),
       pushEvent: (event) => this.pushEvent(event),
+      parameters: this.parameters,
     };
   }
 
   
   step(request?: SimulationStepRequest): StepResult {
+    if (request?.parameters) {
+      this.parameters = request.parameters;
+    }
     const missedEdges: string[] = [];
     const mode = request?.mode || 'turn';
     const limit = request?.limit || (mode === 'micro' ? 1 : 100);
@@ -26492,6 +27163,7 @@ updateGraph(nodes: SimNode[], edges: SimEdge[]): void {
       commitStore: this.commitStore,
       missedEdges,
       gateWaveSelections: new Map(),
+      parameters: request?.parameters || [],
     };
 
     if (pendingTasks.length === 0) {
@@ -28273,6 +28945,9 @@ importers:
       lucide-react:
         specifier: ^0.469.0
         version: 0.469.0(react@19.2.7)
+      mathjs:
+        specifier: ^15.2.0
+        version: 15.2.0
       nanoid:
         specifier: ^3.3.7
         version: 3.3.15
@@ -28393,6 +29068,9 @@ importers:
       '@tula/shared-utils':
         specifier: workspace:*
         version: link:../shared-utils
+      mathjs:
+        specifier: ^15.2.0
+        version: 15.2.0
     devDependencies:
       typescript:
         specifier: ^5.7.2
@@ -31601,6 +32279,9 @@ packages:
     resolution: {integrity: sha512-Vw8qHK3bZM9y/P10u3Vib8o/DdkvA2OtPtZvD871QKjy74Wj1WSKFILMPRPSdUSx5RFK1arlJzEtA4PkFgnbuA==}
     engines: {node: '>=18'}
 
+  complex.js@2.4.3:
+    resolution: {integrity: sha512-UrQVSUur14tNX6tiP4y8T4w4FeJAX3bi2cIv0pu/DTLFNxoq7z2Yh83Vfzztj6Px3X/lubqQ9IrPp7Bpn6p4MQ==}
+
   component-emitter@1.3.1:
     resolution: {integrity: sha512-T0+barUSQRTUQASh8bx02dl+DhF54GtIDY13Y3m9oWTklKbb3Wv974meRpeZ3lp1JpLVECWWNHC4vaG2XHXouQ==}
 
@@ -31778,6 +32459,9 @@ packages:
   decimal.js-light@2.5.1:
     resolution: {integrity: sha512-qIMFpTMZmny+MMIitAB6D7iVPEorVw6YQRWkvarTkT4tBeSLLiHzcwj6q0MmYSFCiVpiqPJTJEYIrpcPzVEIvg==}
 
+  decimal.js@10.6.0:
+    resolution: {integrity: sha512-YpgQiITW3JXGntzdUmyUR1V812Hn8T1YVXhCu+wO3OpS4eU9l4YdD3qjyiKdV6mvV29zapkMeD390UVEf2lkUg==}
+
   dedent@1.7.2:
     resolution: {integrity: sha512-WzMx3mW98SN+zn3hgemf4OzdmyNhhhKz5Ay0pUfQiMQ3e1g+xmTJWp/pKdwKVXhdSkAEGIIzqeuWrL3mV/AXbA==}
     peerDependencies:
@@ -31923,6 +32607,9 @@ packages:
 
   escape-html@1.0.3:
     resolution: {integrity: sha512-NiSupZ4OeuGwr68lGIeym/ksIZMJodUGOSCZ/FSnTxcrekbvqrgdUxlJOMpijaKZVjAJrWrGs/6Jy8OMuyj9ow==}
+
+  escape-latex@1.2.0:
+    resolution: {integrity: sha512-nV5aVWW1K0wEiUIEdZ4erkGGH8mDxGyxSeqPzRNtWP7ataw+/olFObw7hujFWlVjNsaDFw5VZ5NzVSIqRgfTiw==}
 
   escape-string-regexp@2.0.0:
     resolution: {integrity: sha512-UpzcLCXolUWcNu5HtVMHYdXJjArjsF9C0aNnquZYY4uW/Vu0miy5YoWvbV345HauVvcAUnpRuhMMcqTcGOY2+w==}
@@ -32339,6 +33026,9 @@ packages:
   jackspeak@3.4.3:
     resolution: {integrity: sha512-OGlZQpz2yfahA/Rd1Y8Cd9SIEsqvXkLVoSw/cgwhnhFMDbsQFeZYoJJ7bIZBS9BcamUW96asq/npPWugM+RQBw==}
 
+  javascript-natural-sort@0.7.1:
+    resolution: {integrity: sha512-nO6jcEfZWQXDhOiBtG2KvKyEptz7RVbpGP4vTD2hLBdmNQSsCiicO2Ioinv6UI4y9ukqnBpy+XZ9H6uLNgJTlw==}
+
   jest-changed-files@30.4.1:
     resolution: {integrity: sha512-IuctmYrxi21iOSOaIXpJWalHyPAsVv0GeBHKDn8C1CA4W5htHn7INL+wdnL4Bo0+olEndvAFkmb++tIQJG+vvg==}
     engines: {node: ^18.14.0 || ^20.0.0 || ^22.0.0 || >=24.0.0}
@@ -32707,6 +33397,11 @@ packages:
   math-intrinsics@1.1.0:
     resolution: {integrity: sha512-/IXtbwEk5HTPyEwyKX6hGkYXxM9nbj64B+ilVJnC/R6B0pH5G4V3b0pVbL7DBj4tkhBAppbQUlf6F6Xl9LHu1g==}
     engines: {node: '>= 0.4'}
+
+  mathjs@15.2.0:
+    resolution: {integrity: sha512-UAQzSVob9rNLdGpqcFMYmSu9dkuLYy7Lr2hBEQS5SHQdknA9VppJz3cy2KkpMzTODunad6V6cNv+5kOLsePLow==}
+    engines: {node: '>= 18'}
+    hasBin: true
 
   media-typer@0.3.0:
     resolution: {integrity: sha512-dq+qelQ9akHpcOl/gUVRTxVIOkAJ1wR3QAvb4RsVjS8oVoFjDGTc679wJYmUmknUF5HwMLOgb5O+a3KxfWapPQ==}
@@ -33302,6 +33997,9 @@ packages:
   secure-json-parse@2.7.0:
     resolution: {integrity: sha512-6aU+Rwsezw7VR8/nyvKTx8QpWH9FrcYiXXlqC4z5d5XQBDRqtbfsRjnwGyqbi3gddNtWHuEk9OANUotL26qKUw==}
 
+  seedrandom@3.0.5:
+    resolution: {integrity: sha512-8OwmbklUNzwezjGInmZ+2clQmExQPvomqjL7LFqOYqtmuxRgQYqOD3mHaU+MvZn5FLUeVxVfQjwLZW/n/JFuqg==}
+
   semver@6.3.1:
     resolution: {integrity: sha512-BR7VvDCVHO+q2xBEWskxS6DJE1qRnb7DxzUrogb71CWoSficBxYsiAGd+Kl0mmq/MprG9yArRkyrQxTO6XjMzA==}
     hasBin: true
@@ -33560,6 +34258,9 @@ packages:
   thread-stream@3.2.0:
     resolution: {integrity: sha512-zLBvqpwr4Esa0kRjcrzGU6zL25lePWaCLMx0RQFrmteozIfeNdaMLpG5U7PeHzvlFkAWaRKA9/KVW4F60iB+qw==}
 
+  tiny-emitter@2.1.0:
+    resolution: {integrity: sha512-NB6Dk1A9xgQPMoGqC5CVXn123gWyte215ONT5Pp5a0yt4nlEoO1ZWeCwpncaekPHXO60i47ihFnZPiRPjRMq4Q==}
+
   tiny-invariant@1.3.3:
     resolution: {integrity: sha512-+FbBPE1o9QAYvviau/qC5SE3caw21q3xkvWKBtja5vgqOWIHHJ3ioaq1VPfn/Szqctz2bU/oYeKd9/z5BL+PVg==}
 
@@ -33673,6 +34374,10 @@ packages:
   type-is@1.6.18:
     resolution: {integrity: sha512-TkRKr9sUTxEH8MdfuCSP7VizJyzRNMjj2J2do2Jr3Kym598JVdEksuzPQCnlFPW4ky9Q+iA+ma9BGm06XQBy8g==}
     engines: {node: '>= 0.6'}
+
+  typed-function@4.2.2:
+    resolution: {integrity: sha512-VwaXim9Gp1bngi/q3do8hgttYn2uC3MoT/gfuMWylnj1IeZBUAyPddHZlo1K05BDoj8DYPpMdiHqH1dDYdJf2A==}
+    engines: {node: '>= 18'}
 
   typedarray@0.0.6:
     resolution: {integrity: sha512-/aCDEGatGvZ2BIk+HmLf4ifCJFwvKFNb9/JeZPMulfgFracn9QFcAf5GO8B/mweUjSoblS5In0cWhqpfs/5PQA==}
@@ -37317,6 +38022,8 @@ snapshots:
 
   commander@12.1.0: {}
 
+  complex.js@2.4.3: {}
+
   component-emitter@1.3.1: {}
 
   concat-map@0.0.1: {}
@@ -37475,6 +38182,8 @@ snapshots:
 
   decimal.js-light@2.5.1: {}
 
+  decimal.js@10.6.0: {}
+
   dedent@1.7.2: {}
 
   deep-is@0.1.4: {}
@@ -37632,6 +38341,8 @@ snapshots:
   escalade@3.2.0: {}
 
   escape-html@1.0.3: {}
+
+  escape-latex@1.2.0: {}
 
   escape-string-regexp@2.0.0: {}
 
@@ -38122,6 +38833,8 @@ snapshots:
       '@isaacs/cliui': 8.0.2
     optionalDependencies:
       '@pkgjs/parseargs': 0.11.0
+
+  javascript-natural-sort@0.7.1: {}
 
   jest-changed-files@30.4.1:
     dependencies:
@@ -38645,6 +39358,18 @@ snapshots:
       tmpl: 1.0.5
 
   math-intrinsics@1.1.0: {}
+
+  mathjs@15.2.0:
+    dependencies:
+      '@babel/runtime': 7.29.7
+      complex.js: 2.4.3
+      decimal.js: 10.6.0
+      escape-latex: 1.2.0
+      fraction.js: 5.3.4
+      javascript-natural-sort: 0.7.1
+      seedrandom: 3.0.5
+      tiny-emitter: 2.1.0
+      typed-function: 4.2.2
 
   media-typer@0.3.0: {}
 
@@ -39271,6 +39996,8 @@ snapshots:
 
   secure-json-parse@2.7.0: {}
 
+  seedrandom@3.0.5: {}
+
   semver@6.3.1: {}
 
   semver@7.6.3: {}
@@ -39592,6 +40319,8 @@ snapshots:
     dependencies:
       real-require: 0.2.0
 
+  tiny-emitter@2.1.0: {}
+
   tiny-invariant@1.3.3: {}
 
   tinyglobby@0.2.17:
@@ -39692,6 +40421,8 @@ snapshots:
     dependencies:
       media-typer: 0.3.0
       mime-types: 2.1.35
+
+  typed-function@4.2.2: {}
 
   typedarray@0.0.6: {}
 

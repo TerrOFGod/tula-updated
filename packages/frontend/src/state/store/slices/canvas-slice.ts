@@ -12,6 +12,9 @@ export interface CanvasSlice {
 
   setSimulationScreenToFlowPosition: (fn: ScreenToFlowPosition | null) => void;
   setSimulationAddNode: (fn: ((struct: StructType, pos: XYPosition) => void) | null) => void;
+
+  hoveredTriggerTargetId: string | null;
+  setHoveredTriggerTargetId: (id: string | null) => void;
 }
 
 export const createCanvasSlice: StateCreator<CanvasSlice> = (set) => ({
@@ -20,4 +23,7 @@ export const createCanvasSlice: StateCreator<CanvasSlice> = (set) => ({
 
   setSimulationScreenToFlowPosition: (fn) => set({ simulationScreenToFlowPosition: fn }),
   setSimulationAddNode: (fn) => set({ simulationAddNode: fn }),
+
+  hoveredTriggerTargetId: null,
+  setHoveredTriggerTargetId: (id) => set({ hoveredTriggerTargetId: id }),
 });

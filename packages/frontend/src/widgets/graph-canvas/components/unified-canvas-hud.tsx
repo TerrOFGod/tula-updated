@@ -33,14 +33,14 @@ import {
 import { useLocale } from '@/shared/i18n/locale-context';
 
 interface UnifiedCanvasHudProps {
-  isEraserActive: boolean;
-  setIsEraserActive: (active: boolean) => void;
+  canvasMode: 'pan' | 'select' | 'eraser';
+  setCanvasMode: (mode: 'pan' | 'select' | 'eraser') => void;
   className?: string;
 }
 
 export const UnifiedCanvasHud = ({
-  isEraserActive,
-  setIsEraserActive,
+  canvasMode,
+  setCanvasMode,
   className,
 }: UnifiedCanvasHudProps) => {
   const { start, stop, step, reset, isRunning, isAnimating } = useSimulation();
@@ -138,26 +138,34 @@ export const UnifiedCanvasHud = ({
             {/* Canvas Mode Toggle */}
             <Tooltip>
               <TooltipTrigger asChild>
-                <div className="flex items-center gap-2 ml-1">
-                  <Switch
-                    id="hud-canvas-mode"
-                    checked={isEraserActive}
-                    onCheckedChange={setIsEraserActive}
-                    className="data-[state=checked]:bg-red-500"
-                  />
-                  <Label htmlFor="hud-canvas-mode" className="flex items-center gap-1.5 cursor-pointer text-xs font-semibold text-neutral-700 select-none">
-                    {isEraserActive ? (
-                      <>
-                        <Eraser className="h-3.5 w-3.5 text-red-500 animate-pulse" />
-                        <span>{t("eraser")}</span>
-                      </>
-                    ) : (
-                      <>
-                        <MousePointerClick className="h-3.5 w-3.5 text-indigo-600" />
-                        <span>{t("select")}</span>
-                      </>
-                    )}
-                  </Label>
+                <div className="flex items-center gap-1 ml-2 bg-neutral-100 p-1 rounded-md">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className={cn("h-7 px-2 text-xs", canvasMode === 'pan' ? "bg-white shadow-sm text-indigo-700" : "text-neutral-500 hover:text-neutral-700")}
+                    onClick={() => setCanvasMode('pan')}
+                  >
+                    <MousePointerClick className="h-3.5 w-3.5 mr-1" />
+                    {t("pan")}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className={cn("h-7 px-2 text-xs", canvasMode === 'select' ? "bg-white shadow-sm text-amber-700" : "text-neutral-500 hover:text-neutral-700")}
+                    onClick={() => setCanvasMode('select')}
+                  >
+                    <div className="border border-dashed border-current h-3.5 w-3.5 mr-1 rounded-[2px]" />
+                    {t("select")}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className={cn("h-7 px-2 text-xs", canvasMode === 'eraser' ? "bg-white shadow-sm text-red-600 animate-pulse" : "text-neutral-500 hover:text-neutral-700")}
+                    onClick={() => setCanvasMode('eraser')}
+                  >
+                    <Eraser className="h-3.5 w-3.5 mr-1" />
+                    {t("eraser")}
+                  </Button>
                 </div>
               </TooltipTrigger>
               <TooltipContent side="bottom" className="text-xs">

@@ -38,7 +38,11 @@ export const NodeShell: React.FC<NodeShellProps> = ({
     dotColor = allSatisfied ? "bg-emerald-500" : "bg-red-500";
   }
 
-  const activeHighlight = isNextMicroStep ? "ring-4 ring-indigo-500 ring-offset-2 animate-pulse shadow-[0_0_15px_rgba(99,102,241,0.5)] z-50 scale-105" : "";
+  const hoveredTargetId = useStore(s => s.hoveredTriggerTargetId);
+
+  const activeHighlight = isNextMicroStep ? "ring-4 ring-indigo-500 ring-offset-2 animate-pulse shadow-[0_0_15px_rgba(99,102,241,0.5)] z-50 scale-105" 
+                        : (hoveredTargetId === nodeId) ? "ring-4 ring-yellow-400 ring-offset-2 shadow-[0_0_15px_rgba(250,204,21,0.5)] z-50 scale-105 transition-all duration-200" 
+                        : "";
 
   const heatmapStyle: React.CSSProperties = {};
   if (simTraceFreq !== undefined && !isSimulating) {

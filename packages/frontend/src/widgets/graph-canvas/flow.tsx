@@ -10,6 +10,7 @@ import {
   ReactFlowProvider,
   XYPosition,
   ConnectionMode,
+  SelectionMode,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 
@@ -61,7 +62,8 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
 
   const { addNode } = useNodeActions();
 
-  const [isEraserActive, setIsEraserActive] = useState(false);
+  const [canvasMode, setCanvasMode] = useState<'pan' | 'select' | 'eraser'>('pan');
+  const isEraserActive = canvasMode === 'eraser';
 
   const { screenToFlowPosition } = useReactFlow();
 
@@ -84,6 +86,7 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
 
   const topKPaths = useStore(s => s.topKPaths);
   const isSimulating = useStore(s => s.isSimulating);
+  const hoveredTargetId = useStore(s => s.hoveredTriggerTargetId);
 
   const displayedEdges = useMemo(() => {
     if (isSimulating || !topKPaths || topKPaths.length === 0) {
@@ -162,11 +165,13 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
                     <div className="flex items-center gap-3">
                       <div className={cn(
                         "hidden sm:inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold border transition-colors duration-300",
-                        isEraserActive
+                        canvasMode === 'eraser'
                           ? "bg-red-50 text-red-700 border-red-200/60"
+                          : canvasMode === 'select'
+                          ? "bg-amber-50 text-amber-700 border-amber-200/60"
                           : "bg-indigo-50 text-indigo-700 border-indigo-200/60"
                       )}>
-                        {isEraserActive ? "Eraser Mode" : "Selection Mode"}
+                        {canvasMode === 'eraser' ? "Eraser Mode" : canvasMode === 'select' ? "Selection Mode" : "Pan Mode"}
                       </div>
                       <RightSidebarTrigger />
                     </div>
@@ -186,6 +191,9 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
                         defaultEdgeOptions={defaultEdgeOptions}
                         onNodeDoubleClick={handleNodeDoubleClick}
                         onDragOver={(event) => event.preventDefault()}
+                        panOnDrag={canvasMode !== 'select'}
+                        selectionOnDrag={canvasMode === 'select'}
+                        selectionMode={SelectionMode.Partial}
                       >
                         <Background
                           color="white"
@@ -199,6 +207,7 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
                           maskStrokeColor="#cbd5e1"
                           maskStrokeWidth={2}
                           nodeColor={nodeColor}
+                          nodeClassName={(n) => n.id === hoveredTargetId ? '!fill-yellow-400 !stroke-yellow-500 animate-pulse' : ''}
                           nodeStrokeWidth={3}
                           zoomable
                           pannable
@@ -217,8 +226,8 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
 
                         {isEraserActive && <Eraser />}
                         <UnifiedCanvasHud
-                          isEraserActive={isEraserActive}
-                          setIsEraserActive={setIsEraserActive}
+                          canvasMode={canvasMode}
+                          setCanvasMode={setCanvasMode}
                         />
                       </ReactFlow>
                     </div>

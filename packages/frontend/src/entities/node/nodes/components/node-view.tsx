@@ -6,10 +6,11 @@ import { NodeContent } from "./node-content";
 import { NodeMenu, useContextMenu } from "./node-menu";
 import { useNodeController } from "../hooks/use-node-controller";
 import { NodeToolbars } from "./node-toolbars";
-import { StructType } from '@tula/shared-types';
 import { useStore } from "@/state/store/store";
+import { useReactFlow } from "@xyflow/react";
+import { Target } from "lucide-react";
 import { useNodeEditor } from "@/entities/node/context/node-editor-context";
-
+import { StructType } from "@tula/shared-types";
 interface NodeViewProps {
   node: AnyNode;
   selected: boolean;
@@ -41,9 +42,19 @@ export const NodeView: React.FC<NodeViewProps> = ({
   const triggerEventId = node.data.triggerEvent as string | undefined;
   const targetSourceId = (node.data.targetSourceId as string) || triggerEventId;
   const targetNode = useStore((state) => targetSourceId ? state.nodes.find(n => n.id === targetSourceId) : undefined);
-  
   const endProb = useStore(s => s.endProbabilities?.[node.id]);
   const isSimulating = useStore(s => s.isSimulating);
+  const setHoveredTriggerTargetId = useStore(s => s.setHoveredTriggerTargetId);
+  const { setCenter, getNode } = useReactFlow();
+
+  const handleTargetClick = useCallback((e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!targetSourceId) return;
+    const tNode = getNode(targetSourceId);
+    if (tNode) {
+      setCenter(tNode.position.x + (tNode.measured?.width || 0) / 2, tNode.position.y + (tNode.measured?.height || 0) / 2, { zoom: 1.5, duration: 800 });
+    }
+  }, [targetSourceId, getNode, setCenter]);
 
   const renderExtraInfo = () => {
     const data = node.data;
@@ -104,7 +115,18 @@ const showSource = showSourceOverride ?? (struct !== StructType.End && struct !=
   const shouldShowLabel = node.type === 'poolNode' || node.type === 'referenceNode';
 
   return (
-    <div onDoubleClick={handleEdit} onContextMenu={menu.open}>
+    <div onDoubleClick={handleEdit} onContextMenu={menu.open} className="relative">
+      {struct === StructType.Trigger && targetSourceId && (
+        <button
+          className="absolute -top-2 -right-2 z-50 bg-indigo-100 hover:bg-indigo-500 text-indigo-500 hover:text-white border border-indigo-200 rounded-full p-1 cursor-pointer transition-all shadow-sm"
+          onMouseEnter={() => setHoveredTriggerTargetId(targetSourceId)}
+          onMouseLeave={() => setHoveredTriggerTargetId(null)}
+          onClick={handleTargetClick}
+          title="Locate Target"
+        >
+          <Target className="w-3 h-3" />
+        </button>
+      )}
       <NodeShell
         nodeId={node.id}
         struct={struct}
