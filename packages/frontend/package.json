@@ -33,6 +33,7 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "dagre": "^0.8.5",
+    "elkjs": "^0.12.0",
     "lucide-react": "^0.469.0",
     "mathjs": "^15.2.0",
     "nanoid": "^3.3.7",

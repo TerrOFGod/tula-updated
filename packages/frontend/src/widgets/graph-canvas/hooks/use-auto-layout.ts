@@ -1,65 +1,60 @@
 import { useCallback } from "react";
-import dagre from "dagre";
 import { useStore } from "@/state/store/store";
+import { authenticatedFetch } from "@/infrastructure/api/api-client";
 
 export const useAutoLayout = () => {
   const nodes = useStore((state) => state.nodes);
   const edges = useStore((state) => state.edges);
   const updateNodes = useStore((state) => state.updateNodes);
 
-  const applyLayout = useCallback((direction: "TB" | "LR" = "LR") => {
-    const dagreGraph = new dagre.graphlib.Graph();
-    dagreGraph.setDefaultEdgeLabel(() => ({}));
+  const applyLayout = useCallback(async () => {
+    const topLevelNodes = nodes.filter(n => !n.parentId && n.type !== 'group');
+    
+    const elkEdges = edges.map(e => ({
+      id: e.id,
+      sources: [e.source],
+      targets: [e.target]
+    }));
 
-    // Configure the layout algorithm
-    dagreGraph.setGraph({ 
-      rankdir: direction,
-      nodesep: 50,
-      edgesep: 10,
-      ranksep: 100,
-    });
+    const elkChildren = topLevelNodes.map(node => ({
+      id: node.id,
+      width: node.width ?? 180,
+      height: node.height ?? 80,
+    }));
 
-    // We only layout top-level nodes (no parentId)
-    const topLevelNodes = nodes.filter(n => !n.parentId);
+    const graph = {
+      id: "root",
+      layoutOptions: { 
+        'elk.algorithm': 'layered',
+        'elk.direction': 'RIGHT',
+        'elk.edgeRouting': 'POLYLINE',
+        'elk.layered.crossingMinimization.strategy': 'LAYER_SWEEP',
+        'elk.spacing.nodeNode': '60',
+        'elk.layered.spacing.nodeNodeBetweenLayers': '120',
+        'elk.padding': '[top=50,left=50,bottom=50,right=50]'
+      },
+      children: elkChildren,
+      edges: elkEdges
+    };
 
-    // Add nodes to dagre
-    topLevelNodes.forEach((node) => {
-      // Assuming a default width and height if not provided. React flow node width/height is usually dynamic, 
-      // but we can approximate it (150x80) for layouting purposes.
-      dagreGraph.setNode(node.id, { 
-        width: node.width ?? 180, 
-        height: node.height ?? 80 
-      });
-    });
+    try {
+      const ELK = (await import('elkjs/lib/elk.bundled.js')).default;
+      const elk = new ELK();
+      const layout = await elk.layout(graph);
 
-    // Add edges to dagre (only between top-level nodes)
-    const topLevelNodeIds = new Set(topLevelNodes.map(n => n.id));
-    edges.forEach((edge) => {
-      if (topLevelNodeIds.has(edge.source) && topLevelNodeIds.has(edge.target)) {
-        dagreGraph.setEdge(edge.source, edge.target);
-      }
-    });
-
-    // Calculate layout
-    dagre.layout(dagreGraph);
-
-    // Extract new positions
-    const updates = topLevelNodes.map((node) => {
-      const nodeWithPosition = dagreGraph.node(node.id);
+      const updates: any[] = [];
       
-      // Dagre returns the center point of the node. 
-      // React Flow expects the top-left coordinate.
-      return {
-        id: node.id,
-        position: {
-          x: nodeWithPosition.x - (node.width ?? 180) / 2,
-          y: nodeWithPosition.y - (node.height ?? 80) / 2,
-        }
-      };
-    });
+      layout.children?.forEach(child => {
+        updates.push({
+          id: child.id,
+          position: { x: child.x || 0, y: child.y || 0 }
+        });
+      });
 
-    // Update nodes in Zustand store
-    updateNodes(updates);
+      updateNodes(updates);
+    } catch (err) {
+      console.error("ELK layout failed", err);
+    }
   }, [nodes, edges, updateNodes]);
 
   return { applyLayout };

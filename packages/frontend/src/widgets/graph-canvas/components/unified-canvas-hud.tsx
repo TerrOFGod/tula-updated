@@ -124,7 +124,7 @@ export const UnifiedCanvasHud = ({
                 <Button
                   variant="ghost"
                   size="icon"
-                  onClick={() => applyLayout("LR")}
+                  onClick={() => applyLayout()}
                   className="h-8 w-8 rounded-full hover:bg-indigo-50 hover:text-indigo-600"
                 >
                   <Wand2 className="h-4 w-4" />

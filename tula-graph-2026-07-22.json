@@ -1,0 +1,2905 @@
+{
+  "nodes": [
+    {
+      "id": "VrwbGL0rUxd5pYMkkWfgg",
+      "type": "poolNode",
+      "data": {
+        "name": "START_ROUND_HH",
+        "type": "int",
+        "const": false,
+        "label": "0",
+        "range": [
+          0,
+          100
+        ],
+        "value": 0,
+        "struct": "Pool",
+        "listType": "",
+        "maxItems": 5,
+        "position": {
+          "x": 894.7801022994929,
+          "y": 738.492194028249
+        },
+        "enumValues": [],
+        "initialValue": 0
+      },
+      "position": {
+        "x": 894.7801022994929,
+        "y": 738.492194028249
+      },
+      "measured": {
+        "width": 110,
+        "height": 73
+      }
+    },
+    {
+      "id": "8ezPLAO4qhY6QWcT2OW-X",
+      "type": "consumerNode",
+      "data": {
+        "name": "",
+        "label": "0",
+        "struct": "Consumer",
+        "position": {
+          "x": 1108.9870276477031,
+          "y": 608.5098612046904
+        }
+      },
+      "position": {
+        "x": 1108.9870276477031,
+        "y": 608.5098612046904
+      },
+      "measured": {
+        "width": 110,
+        "height": 64
+      }
+    },
+    {
+      "id": "IO_Z4Ld4BrnsHHpN3ZeY1",
+      "type": "consumerNode",
+      "data": {
+        "name": "",
+        "label": "0",
+        "struct": "Consumer",
+        "position": {
+          "x": 1108.8446456731788,
+          "y": 224.9854111012115
+        }
+      },
+      "position": {
+        "x": 1108.8446456731788,
+        "y": 224.9854111012115
+      },
+      "measured": {
+        "width": 110,
+        "height": 64
+      }
+    },
+    {
+      "id": "zd74TqZXHo5Bds4LmiPx2",
+      "type": "consumerNode",
+      "data": {
+        "name": "",
+        "label": "0",
+        "struct": "Consumer",
+        "position": {
+          "x": 1103.0679490529553,
+          "y": 412.1311192540672
+        }
+      },
+      "position": {
+        "x": 1103.0679490529553,
+        "y": 412.1311192540672
+      },
+      "measured": {
+        "width": 110,
+        "height": 64
+      }
+    },
+    {
+      "id": "_aNx5a7Rsqjt45gApTMIm",
+      "type": "consumerNode",
+      "data": {
+        "name": "",
+        "label": "0",
+        "struct": "Consumer",
+        "position": {
+          "x": 1107.5888248610981,
+          "y": 790.351344572517
+        }
+      },
+      "position": {
+        "x": 1107.5888248610981,
+        "y": 790.351344572517
+      },
+      "measured": {
+        "width": 110,
+        "height": 64
+      }
+    },
+    {
+      "id": "9Q6AeMPYdWR2dJI39SceS",
+      "type": "poolNode",
+      "data": {
+        "name": "CHECK_TRIALS",
+        "type": "int",
+        "const": false,
+        "label": "0",
+        "range": [
+          0,
+          100
+        ],
+        "value": 0,
+        "struct": "Pool",
+        "listType": "",
+        "maxItems": 5,
+        "position": {
+          "x": 280,
+          "y": 325
+        },
+        "enumValues": [],
+        "initialValue": 0
+      },
+      "position": {
+        "x": 280,
+        "y": 325
+      },
+      "measured": {
+        "width": 110,
+        "height": 73
+      }
+    },
+    {
+      "id": "-cliZSQhDAlgbI7gzAX7E",
+      "type": "poolNode",
+      "data": {
+        "name": "START_ROUND_IH",
+        "type": "int",
+        "const": false,
+        "label": "0",
+        "range": [
+          0,
+          100
+        ],
+        "value": 0,
+        "struct": "Pool",
+        "listType": "",
+        "maxItems": 5,
+        "position": {
+          "x": 895.3690910335704,
+          "y": 367.32062079975293
+        },
+        "enumValues": [],
+        "initialValue": 0
+      },
+      "position": {
+        "x": 895.3690910335704,
+        "y": 367.32062079975293
+      },
+      "measured": {
+        "width": 110,
+        "height": 73
+      }
+    },
+    {
+      "id": "dViWn_zTjblCj3fc_jxms",
+      "type": "poolNode",
+      "data": {
+        "name": "",
+        "type": "int",
+        "const": false,
+        "label": "0",
+        "range": [
+          0,
+          100
+        ],
+        "value": 0,
+        "struct": "Pool",
+        "listType": "",
+        "maxItems": 5,
+        "position": {
+          "x": -52.18941622101924,
+          "y": 1414.3063202157834
+        },
+        "enumValues": [],
+        "initialValue": 0
+      },
+      "position": {
+        "x": -52.18941622101924,
+        "y": 1414.3063202157834
+      },
+      "measured": {
+        "width": 110,
+        "height": 73
+      }
+    },
+    {
+      "id": "fo0pSi1HHuMUM-49-bF0n",
+      "type": "poolNode",
+      "data": {
+        "name": "",
+        "type": "int",
+        "const": false,
+        "label": "0",
+        "range": [
+          0,
+          100
+        ],
+        "value": 0,
+        "struct": "Pool",
+        "listType": "",
+        "maxItems": 5,
+        "position": {
+          "x": -48.76588717295536,
+          "y": 2451.9892495823156
+        },
+        "enumValues": [],
+        "initialValue": 0
+      },
+      "position": {
+        "x": -48.76588717295536,
+        "y": 2451.9892495823156
+      },
+      "measured": {
+        "width": 110,
+        "height": 73
+      }
+    },
+    {
+      "id": "XpJEghw5z6L2o_WUCTmAG",
+      "type": "poolNode",
+      "data": {
+        "name": "SIG_ACQUIRE_B",
+        "type": "int",
+        "const": false,
+        "label": "0",
+        "range": [
+          0,
+          100
+        ],
+        "value": 0,
+        "struct": "Pool",
+        "listType": "",
+        "maxItems": 5,
+        "position": {
+          "x": 1622.6926971536436,
+          "y": 1563.8509656688125
+        },
+        "enumValues": [],
+        "initialValue": 0
+      },
+      "position": {
+        "x": 1622.6926971536436,
+        "y": 1563.8509656688125
+      },
+      "measured": {
+        "width": 110,
+        "height": 73
+      }
+    },
+    {
+      "id": "b7_3VViC9eie8WqVly20Q",
+      "type": "consumerNode",
+      "data": {
+        "name": "",
+        "label": "0",
+        "struct": "Consumer",
+        "position": {
+          "x": 1616.149858601867,
+          "y": 1353.6191160986775
+        }
+      },
+      "position": {
+        "x": 1616.149858601867,
+        "y": 1353.6191160986775
+      },
+      "measured": {
+        "width": 110,
+        "height": 64
+      }
+    },
+    {
+      "id": "0bWg9WbO92upZNrQgDEYA",
+      "type": "consumerNode",
+      "data": {
+        "name": "",
+        "label": "0",
+        "struct": "Consumer",
+        "position": {
+          "x": 1621.0792082971823,
+          "y": 1460.2827363815786
+        }
+      },
+      "position": {
+        "x": 1621.0792082971823,
+        "y": 1460.2827363815786
+      },
+      "measured": {
+        "width": 110,
+        "height": 64
+      }
+    },
+    {
+      "id": "16HX-7xhKUVlSQiKPOLlV",
+      "type": "sourceNode",
+      "data": {
+        "name": "IDLE_A_Source",
+        "label": "0",
+        "struct": "Source",
+        "position": {
+          "x": -36.81175143127717,
+          "y": 1281.913560320931
+        },
+        "triggerEvent": "",
+        "distributionType": "deterministic"
+      },
+      "position": {
+        "x": -36.81175143127717,
+        "y": 1281.913560320931
+      },
+      "measured": {
+        "width": 110,
+        "height": 65
+      }
+    },
+    {
+      "id": "xZSr8_HEB2x75a5kiIsgO",
+      "type": "gateNode",
+      "data": {
+        "name": "DECIDE_REQ_B",
+        "label": "0",
+        "struct": "Gate",
+        "gateType": "deterministic",
+        "position": {
+          "x": -653.7480016002606,
+          "y": 1639.6181799880496
+        }
+      },
+      "position": {
+        "x": -653.7480016002606,
+        "y": 1639.6181799880496
+      },
+      "measured": {
+        "width": 110,
+        "height": 65
+      }
+    },
+    {
+      "id": "IQbzg5-5CgzG53C4VljtW",
+      "type": "triggerNode",
+      "data": {
+        "name": "IDLE_B_Trigger",
+        "label": "0",
+        "struct": "Trigger",
+        "position": {
+          "x": -886.3177776153618,
+          "y": 1550.2394380374262
+        },
+        "triggerEvent": "VnMk3yti5wpv_LjnCPaJk"
+      },
+      "position": {
+        "x": -886.3177776153618,
+        "y": 1550.2394380374262
+      },
+      "measured": {
+        "width": 114,
+        "height": 65
+      }
+    },
+    {
+      "id": "nVA6gf7efCFV-3Vb3kGLB",
+      "type": "consumerNode",
+      "data": {
+        "name": "",
+        "label": "0",
+        "struct": "Consumer",
+        "position": {
+          "x": 1617.7182241187281,
+          "y": 1250.092226849498
+        }
+      },
+      "position": {
+        "x": 1615.7182241187281,
+        "y": 1248.092226849498
+      },
+      "measured": {
+        "width": 110,
+        "height": 64
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "WYJKmq1KS8m3nePsnoLCT",
+      "type": "poolNode",
+      "data": {
+        "name": "START_ROUND_HI",
+        "type": "int",
+        "const": false,
+        "label": "0",
+        "range": [
+          0,
+          100
+        ],
+        "value": 0,
+        "struct": "Pool",
+        "listType": "",
+        "maxItems": 5,
+        "position": {
+          "x": 916.9678101856385,
+          "y": 169.52446334354846
+        },
+        "enumValues": [],
+        "initialValue": 0
+      },
+      "position": {
+        "x": 916.9678101856385,
+        "y": 169.52446334354846
+      },
+      "measured": {
+        "width": 110,
+        "height": 73
+      }
+    },
+    {
+      "id": "R440V300t0bWJa77_wgUD",
+      "type": "triggerNode",
+      "data": {
+        "name": "ROUND_IH_Trigger",
+        "label": "0",
+        "struct": "Trigger",
+        "position": {
+          "x": 1096.9190785947474,
+          "y": 310.47247183519374
+        },
+        "triggerEvent": "0oCKRMano4rndsQ_6Budg"
+      },
+      "position": {
+        "x": 1096.9190785947474,
+        "y": 310.47247183519374
+      },
+      "measured": {
+        "width": 132,
+        "height": 65
+      }
+    },
+    {
+      "id": "r-pjcimUJICD1Rvq6jnxl",
+      "type": "poolNode",
+      "data": {
+        "name": "RESOURCE_POOL",
+        "type": "int",
+        "const": false,
+        "label": "2",
+        "range": [
+          0,
+          100
+        ],
+        "value": 2,
+        "struct": "Pool",
+        "listType": "",
+        "maxItems": 5,
+        "position": {
+          "x": 582,
+          "y": 1.5
+        },
+        "enumValues": [],
+        "initialValue": 2
+      },
+      "position": {
+        "x": 582,
+        "y": 1.5
+      },
+      "measured": {
+        "width": 110,
+        "height": 73
+      }
+    },
+    {
+      "id": "QolgCMlfZyhjV_5LzpBDn",
+      "type": "poolNode",
+      "data": {
+        "name": "B_HOLDING_POOL",
+        "type": "int",
+        "const": false,
+        "label": "0",
+        "range": [
+          0,
+          100
+        ],
+        "value": 0,
+        "struct": "Pool",
+        "listType": "",
+        "maxItems": 5,
+        "position": {
+          "x": 581.3993073818488,
+          "y": 238.4621736478905
+        },
+        "enumValues": [],
+        "initialValue": 0
+      },
+      "position": {
+        "x": 581.3993073818488,
+        "y": 238.4621736478905
+      },
+      "measured": {
+        "width": 110,
+        "height": 73
+      }
+    },
+    {
+      "id": "-gsml_FLitZVYoEWjLxEW",
+      "type": "sourceNode",
+      "data": {
+        "name": "END_ROUND_Source",
+        "label": "0",
+        "struct": "Source",
+        "position": {
+          "x": -211.99999999999997,
+          "y": 330
+        },
+        "triggerEvent": "",
+        "distributionType": "deterministic"
+      },
+      "position": {
+        "x": -211.99999999999997,
+        "y": 330
+      },
+      "measured": {
+        "width": 110,
+        "height": 65
+      }
+    },
+    {
+      "id": "awx2IYBKBic9iE4nq5u-v",
+      "type": "triggerNode",
+      "data": {
+        "name": "ROUND_HH_Trigger",
+        "label": "0",
+        "struct": "Trigger",
+        "position": {
+          "x": 1097.0355954936308,
+          "y": 687.3851461902821
+        },
+        "triggerEvent": "eg-m2S9Ef_LenFlOCWfBw"
+      },
+      "position": {
+        "x": 1097.0355954936308,
+        "y": 687.3851461902821
+      },
+      "measured": {
+        "width": 136,
+        "height": 65
+      }
+    },
+    {
+      "id": "KlwyAIfoG37Zar663QwLJ",
+      "type": "consumerNode",
+      "data": {
+        "name": "",
+        "label": "0",
+        "struct": "Consumer",
+        "position": {
+          "x": 46.84788760748569,
+          "y": 21.93213519107003
+        }
+      },
+      "position": {
+        "x": 46.84788760748569,
+        "y": 21.93213519107003
+      },
+      "measured": {
+        "width": 110,
+        "height": 64
+      }
+    },
+    {
+      "id": "Zr_p9iFve7UzEFNv9eh90",
+      "type": "triggerNode",
+      "data": {
+        "name": "Idle_A_Trigger",
+        "label": "0",
+        "struct": "Trigger",
+        "position": {
+          "x": -1816.2956846353648,
+          "y": 925.0628662660415
+        },
+        "triggerEvent": "16HX-7xhKUVlSQiKPOLlV"
+      },
+      "position": {
+        "x": -1816.2956846353648,
+        "y": 925.0628662660415
+      },
+      "measured": {
+        "width": 114,
+        "height": 65
+      }
+    },
+    {
+      "id": "XcM344wrklRdxJ9T2RuDf",
+      "type": "poolNode",
+      "data": {
+        "name": "SIG_ACQUIRE_A",
+        "type": "int",
+        "const": false,
+        "label": "0",
+        "range": [
+          0,
+          100
+        ],
+        "value": 0,
+        "struct": "Pool",
+        "listType": "",
+        "maxItems": 5,
+        "position": {
+          "x": 371.3139552030202,
+          "y": 2445.394628491268
+        },
+        "enumValues": [],
+        "initialValue": 0
+      },
+      "position": {
+        "x": 371.3139552030202,
+        "y": 2445.394628491268
+      },
+      "measured": {
+        "width": 110,
+        "height": 73
+      }
+    },
+    {
+      "id": "QZHt7KreLDsY56Ae0mmor",
+      "type": "triggerNode",
+      "data": {
+        "name": "BLOCKED_A_Trigger",
+        "label": "0",
+        "struct": "Trigger",
+        "position": {
+          "x": -1503.3269653740363,
+          "y": 1165.3829944555305
+        },
+        "triggerEvent": "yorLZS5gcjTb98KA2dT1T"
+      },
+      "position": {
+        "x": -1503.3269653740363,
+        "y": 1165.3829944555305
+      },
+      "measured": {
+        "width": 140,
+        "height": 65
+      }
+    },
+    {
+      "id": "yorLZS5gcjTb98KA2dT1T",
+      "type": "sourceNode",
+      "data": {
+        "name": "BLOCKED_A_Source",
+        "label": "0",
+        "struct": "Source",
+        "position": {
+          "x": -56.63625248784027,
+          "y": 1552.4371906589427
+        },
+        "triggerEvent": "",
+        "distributionType": "deterministic"
+      },
+      "position": {
+        "x": -56.63625248784027,
+        "y": 1552.4371906589427
+      },
+      "measured": {
+        "width": 110,
+        "height": 65
+      }
+    },
+    {
+      "id": "So1YKQKeIH4Pzwy9lBVs8",
+      "type": "sourceNode",
+      "data": {
+        "name": "BLOCKED_B_Source",
+        "label": "0",
+        "struct": "Source",
+        "position": {
+          "x": 1862.524450103479,
+          "y": 1459.7411011265924
+        },
+        "triggerEvent": "",
+        "distributionType": "deterministic"
+      },
+      "position": {
+        "x": 1862.524450103479,
+        "y": 1459.7411011265924
+      },
+      "measured": {
+        "width": 110,
+        "height": 65
+      }
+    },
+    {
+      "id": "fYsKknRnHhoZOV6unut0I",
+      "type": "gateNode",
+      "data": {
+        "name": "DECIDE_REL_A",
+        "label": "0",
+        "struct": "Gate",
+        "gateType": "deterministic",
+        "position": {
+          "x": -2058,
+          "y": 761
+        }
+      },
+      "position": {
+        "x": -2058,
+        "y": 761
+      },
+      "measured": {
+        "width": 110,
+        "height": 65
+      }
+    },
+    {
+      "id": "v4O95fP7kGvze7YnSH6xi",
+      "type": "consumerNode",
+      "data": {
+        "name": "",
+        "label": "0",
+        "struct": "Consumer",
+        "position": {
+          "x": 563.4835944676677,
+          "y": 2450.9788361002065
+        }
+      },
+      "position": {
+        "x": 563.4835944676677,
+        "y": 2450.9788361002065
+      },
+      "measured": {
+        "width": 110,
+        "height": 64
+      }
+    },
+    {
+      "id": "xm6NmS7ka93eNETtR7fgt",
+      "type": "sourceNode",
+      "data": {
+        "name": "ACQUIRE_A_Source",
+        "label": "0",
+        "struct": "Source",
+        "position": {
+          "x": 151.071190987262,
+          "y": 2453.184381707814
+        },
+        "triggerEvent": "",
+        "distributionType": "deterministic"
+      },
+      "position": {
+        "x": 151.071190987262,
+        "y": 2453.184381707814
+      },
+      "measured": {
+        "width": 110,
+        "height": 65
+      }
+    },
+    {
+      "id": "dXiEzwq9sUnajWvn_FKCR",
+      "type": "triggerNode",
+      "data": {
+        "name": "RELEASE_B_Trigger",
+        "label": "0",
+        "struct": "Trigger",
+        "position": {
+          "x": 792.225892187811,
+          "y": 1814.677676563433
+        },
+        "triggerEvent": "484TdYEIqrFFkFJ5l0CmH"
+      },
+      "position": {
+        "x": 792.225892187811,
+        "y": 1814.677676563433
+      },
+      "measured": {
+        "width": 138,
+        "height": 65
+      }
+    },
+    {
+      "id": "U_Y-HB3bh23L95iVK2c9e",
+      "type": "poolNode",
+      "data": {
+        "name": "",
+        "type": "int",
+        "const": false,
+        "label": "0",
+        "range": [
+          0,
+          100
+        ],
+        "value": 0,
+        "struct": "Pool",
+        "listType": "",
+        "maxItems": 5,
+        "position": {
+          "x": -39.35364865989642,
+          "y": 1898.0665511768761
+        },
+        "enumValues": [],
+        "initialValue": 0
+      },
+      "position": {
+        "x": -39.35364865989642,
+        "y": 1898.0665511768761
+      },
+      "measured": {
+        "width": 110,
+        "height": 73
+      }
+    },
+    {
+      "id": "R2PRln1UHR9QBT9QnGtzA",
+      "type": "poolNode",
+      "data": {
+        "name": "",
+        "type": "int",
+        "const": false,
+        "label": "0",
+        "range": [
+          0,
+          100
+        ],
+        "value": 0,
+        "struct": "Pool",
+        "listType": "",
+        "maxItems": 5,
+        "position": {
+          "x": -42.47273977272965,
+          "y": 1668.0682238087238
+        },
+        "enumValues": [],
+        "initialValue": 0
+      },
+      "position": {
+        "x": -44.21384089932191,
+        "y": 1664.5860215555392
+      },
+      "measured": {
+        "width": 110,
+        "height": 73
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "_Oulb7j80QdgeCGH0Kekl",
+      "type": "triggerNode",
+      "data": {
+        "name": "KEEP_B_Trigger",
+        "label": "0",
+        "struct": "Trigger",
+        "position": {
+          "x": 801.2573253208318,
+          "y": 1509.4645708137996
+        },
+        "triggerEvent": "CRRs8D4dh7QYxE2NNcTQg"
+      },
+      "position": {
+        "x": 801.2573253208318,
+        "y": 1509.4645708137996
+      },
+      "measured": {
+        "width": 119,
+        "height": 65
+      }
+    },
+    {
+      "id": "CRRs8D4dh7QYxE2NNcTQg",
+      "type": "sourceNode",
+      "data": {
+        "name": "KEEP_B_Source",
+        "label": "0",
+        "struct": "Source",
+        "position": {
+          "x": 1855.9859319731859,
+          "y": 1246.3220635732796
+        },
+        "triggerEvent": "",
+        "distributionType": "deterministic"
+      },
+      "position": {
+        "x": 1855.9859319731859,
+        "y": 1246.3220635732796
+      },
+      "measured": {
+        "width": 110,
+        "height": 65
+      }
+    },
+    {
+      "id": "QqXmcsXjza0f3i3ra7asx",
+      "type": "sourceNode",
+      "data": {
+        "name": "ROUND_II_Source",
+        "label": "0",
+        "struct": "Source",
+        "position": {
+          "x": -2332,
+          "y": 1048.5
+        },
+        "triggerEvent": "",
+        "distributionType": "deterministic"
+      },
+      "position": {
+        "x": -2332,
+        "y": 1048.5
+      },
+      "measured": {
+        "width": 110,
+        "height": 65
+      }
+    },
+    {
+      "id": "q1JZVhiVl3VS_znwre8M2",
+      "type": "endNode",
+      "data": {
+        "name": "resource_exhausted",
+        "label": "0",
+        "struct": "End",
+        "endType": "lose",
+        "position": {
+          "x": 278.00000000000034,
+          "y": 633
+        }
+      },
+      "position": {
+        "x": 278.00000000000034,
+        "y": 614.5268892491795
+      },
+      "measured": {
+        "width": 110,
+        "height": 65
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "EY5QBjhv_fh1tYlpBwIzM",
+      "type": "triggerNode",
+      "data": {
+        "name": "ROUND_II_Trigger",
+        "label": "0",
+        "struct": "Trigger",
+        "position": {
+          "x": 1096.9937160435077,
+          "y": 511.33565791805023
+        },
+        "triggerEvent": "QqXmcsXjza0f3i3ra7asx"
+      },
+      "position": {
+        "x": 1096.9937160435077,
+        "y": 511.33565791805023
+      },
+      "measured": {
+        "width": 128,
+        "height": 65
+      }
+    },
+    {
+      "id": "Lt1na_1dC-HZ6Qz0z0hdY",
+      "type": "triggerNode",
+      "data": {
+        "name": "ROUND_HI_Trigger",
+        "label": "0",
+        "struct": "Trigger",
+        "position": {
+          "x": 1099.2944943670386,
+          "y": 121.65044930334884
+        },
+        "triggerEvent": "zrdkRP9ajZd1fIJqAGxJ7"
+      },
+      "position": {
+        "x": 1099.2944943670386,
+        "y": 121.65044930334884
+      },
+      "measured": {
+        "width": 132,
+        "height": 65
+      }
+    },
+    {
+      "id": "EeIxdVIbTUBBbkIDOKMhW",
+      "type": "poolNode",
+      "data": {
+        "name": "CHECK_A",
+        "type": "int",
+        "const": false,
+        "label": "0",
+        "range": [
+          0,
+          100
+        ],
+        "value": 0,
+        "struct": "Pool",
+        "listType": "",
+        "maxItems": 5,
+        "position": {
+          "x": -1818,
+          "y": 1037
+        },
+        "enumValues": [],
+        "initialValue": 0
+      },
+      "position": {
+        "x": -1818,
+        "y": 1037
+      },
+      "measured": {
+        "width": 110,
+        "height": 73
+      }
+    },
+    {
+      "id": "Fnha1A8l0Y9pI0SjmF5sL",
+      "type": "gateNode",
+      "data": {
+        "name": "DECIDE_REQ_A",
+        "label": "0",
+        "struct": "Gate",
+        "gateType": "deterministic",
+        "position": {
+          "x": -2064,
+          "y": 992
+        }
+      },
+      "position": {
+        "x": -2064,
+        "y": 992
+      },
+      "measured": {
+        "width": 110,
+        "height": 65
+      }
+    },
+    {
+      "id": "G4uWbsCilHj6QB_tno4Lt",
+      "type": "poolNode",
+      "data": {
+        "name": "SIG_RELEASE_B",
+        "type": "int",
+        "const": false,
+        "label": "0",
+        "range": [
+          0,
+          100
+        ],
+        "value": 0,
+        "struct": "Pool",
+        "listType": "",
+        "maxItems": 5,
+        "position": {
+          "x": 1625.6440450636899,
+          "y": 1674.9544259713737
+        },
+        "enumValues": [],
+        "initialValue": 0
+      },
+      "position": {
+        "x": 1625.6440450636899,
+        "y": 1674.9544259713737
+      },
+      "measured": {
+        "width": 110,
+        "height": 73
+      }
+    },
+    {
+      "id": "484TdYEIqrFFkFJ5l0CmH",
+      "type": "sourceNode",
+      "data": {
+        "name": "RELEASE_B_Source",
+        "label": "0",
+        "struct": "Source",
+        "position": {
+          "x": 1860.7638881409052,
+          "y": 1676.8865611624435
+        },
+        "triggerEvent": "",
+        "distributionType": "deterministic"
+      },
+      "position": {
+        "x": 1860.7638881409052,
+        "y": 1676.8865611624435
+      },
+      "measured": {
+        "width": 110,
+        "height": 65
+      }
+    },
+    {
+      "id": "0oCKRMano4rndsQ_6Budg",
+      "type": "sourceNode",
+      "data": {
+        "name": "ROUND_IH_Source",
+        "label": "0",
+        "struct": "Source",
+        "position": {
+          "x": -2328,
+          "y": 933
+        },
+        "triggerEvent": "",
+        "distributionType": "deterministic"
+      },
+      "position": {
+        "x": -2328,
+        "y": 933
+      },
+      "measured": {
+        "width": 110,
+        "height": 65
+      }
+    },
+    {
+      "id": "J4rnAlkvs6tfmYqZIfI6T",
+      "type": "triggerNode",
+      "data": {
+        "name": "RELEASE_A_Trigger",
+        "label": "0",
+        "struct": "Trigger",
+        "position": {
+          "x": -1825.685668669792,
+          "y": 811.0314331330209
+        },
+        "triggerEvent": "kGBQc7lGmptIpzku2_Vyl"
+      },
+      "position": {
+        "x": -1825.685668669792,
+        "y": 811.0314331330209
+      },
+      "measured": {
+        "width": 138,
+        "height": 65
+      }
+    },
+    {
+      "id": "m0-ZmrXBRxYcMBQPxcjp8",
+      "type": "consumerNode",
+      "data": {
+        "name": "",
+        "label": "0",
+        "struct": "Consumer",
+        "position": {
+          "x": 1379.4886064928437,
+          "y": 1680.9866952866728
+        }
+      },
+      "position": {
+        "x": 1379.4886064928437,
+        "y": 1680.9866952866728
+      },
+      "measured": {
+        "width": 110,
+        "height": 64
+      }
+    },
+    {
+      "id": "j3Umom6SJmCHOZ_CuAcmC",
+      "type": "triggerNode",
+      "data": {
+        "name": "ACQUIRE_A_Trigger",
+        "label": "0",
+        "struct": "Trigger",
+        "position": {
+          "x": -1520.4756637290332,
+          "y": 916.5074990453589
+        },
+        "triggerEvent": "xm6NmS7ka93eNETtR7fgt"
+      },
+      "position": {
+        "x": -1520.4756637290332,
+        "y": 916.5074990453589
+      },
+      "measured": {
+        "width": 137,
+        "height": 65
+      }
+    },
+    {
+      "id": "guDX2QV7veXxd4E4LkO3J",
+      "type": "sourceNode",
+      "data": {
+        "name": "KEEP_A_Source",
+        "label": "0",
+        "struct": "Source",
+        "position": {
+          "x": -42.65105191664278,
+          "y": 1785.021769448272
+        },
+        "triggerEvent": "",
+        "distributionType": "deterministic"
+      },
+      "position": {
+        "x": -42.65105191664278,
+        "y": 1785.021769448272
+      },
+      "measured": {
+        "width": 110,
+        "height": 65
+      }
+    },
+    {
+      "id": "pytsgwItVwy46D4tf3dzq",
+      "type": "poolNode",
+      "data": {
+        "name": "SIG_RELEASE_A",
+        "type": "int",
+        "const": false,
+        "label": "0",
+        "range": [
+          0,
+          100
+        ],
+        "value": 0,
+        "struct": "Pool",
+        "listType": "",
+        "maxItems": 5,
+        "position": {
+          "x": -39.640718885358126,
+          "y": 2050.575932137755
+        },
+        "enumValues": [],
+        "initialValue": 0
+      },
+      "position": {
+        "x": -39.640718885358126,
+        "y": 2050.575932137755
+      },
+      "measured": {
+        "width": 110,
+        "height": 73
+      }
+    },
+    {
+      "id": "kGBQc7lGmptIpzku2_Vyl",
+      "type": "sourceNode",
+      "data": {
+        "name": "RELEASE_A_Source",
+        "label": "0",
+        "struct": "Source",
+        "position": {
+          "x": -243.16724334197875,
+          "y": 1956.364516742729
+        },
+        "triggerEvent": "",
+        "distributionType": "deterministic"
+      },
+      "position": {
+        "x": -243.16724334197875,
+        "y": 1956.364516742729
+      },
+      "measured": {
+        "width": 110,
+        "height": 65
+      }
+    },
+    {
+      "id": "bcYfO6e3OHeoRFYlMrQIa",
+      "type": "triggerNode",
+      "data": {
+        "name": "ACQUIRE_B_Source",
+        "label": "0",
+        "struct": "Trigger",
+        "position": {
+          "x": -1218.6870372649992,
+          "y": 1866.540336644124
+        },
+        "triggerEvent": "Ix4uNnI9T-z6QLIwMsidQ"
+      },
+      "position": {
+        "x": -1218.6870372649992,
+        "y": 1866.540336644124
+      },
+      "measured": {
+        "width": 137,
+        "height": 65
+      }
+    },
+    {
+      "id": "Ojbn6umDCeiwv3ukeRrDx",
+      "type": "triggerNode",
+      "data": {
+        "name": "BLOCKED_B_Trigger",
+        "label": "0",
+        "struct": "Trigger",
+        "position": {
+          "x": -1221.981531632038,
+          "y": 1698.252494633749
+        },
+        "triggerEvent": "So1YKQKeIH4Pzwy9lBVs8"
+      },
+      "position": {
+        "x": -1221.981531632038,
+        "y": 1698.252494633749
+      },
+      "measured": {
+        "width": 140,
+        "height": 65
+      }
+    },
+    {
+      "id": "Ix4uNnI9T-z6QLIwMsidQ",
+      "type": "sourceNode",
+      "data": {
+        "name": "ACQUIRE_B_Source",
+        "label": "0",
+        "struct": "Source",
+        "position": {
+          "x": 1860,
+          "y": 1567
+        },
+        "triggerEvent": "",
+        "distributionType": "deterministic"
+      },
+      "position": {
+        "x": 1860,
+        "y": 1567
+      },
+      "measured": {
+        "width": 110,
+        "height": 65
+      }
+    },
+    {
+      "id": "8Z8gck8NsGGCzLWLjfPTD",
+      "type": "consumerNode",
+      "data": {
+        "name": "",
+        "label": "0",
+        "struct": "Consumer",
+        "position": {
+          "x": 1383.0031135620522,
+          "y": 1568.5314577580398
+        }
+      },
+      "position": {
+        "x": 1383.0031135620522,
+        "y": 1568.5314577580398
+      },
+      "measured": {
+        "width": 110,
+        "height": 64
+      }
+    },
+    {
+      "id": "mDQs4hHqRdCWhE8M-nNdf",
+      "type": "triggerNode",
+      "data": {
+        "name": "KEEP_A_Trigger",
+        "label": "0",
+        "struct": "Trigger",
+        "position": {
+          "x": -1813.2013852363025,
+          "y": 693.0314331330208
+        },
+        "triggerEvent": "guDX2QV7veXxd4E4LkO3J"
+      },
+      "position": {
+        "x": -1813.2013852363025,
+        "y": 693.0314331330208
+      },
+      "measured": {
+        "width": 119,
+        "height": 65
+      }
+    },
+    {
+      "id": "lycgMOTPkiy8narpf2xE_",
+      "type": "endNode",
+      "data": {
+        "name": "session_complete",
+        "label": "0",
+        "struct": "End",
+        "endType": "win",
+        "position": {
+          "x": 280.0000000000001,
+          "y": -90.9999999999998
+        }
+      },
+      "position": {
+        "x": 281.319507910773,
+        "y": 19.838664504923145
+      },
+      "measured": {
+        "width": 110,
+        "height": 65
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "ulaykw9_iIYa4_4wr-BXA",
+      "type": "poolNode",
+      "data": {
+        "name": "A_HOLDING_POOL",
+        "type": "int",
+        "const": false,
+        "label": "0",
+        "range": [
+          0,
+          100
+        ],
+        "value": 0,
+        "struct": "Pool",
+        "listType": "",
+        "maxItems": 5,
+        "position": {
+          "x": 876,
+          "y": 2.5
+        },
+        "enumValues": [],
+        "initialValue": 0
+      },
+      "position": {
+        "x": 876,
+        "y": 2.5
+      },
+      "measured": {
+        "width": 110,
+        "height": 73
+      }
+    },
+    {
+      "id": "0mbJIV1nIf3pZEw6uMfQf",
+      "type": "gateNode",
+      "data": {
+        "name": "DECIDE_REL_B",
+        "label": "0",
+        "struct": "Gate",
+        "gateType": "deterministic",
+        "position": {
+          "x": 571.2104949004589,
+          "y": 1667.5147196854884
+        }
+      },
+      "position": {
+        "x": 571.2104949004589,
+        "y": 1667.5147196854884
+      },
+      "measured": {
+        "width": 110,
+        "height": 65
+      }
+    },
+    {
+      "id": "0JJJR7kzc5mLYeIk3yAZA",
+      "type": "consumerNode",
+      "data": {
+        "name": "",
+        "label": "0",
+        "struct": "Consumer",
+        "position": {
+          "x": 237.98589647246038,
+          "y": 1940.193180644606
+        }
+      },
+      "position": {
+        "x": 187.98589647246038,
+        "y": 1966.193180644606
+      },
+      "measured": {
+        "width": 110,
+        "height": 64
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "Nc-yxGWBx4OPrf2DR2G7x",
+      "type": "poolNode",
+      "data": {
+        "name": "",
+        "type": "int",
+        "const": false,
+        "label": "0",
+        "range": [
+          0,
+          100
+        ],
+        "value": 0,
+        "struct": "Pool",
+        "listType": "",
+        "maxItems": 5,
+        "position": {
+          "x": -34.504417266852066,
+          "y": 1011.1680821529035
+        },
+        "enumValues": [],
+        "initialValue": 0
+      },
+      "position": {
+        "x": -34.504417266852066,
+        "y": 1011.1680821529035
+      },
+      "measured": {
+        "width": 110,
+        "height": 73
+      }
+    },
+    {
+      "id": "eg-m2S9Ef_LenFlOCWfBw",
+      "type": "sourceNode",
+      "data": {
+        "name": "ROUND_HH_Source",
+        "label": "0",
+        "struct": "Source",
+        "position": {
+          "x": -2324,
+          "y": 700
+        },
+        "triggerEvent": "",
+        "distributionType": "deterministic"
+      },
+      "position": {
+        "x": -2324,
+        "y": 700
+      },
+      "measured": {
+        "width": 110,
+        "height": 65
+      }
+    },
+    {
+      "id": "BuTzvvuhoHx2Cv19-YCQU",
+      "type": "poolNode",
+      "data": {
+        "name": "CHECK_B",
+        "type": "int",
+        "const": false,
+        "label": "0",
+        "range": [
+          0,
+          100
+        ],
+        "value": 0,
+        "struct": "Pool",
+        "listType": "",
+        "maxItems": 5,
+        "position": {
+          "x": -881.3275080333525,
+          "y": 1767.1941121258044
+        },
+        "enumValues": [],
+        "initialValue": 0
+      },
+      "position": {
+        "x": -881.3275080333525,
+        "y": 1767.1941121258044
+      },
+      "measured": {
+        "width": 110,
+        "height": 73
+      }
+    },
+    {
+      "id": "xLZmTIkHlbbTeNsdpXe_2",
+      "type": "triggerNode",
+      "data": {
+        "name": "END_ROUND_Trigger",
+        "label": "0",
+        "struct": "Trigger",
+        "position": {
+          "x": 2261.2688774084036,
+          "y": 1457.152112392515
+        },
+        "triggerEvent": "-gsml_FLitZVYoEWjLxEW"
+      },
+      "position": {
+        "x": 2261.2688774084036,
+        "y": 1457.152112392515
+      },
+      "measured": {
+        "width": 143,
+        "height": 65
+      }
+    },
+    {
+      "id": "VnMk3yti5wpv_LjnCPaJk",
+      "type": "sourceNode",
+      "data": {
+        "name": "IDLE_B_Source",
+        "label": "0",
+        "struct": "Source",
+        "position": {
+          "x": 1859.6498458884473,
+          "y": 1351.4545996797951
+        },
+        "triggerEvent": "",
+        "distributionType": "deterministic"
+      },
+      "position": {
+        "x": 1859.6498458884473,
+        "y": 1351.4545996797951
+      },
+      "measured": {
+        "width": 110,
+        "height": 65
+      }
+    },
+    {
+      "id": "zrdkRP9ajZd1fIJqAGxJ7",
+      "type": "sourceNode",
+      "data": {
+        "name": "ROUND_HI_Source",
+        "label": "0",
+        "struct": "Source",
+        "position": {
+          "x": -2328,
+          "y": 818
+        },
+        "triggerEvent": "",
+        "distributionType": "deterministic"
+      },
+      "position": {
+        "x": -2328,
+        "y": 818
+      },
+      "measured": {
+        "width": 110,
+        "height": 65
+      }
+    },
+    {
+      "id": "lzs36AbNXplyYA-UxzIqT",
+      "type": "poolNode",
+      "data": {
+        "name": "START_ROUND_II",
+        "type": "int",
+        "const": false,
+        "label": "0",
+        "range": [
+          0,
+          100
+        ],
+        "value": 0,
+        "struct": "Pool",
+        "listType": "",
+        "maxItems": 5,
+        "position": {
+          "x": 896.7801022994928,
+          "y": 558.7769579772971
+        },
+        "enumValues": [],
+        "initialValue": 0
+      },
+      "position": {
+        "x": 896.7801022994928,
+        "y": 558.7769579772971
+      },
+      "measured": {
+        "width": 110,
+        "height": 73
+      }
+    },
+    {
+      "id": "GHBZ8LKTPjLmOKn7xlBkj",
+      "type": "poolNode",
+      "data": {
+        "name": "CHECK_POOL",
+        "type": "int",
+        "const": false,
+        "label": "1",
+        "range": [
+          0,
+          100
+        ],
+        "value": 1,
+        "struct": "Pool",
+        "listType": "",
+        "maxItems": 5,
+        "position": {
+          "x": 567.5235033702835,
+          "y": 469.5633914404409
+        },
+        "enumValues": [],
+        "initialValue": 1
+      },
+      "position": {
+        "x": 567.5235033702835,
+        "y": 469.5633914404409
+      },
+      "measured": {
+        "width": 110,
+        "height": 73
+      }
+    },
+    {
+      "id": "T_eqg8U7A2lWq3CX-RoY8",
+      "type": "poolNode",
+      "data": {
+        "name": "TRIALS_POOL",
+        "type": "int",
+        "const": false,
+        "label": "3",
+        "range": [
+          0,
+          100
+        ],
+        "value": 3,
+        "struct": "Pool",
+        "listType": "",
+        "maxItems": 5,
+        "position": {
+          "x": -207.1389919970792,
+          "y": 18.0387900717647
+        },
+        "enumValues": [],
+        "initialValue": 3
+      },
+      "position": {
+        "x": -207.1389919970792,
+        "y": 18.0387900717647
+      },
+      "measured": {
+        "width": 110,
+        "height": 73
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "xy-edge__GHBZ8LKTPjLmOKn7xlBkjtop-WYJKmq1KS8m3nePsnoLCTbottom",
+      "source": "GHBZ8LKTPjLmOKn7xlBkj",
+      "target": "WYJKmq1KS8m3nePsnoLCT",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "conditionMode": "custom",
+        "conditionValue": "a > 0 && b == 0",
+        "positionHandlers": []
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left",
+      "selected": false
+    },
+    {
+      "id": "So1YKQKeIH4Pzwy9lBVs8-left-0bWg9WbO92upZNrQgDEYA-right-1784289272653",
+      "source": "So1YKQKeIH4Pzwy9lBVs8",
+      "target": "0bWg9WbO92upZNrQgDEYA",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      },
+      "sourceHandle": "left",
+      "targetHandle": "right"
+    },
+    {
+      "id": "VnMk3yti5wpv_LjnCPaJk-left-b7_3VViC9eie8WqVly20Q-right-1784289269669",
+      "source": "VnMk3yti5wpv_LjnCPaJk",
+      "target": "b7_3VViC9eie8WqVly20Q",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      },
+      "sourceHandle": "left",
+      "targetHandle": "right"
+    },
+    {
+      "id": "CRRs8D4dh7QYxE2NNcTQg-left-nVA6gf7efCFV-3Vb3kGLB-right-1784289264803",
+      "source": "CRRs8D4dh7QYxE2NNcTQg",
+      "target": "nVA6gf7efCFV-3Vb3kGLB",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      },
+      "sourceHandle": "left",
+      "targetHandle": "right"
+    },
+    {
+      "id": "VrwbGL0rUxd5pYMkkWfgg-right-_aNx5a7Rsqjt45gApTMIm-left-1784285472293",
+      "source": "VrwbGL0rUxd5pYMkkWfgg",
+      "target": "_aNx5a7Rsqjt45gApTMIm",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    },
+    {
+      "id": "lzs36AbNXplyYA-UxzIqT-right-8ezPLAO4qhY6QWcT2OW-X-left-1784285469154",
+      "source": "lzs36AbNXplyYA-UxzIqT",
+      "target": "8ezPLAO4qhY6QWcT2OW-X",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    },
+    {
+      "id": "-cliZSQhDAlgbI7gzAX7E-right-zd74TqZXHo5Bds4LmiPx2-left-1784285465087",
+      "source": "-cliZSQhDAlgbI7gzAX7E",
+      "target": "zd74TqZXHo5Bds4LmiPx2",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    },
+    {
+      "id": "WYJKmq1KS8m3nePsnoLCT-right-IO_Z4Ld4BrnsHHpN3ZeY1-left-1784285459535",
+      "source": "WYJKmq1KS8m3nePsnoLCT",
+      "target": "IO_Z4Ld4BrnsHHpN3ZeY1",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    },
+    {
+      "id": "xm6NmS7ka93eNETtR7fgt-left-fo0pSi1HHuMUM-49-bF0n-right-1784121016387",
+      "source": "xm6NmS7ka93eNETtR7fgt",
+      "target": "fo0pSi1HHuMUM-49-bF0n",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      },
+      "sourceHandle": "left",
+      "targetHandle": "right"
+    },
+    {
+      "id": "xy-edge__fo0pSi1HHuMUM-49-bF0nright-0mbJIV1nIf3pZEw6uMfQfleft",
+      "source": "fo0pSi1HHuMUM-49-bF0n",
+      "target": "0mbJIV1nIf3pZEw6uMfQf",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "conditionMode": "custom",
+        "conditionValue": "b>0",
+        "positionHandlers": []
+      },
+      "sourceHandle": "top",
+      "targetHandle": "bottom"
+    },
+    {
+      "id": "xy-edge__fo0pSi1HHuMUM-49-bF0ntop-xZSr8_HEB2x75a5kiIsgObottom",
+      "source": "fo0pSi1HHuMUM-49-bF0n",
+      "target": "xZSr8_HEB2x75a5kiIsgO",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "conditionMode": "custom",
+        "conditionValue": "b==0",
+        "positionHandlers": []
+      },
+      "sourceHandle": "top",
+      "targetHandle": "bottom"
+    },
+    {
+      "id": "kGBQc7lGmptIpzku2_Vyl-left-U_Y-HB3bh23L95iVK2c9e-right-1784120998640",
+      "source": "kGBQc7lGmptIpzku2_Vyl",
+      "target": "U_Y-HB3bh23L95iVK2c9e",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    },
+    {
+      "id": "xy-edge__U_Y-HB3bh23L95iVK2c9eright-0mbJIV1nIf3pZEw6uMfQfleft",
+      "source": "U_Y-HB3bh23L95iVK2c9e",
+      "target": "0mbJIV1nIf3pZEw6uMfQf",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "conditionMode": "custom",
+        "conditionValue": "b>0",
+        "positionHandlers": []
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    },
+    {
+      "id": "xy-edge__kGBQc7lGmptIpzku2_Vylright-pytsgwItVwy46D4tf3dzqleft",
+      "source": "kGBQc7lGmptIpzku2_Vyl",
+      "target": "pytsgwItVwy46D4tf3dzq",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    },
+    {
+      "id": "xy-edge__U_Y-HB3bh23L95iVK2c9etop-xZSr8_HEB2x75a5kiIsgObottom",
+      "source": "U_Y-HB3bh23L95iVK2c9e",
+      "target": "xZSr8_HEB2x75a5kiIsgO",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "conditionMode": "custom",
+        "conditionValue": "b==0",
+        "positionHandlers": []
+      },
+      "sourceHandle": "left",
+      "targetHandle": "right"
+    },
+    {
+      "id": "guDX2QV7veXxd4E4LkO3J-right-R2PRln1UHR9QBT9QnGtzA-left-1784120970353",
+      "source": "guDX2QV7veXxd4E4LkO3J",
+      "target": "R2PRln1UHR9QBT9QnGtzA",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      },
+      "sourceHandle": "top",
+      "targetHandle": "bottom"
+    },
+    {
+      "id": "xy-edge__R2PRln1UHR9QBT9QnGtzAright-0mbJIV1nIf3pZEw6uMfQfleft",
+      "source": "R2PRln1UHR9QBT9QnGtzA",
+      "target": "0mbJIV1nIf3pZEw6uMfQf",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "conditionMode": "custom",
+        "conditionValue": "b>0",
+        "positionHandlers": []
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    },
+    {
+      "id": "xy-edge__dViWn_zTjblCj3fc_jxmsleft-xZSr8_HEB2x75a5kiIsgOright",
+      "source": "dViWn_zTjblCj3fc_jxms",
+      "target": "xZSr8_HEB2x75a5kiIsgO",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "conditionMode": "custom",
+        "conditionValue": "b==0",
+        "positionHandlers": []
+      },
+      "sourceHandle": "left",
+      "targetHandle": "right"
+    },
+    {
+      "id": "xy-edge__dViWn_zTjblCj3fc_jxmsbottom-0mbJIV1nIf3pZEw6uMfQftop",
+      "source": "dViWn_zTjblCj3fc_jxms",
+      "target": "0mbJIV1nIf3pZEw6uMfQf",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "conditionMode": "custom",
+        "conditionValue": "b>0",
+        "positionHandlers": []
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    },
+    {
+      "id": "fYsKknRnHhoZOV6unut0I-right-J4rnAlkvs6tfmYqZIfI6T-left-1784113229898",
+      "source": "fYsKknRnHhoZOV6unut0I",
+      "target": "J4rnAlkvs6tfmYqZIfI6T",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "probabilistic",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "probabilityValue": "p_rel"
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    },
+    {
+      "id": "fYsKknRnHhoZOV6unut0I-right-mDQs4hHqRdCWhE8M-nNdf-left-1784113232990",
+      "source": "fYsKknRnHhoZOV6unut0I",
+      "target": "mDQs4hHqRdCWhE8M-nNdf",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "probabilistic",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "probabilityValue": "neg_rel"
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    },
+    {
+      "id": "0mbJIV1nIf3pZEw6uMfQf-right-_Oulb7j80QdgeCGH0Kekl-left-1784118650754",
+      "source": "0mbJIV1nIf3pZEw6uMfQf",
+      "target": "_Oulb7j80QdgeCGH0Kekl",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "probabilistic",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "probabilityValue": "neg_rel"
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    },
+    {
+      "id": "16HX-7xhKUVlSQiKPOLlV-left-Nc-yxGWBx4OPrf2DR2G7x-right-1784120905825",
+      "source": "16HX-7xhKUVlSQiKPOLlV",
+      "target": "Nc-yxGWBx4OPrf2DR2G7x",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      },
+      "sourceHandle": "top",
+      "targetHandle": "bottom"
+    },
+    {
+      "id": "xy-edge__Nc-yxGWBx4OPrf2DR2G7xright-0mbJIV1nIf3pZEw6uMfQfleft",
+      "source": "Nc-yxGWBx4OPrf2DR2G7x",
+      "target": "0mbJIV1nIf3pZEw6uMfQf",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "conditionMode": "custom",
+        "conditionValue": "b>0",
+        "positionHandlers": []
+      },
+      "sourceHandle": "bottom",
+      "targetHandle": "top"
+    },
+    {
+      "id": "xy-edge__Nc-yxGWBx4OPrf2DR2G7xbottom-xZSr8_HEB2x75a5kiIsgOtop",
+      "source": "Nc-yxGWBx4OPrf2DR2G7x",
+      "target": "xZSr8_HEB2x75a5kiIsgO",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "conditionMode": "custom",
+        "conditionValue": "b==0",
+        "positionHandlers": []
+      },
+      "sourceHandle": "bottom",
+      "targetHandle": "top"
+    },
+    {
+      "id": "XpJEghw5z6L2o_WUCTmAG-left-8Z8gck8NsGGCzLWLjfPTD-right-1784119542935",
+      "source": "XpJEghw5z6L2o_WUCTmAG",
+      "target": "8Z8gck8NsGGCzLWLjfPTD",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      },
+      "sourceHandle": "left",
+      "targetHandle": "right"
+    },
+    {
+      "id": "G4uWbsCilHj6QB_tno4Lt-left-m0-ZmrXBRxYcMBQPxcjp8-right-1784119537853",
+      "source": "G4uWbsCilHj6QB_tno4Lt",
+      "target": "m0-ZmrXBRxYcMBQPxcjp8",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      },
+      "sourceHandle": "left",
+      "targetHandle": "right"
+    },
+    {
+      "id": "484TdYEIqrFFkFJ5l0CmH-left-G4uWbsCilHj6QB_tno4Lt-right-1784119533090",
+      "source": "484TdYEIqrFFkFJ5l0CmH",
+      "target": "G4uWbsCilHj6QB_tno4Lt",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      },
+      "sourceHandle": "left",
+      "targetHandle": "right"
+    },
+    {
+      "id": "Ix4uNnI9T-z6QLIwMsidQ-left-XpJEghw5z6L2o_WUCTmAG-right-1784119530242",
+      "source": "Ix4uNnI9T-z6QLIwMsidQ",
+      "target": "XpJEghw5z6L2o_WUCTmAG",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      },
+      "sourceHandle": "left",
+      "targetHandle": "right"
+    },
+    {
+      "id": "xy-edge__R2PRln1UHR9QBT9QnGtzAtop-xZSr8_HEB2x75a5kiIsgObottom",
+      "source": "R2PRln1UHR9QBT9QnGtzA",
+      "target": "xZSr8_HEB2x75a5kiIsgO",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "conditionMode": "custom",
+        "conditionValue": "b==0",
+        "positionHandlers": []
+      },
+      "sourceHandle": "left",
+      "targetHandle": "right"
+    },
+    {
+      "id": "pytsgwItVwy46D4tf3dzq-left-0JJJR7kzc5mLYeIk3yAZA-right-1784119390456",
+      "source": "pytsgwItVwy46D4tf3dzq",
+      "target": "0JJJR7kzc5mLYeIk3yAZA",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    },
+    {
+      "id": "yorLZS5gcjTb98KA2dT1T-right-dViWn_zTjblCj3fc_jxms-left-1784120941459",
+      "source": "yorLZS5gcjTb98KA2dT1T",
+      "target": "dViWn_zTjblCj3fc_jxms",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      },
+      "sourceHandle": "top",
+      "targetHandle": "bottom"
+    },
+    {
+      "id": "XcM344wrklRdxJ9T2RuDf-top-v4O95fP7kGvze7YnSH6xi-bottom-1784119314215",
+      "source": "XcM344wrklRdxJ9T2RuDf",
+      "target": "v4O95fP7kGvze7YnSH6xi",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    },
+    {
+      "id": "xm6NmS7ka93eNETtR7fgt-right-XcM344wrklRdxJ9T2RuDf-left-1784119294659",
+      "source": "xm6NmS7ka93eNETtR7fgt",
+      "target": "XcM344wrklRdxJ9T2RuDf",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    },
+    {
+      "id": "T_eqg8U7A2lWq3CX-RoY8-right-KlwyAIfoG37Zar663QwLJ-left-1784119081778",
+      "source": "T_eqg8U7A2lWq3CX-RoY8",
+      "target": "KlwyAIfoG37Zar663QwLJ",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    },
+    {
+      "id": "9Q6AeMPYdWR2dJI39SceS-right-lycgMOTPkiy8narpf2xE_-left-1784114212961",
+      "source": "9Q6AeMPYdWR2dJI39SceS",
+      "target": "lycgMOTPkiy8narpf2xE_",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "conditionMode": "custom",
+        "conditionValue": "try == 0 && res > 0",
+        "positionHandlers": []
+      },
+      "sourceHandle": "top",
+      "targetHandle": "bottom"
+    },
+    {
+      "id": "BuTzvvuhoHx2Cv19-YCQU-right-Ojbn6umDCeiwv3ukeRrDx-left-1784113913619",
+      "source": "BuTzvvuhoHx2Cv19-YCQU",
+      "target": "Ojbn6umDCeiwv3ukeRrDx",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "conditionMode": "custom",
+        "conditionValue": "res == 0",
+        "positionHandlers": []
+      },
+      "sourceHandle": "left",
+      "targetHandle": "right"
+    },
+    {
+      "id": "-gsml_FLitZVYoEWjLxEW-top-T_eqg8U7A2lWq3CX-RoY8-bottom-1784119065860",
+      "source": "-gsml_FLitZVYoEWjLxEW",
+      "target": "T_eqg8U7A2lWq3CX-RoY8",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      },
+      "sourceHandle": "top",
+      "targetHandle": "bottom"
+    },
+    {
+      "id": "VrwbGL0rUxd5pYMkkWfgg-right-awx2IYBKBic9iE4nq5u-v-left-1784203866870",
+      "source": "VrwbGL0rUxd5pYMkkWfgg",
+      "target": "awx2IYBKBic9iE4nq5u-v",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    },
+    {
+      "id": "r-pjcimUJICD1Rvq6jnxl-bottom-QolgCMlfZyhjV_5LzpBDn-top-1784119478927",
+      "source": "r-pjcimUJICD1Rvq6jnxl",
+      "target": "QolgCMlfZyhjV_5LzpBDn",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "conditionMode": "custom",
+        "conditionValue": "Ac_b>0",
+        "positionHandlers": []
+      },
+      "sourceHandle": "bottom",
+      "targetHandle": "top"
+    },
+    {
+      "id": "0mbJIV1nIf3pZEw6uMfQf-right-dXiEzwq9sUnajWvn_FKCR-left-1784118646924",
+      "source": "0mbJIV1nIf3pZEw6uMfQf",
+      "target": "dXiEzwq9sUnajWvn_FKCR",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "probabilistic",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "probabilityValue": "p_rel"
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    },
+    {
+      "id": "QolgCMlfZyhjV_5LzpBDn-top-r-pjcimUJICD1Rvq6jnxl-bottom-1784119518100",
+      "source": "QolgCMlfZyhjV_5LzpBDn",
+      "target": "r-pjcimUJICD1Rvq6jnxl",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "conditionMode": "custom",
+        "conditionValue": "Rel_b>0",
+        "positionHandlers": []
+      },
+      "sourceHandle": "top",
+      "targetHandle": "bottom"
+    },
+    {
+      "id": "ulaykw9_iIYa4_4wr-BXA-left-r-pjcimUJICD1Rvq6jnxl-right-1784119411873",
+      "source": "ulaykw9_iIYa4_4wr-BXA",
+      "target": "r-pjcimUJICD1Rvq6jnxl",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "conditionMode": "custom",
+        "conditionValue": "Rel_a>0",
+        "positionHandlers": []
+      },
+      "sourceHandle": "left",
+      "targetHandle": "right"
+    },
+    {
+      "id": "r-pjcimUJICD1Rvq6jnxl-right-ulaykw9_iIYa4_4wr-BXA-left-1784119346807",
+      "source": "r-pjcimUJICD1Rvq6jnxl",
+      "target": "ulaykw9_iIYa4_4wr-BXA",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "conditionMode": "custom",
+        "conditionValue": "Ac_a>0",
+        "positionHandlers": []
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    },
+    {
+      "id": "9Q6AeMPYdWR2dJI39SceS-right-GHBZ8LKTPjLmOKn7xlBkj-left-1784114139991",
+      "source": "9Q6AeMPYdWR2dJI39SceS",
+      "target": "GHBZ8LKTPjLmOKn7xlBkj",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "conditionMode": "custom",
+        "conditionValue": "try > 0",
+        "positionHandlers": []
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    },
+    {
+      "id": "EeIxdVIbTUBBbkIDOKMhW-right-j3Umom6SJmCHOZ_CuAcmC-left-1784113159034",
+      "source": "EeIxdVIbTUBBbkIDOKMhW",
+      "target": "j3Umom6SJmCHOZ_CuAcmC",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "conditionMode": "custom",
+        "conditionValue": "res > 0",
+        "positionHandlers": [],
+        "conditionOperator": ""
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    },
+    {
+      "id": "xy-edge__GHBZ8LKTPjLmOKn7xlBkjright-VrwbGL0rUxd5pYMkkWfggleft",
+      "source": "GHBZ8LKTPjLmOKn7xlBkj",
+      "target": "VrwbGL0rUxd5pYMkkWfgg",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "conditionMode": "custom",
+        "conditionValue": "a > 0 && b > 0",
+        "positionHandlers": []
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    },
+    {
+      "id": "xy-edge__GHBZ8LKTPjLmOKn7xlBkjright-lzs36AbNXplyYA-UxzIqTleft",
+      "source": "GHBZ8LKTPjLmOKn7xlBkj",
+      "target": "lzs36AbNXplyYA-UxzIqT",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "conditionMode": "custom",
+        "conditionValue": "a == 0 && b == 0",
+        "positionHandlers": []
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    },
+    {
+      "id": "xy-edge__GHBZ8LKTPjLmOKn7xlBkjright--cliZSQhDAlgbI7gzAX7Eleft",
+      "source": "GHBZ8LKTPjLmOKn7xlBkj",
+      "target": "-cliZSQhDAlgbI7gzAX7E",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "conditionMode": "custom",
+        "conditionValue": "a == 0 && b > 0",
+        "positionHandlers": []
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    },
+    {
+      "id": "-gsml_FLitZVYoEWjLxEW-right-9Q6AeMPYdWR2dJI39SceS-left-1784114124944",
+      "source": "-gsml_FLitZVYoEWjLxEW",
+      "target": "9Q6AeMPYdWR2dJI39SceS",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    },
+    {
+      "id": "CRRs8D4dh7QYxE2NNcTQg-top-xLZmTIkHlbbTeNsdpXe_2-bottom-1784114075767",
+      "source": "CRRs8D4dh7QYxE2NNcTQg",
+      "target": "xLZmTIkHlbbTeNsdpXe_2",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    },
+    {
+      "id": "484TdYEIqrFFkFJ5l0CmH-right-xLZmTIkHlbbTeNsdpXe_2-left-1784114072251",
+      "source": "484TdYEIqrFFkFJ5l0CmH",
+      "target": "xLZmTIkHlbbTeNsdpXe_2",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    },
+    {
+      "id": "VnMk3yti5wpv_LjnCPaJk-right-xLZmTIkHlbbTeNsdpXe_2-left-1784114060871",
+      "source": "VnMk3yti5wpv_LjnCPaJk",
+      "target": "xLZmTIkHlbbTeNsdpXe_2",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    },
+    {
+      "id": "So1YKQKeIH4Pzwy9lBVs8-right-xLZmTIkHlbbTeNsdpXe_2-left-1784114031352",
+      "source": "So1YKQKeIH4Pzwy9lBVs8",
+      "target": "xLZmTIkHlbbTeNsdpXe_2",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    },
+    {
+      "id": "Ix4uNnI9T-z6QLIwMsidQ-right-xLZmTIkHlbbTeNsdpXe_2-left-1784114009588",
+      "source": "Ix4uNnI9T-z6QLIwMsidQ",
+      "target": "xLZmTIkHlbbTeNsdpXe_2",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    },
+    {
+      "id": "BuTzvvuhoHx2Cv19-YCQU-right-bcYfO6e3OHeoRFYlMrQIa-left-1784113911937",
+      "source": "BuTzvvuhoHx2Cv19-YCQU",
+      "target": "bcYfO6e3OHeoRFYlMrQIa",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "conditionMode": "custom",
+        "conditionValue": "res > 0",
+        "positionHandlers": [],
+        "conditionOperator": ""
+      },
+      "sourceHandle": "left",
+      "targetHandle": "right"
+    },
+    {
+      "id": "9Q6AeMPYdWR2dJI39SceS-bottom-q1JZVhiVl3VS_znwre8M2-top-1784114220526",
+      "source": "9Q6AeMPYdWR2dJI39SceS",
+      "target": "q1JZVhiVl3VS_znwre8M2",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "conditionMode": "custom",
+        "conditionValue": "try == 0 && res == 0",
+        "positionHandlers": []
+      },
+      "sourceHandle": "bottom",
+      "targetHandle": "top"
+    },
+    {
+      "id": "eg-m2S9Ef_LenFlOCWfBw-right-fYsKknRnHhoZOV6unut0I-left-1784112966669",
+      "source": "eg-m2S9Ef_LenFlOCWfBw",
+      "target": "fYsKknRnHhoZOV6unut0I",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    },
+    {
+      "id": "zrdkRP9ajZd1fIJqAGxJ7-right-fYsKknRnHhoZOV6unut0I-left-1784112960006",
+      "source": "zrdkRP9ajZd1fIJqAGxJ7",
+      "target": "fYsKknRnHhoZOV6unut0I",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    },
+    {
+      "id": "0oCKRMano4rndsQ_6Budg-right-Fnha1A8l0Y9pI0SjmF5sL-left-1784112944618",
+      "source": "0oCKRMano4rndsQ_6Budg",
+      "target": "Fnha1A8l0Y9pI0SjmF5sL",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    },
+    {
+      "id": "QqXmcsXjza0f3i3ra7asx-right-Fnha1A8l0Y9pI0SjmF5sL-left-1784112930165",
+      "source": "QqXmcsXjza0f3i3ra7asx",
+      "target": "Fnha1A8l0Y9pI0SjmF5sL",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    },
+    {
+      "id": "EeIxdVIbTUBBbkIDOKMhW-right-QZHt7KreLDsY56Ae0mmor-left-1784113188756",
+      "source": "EeIxdVIbTUBBbkIDOKMhW",
+      "target": "QZHt7KreLDsY56Ae0mmor",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "conditionMode": "custom",
+        "conditionValue": "res == 0",
+        "positionHandlers": []
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    },
+    {
+      "id": "WYJKmq1KS8m3nePsnoLCT-right-Lt1na_1dC-HZ6Qz0z0hdY-left-1784203841683",
+      "source": "WYJKmq1KS8m3nePsnoLCT",
+      "target": "Lt1na_1dC-HZ6Qz0z0hdY",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    },
+    {
+      "id": "-cliZSQhDAlgbI7gzAX7E-right-R440V300t0bWJa77_wgUD-left-1784203848652",
+      "source": "-cliZSQhDAlgbI7gzAX7E",
+      "target": "R440V300t0bWJa77_wgUD",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    },
+    {
+      "id": "lzs36AbNXplyYA-UxzIqT-right-EY5QBjhv_fh1tYlpBwIzM-left-1784203858085",
+      "source": "lzs36AbNXplyYA-UxzIqT",
+      "target": "EY5QBjhv_fh1tYlpBwIzM",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    },
+    {
+      "id": "Fnha1A8l0Y9pI0SjmF5sL-right-Zr_p9iFve7UzEFNv9eh90-left-1784113132388",
+      "source": "Fnha1A8l0Y9pI0SjmF5sL",
+      "target": "Zr_p9iFve7UzEFNv9eh90",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "probabilistic",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "probabilityValue": "neg_req"
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    },
+    {
+      "id": "xZSr8_HEB2x75a5kiIsgO-right-BuTzvvuhoHx2Cv19-YCQU-left-1784113845592",
+      "source": "xZSr8_HEB2x75a5kiIsgO",
+      "target": "BuTzvvuhoHx2Cv19-YCQU",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "probabilistic",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "probabilityValue": "p_req"
+      },
+      "sourceHandle": "left",
+      "targetHandle": "right",
+      "selected": true
+    },
+    {
+      "id": "xy-edge__xZSr8_HEB2x75a5kiIsgOright-IQbzg5-5CgzG53C4VljtWleft",
+      "source": "xZSr8_HEB2x75a5kiIsgO",
+      "target": "IQbzg5-5CgzG53C4VljtW",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "probabilistic",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "probabilityValue": "neg_req"
+      },
+      "sourceHandle": "left",
+      "targetHandle": "right"
+    },
+    {
+      "id": "Fnha1A8l0Y9pI0SjmF5sL-right-EeIxdVIbTUBBbkIDOKMhW-left-1784113105411",
+      "source": "Fnha1A8l0Y9pI0SjmF5sL",
+      "target": "EeIxdVIbTUBBbkIDOKMhW",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "probabilistic",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "probabilityValue": "p_req"
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "LrodxtNh6L2LIuvY4YLRA",
+      "name": "a",
+      "scope": "global",
+      "type": "bound",
+      "value": 0,
+      "targetPoolId": "ulaykw9_iIYa4_4wr-BXA"
+    },
+    {
+      "id": "25Pv_w3Y-QY1u8Qc7ldhx",
+      "name": "b",
+      "scope": "global",
+      "type": "bound",
+      "value": 0,
+      "targetPoolId": "QolgCMlfZyhjV_5LzpBDn"
+    },
+    {
+      "id": "fu9hU_G0Q0G0UJZ38KGZb",
+      "name": "Rel_b",
+      "scope": "global",
+      "type": "bound",
+      "value": 0,
+      "targetPoolId": "G4uWbsCilHj6QB_tno4Lt"
+    },
+    {
+      "id": "yu9tGv4irP6vXneCZLYbU",
+      "name": "Rel_a",
+      "scope": "global",
+      "type": "bound",
+      "value": 0,
+      "targetPoolId": "pytsgwItVwy46D4tf3dzq"
+    },
+    {
+      "id": "ITaFiHoSkzS4JY8Zv9pWD",
+      "name": "Ac_a",
+      "scope": "global",
+      "type": "bound",
+      "value": 0,
+      "targetPoolId": "XcM344wrklRdxJ9T2RuDf"
+    },
+    {
+      "id": "a5LrSnAJfOe0bNXdzzDNY",
+      "name": "Ac_b",
+      "scope": "global",
+      "type": "bound",
+      "value": 0,
+      "targetPoolId": "XpJEghw5z6L2o_WUCTmAG"
+    },
+    {
+      "id": "nn9tIpFLf4M8hzDKDaeb9",
+      "name": "res",
+      "scope": "global",
+      "type": "bound",
+      "value": 0,
+      "targetPoolId": "r-pjcimUJICD1Rvq6jnxl"
+    },
+    {
+      "id": "NVfIIY2QmP12EGFGwz4Wk",
+      "name": "try",
+      "scope": "global",
+      "type": "bound",
+      "value": 0,
+      "targetPoolId": "T_eqg8U7A2lWq3CX-RoY8"
+    },
+    {
+      "id": "nS2LQMBod3jdPRdxCaiN-",
+      "name": "p_req",
+      "scope": "global",
+      "type": "static",
+      "value": 0.7
+    },
+    {
+      "id": "dXlkue9bj407kirzUgUO0",
+      "name": "p_rel",
+      "scope": "global",
+      "type": "static",
+      "value": 0.3
+    },
+    {
+      "id": "P-490UksPhK4uTQZixEmK",
+      "name": "neg_req",
+      "scope": "global",
+      "type": "formula",
+      "value": 0,
+      "formula": "1 - p_req"
+    },
+    {
+      "id": "Cfxqhm5JhOPZPztj2L0Yu",
+      "name": "neg_rel",
+      "scope": "global",
+      "type": "formula",
+      "value": 0,
+      "formula": "1 - p_rel"
+    }
+  ]
+}
