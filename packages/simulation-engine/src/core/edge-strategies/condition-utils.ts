@@ -12,6 +12,7 @@ export function evaluateEdgeCondition(
   poolType: string,
   context?: NodeBehaviorEngineContext | {
     getNodeState: (id: string) => NodeState | undefined;
+    getNode?: (id: string) => any;
     getNodesByName: (name: string) => Array<{ id: string; state: NodeState | undefined }>;
     parameters?: Parameter[];
   }
@@ -25,6 +26,16 @@ export function evaluateEdgeCondition(
   
   // Helper to get pool value for bound parameters
   const getPoolVal = (poolId: string) => {
+    if (context && 'getNode' in context && context.getNode) {
+      const node = context.getNode(poolId);
+      if (node && (node.type === "referenceNode" || (node.data as any)?.type === "referenceNode")) {
+        const targetId = node.data?.targetNodeId;
+        if (targetId && typeof targetId === "string") {
+          const state = context.getNodeState(targetId);
+          return state && state.type === 'pool' ? state.value : 0;
+        }
+      }
+    }
     const state = context?.getNodeState(poolId);
     return state && state.type === 'pool' ? state.value : 0;
   };

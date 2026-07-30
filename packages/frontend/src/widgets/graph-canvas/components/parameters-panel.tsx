@@ -29,7 +29,7 @@ export const ParametersPanel = () => {
   // To allow binding, we need to list all available pools
   const nodes = useStore((state) => state.nodes);
   const pools = nodes.filter(
-    (n) => (n.type === "poolNode" || (n.data as any)?.struct === "pool") && !n.data?.hidden
+    (n) => (n.type === "poolNode" || (n.data as any)?.struct === "pool" || n.type === "referenceNode") && !n.data?.hidden
   );
 
   const [openDropdowns, setOpenDropdowns] = useState(0);

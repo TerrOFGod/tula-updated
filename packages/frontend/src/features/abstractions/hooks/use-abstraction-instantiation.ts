@@ -18,6 +18,7 @@ export const useAbstractionInstantiation = () => {
   const addNodes = useStore((state) => state.addNodes);
   const addEdge = useStore((state) => state.addEdge);
   const updateNodeData = useStore((state) => state.updateNodeData);
+  const addParameter = useStore((state) => state.addParameter);
 
   const { screenToFlowPosition } =
     useReactFlow();
@@ -82,8 +83,10 @@ export const useAbstractionInstantiation = () => {
         const graph = builder.build();
 
         addNodes(graph.nodes);
-
         graph.edges.forEach(addEdge);
+        if (graph.parameters) {
+          graph.parameters.forEach(addParameter);
+        }
 
         if (
           graph.pendingReferences.length > 0
@@ -98,6 +101,7 @@ export const useAbstractionInstantiation = () => {
         abstractions,
         addNodes,
         addEdge,
+        addParameter,
         updateNodeData,
         screenToFlowPosition,
       ],

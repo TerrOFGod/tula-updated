@@ -42,7 +42,11 @@ export const createReferenceNode = ({
   const refNodeId = nanoid();
 
   if (stateScope === "self") {
-    const stateIdCorr = stateId ? stateId : stateNodes.find((n) => n.data.name === stateName)?.data?.abstractStateId;
+    const cleanStateName = stateName?.replace(/^Self\./, '');
+    let stateIdCorr = stateId;
+    if (!stateIdCorr || !stateIdMap[stateIdCorr]) {
+      stateIdCorr = stateNodes.find((n) => n.data.name === cleanStateName)?.data?.abstractStateId;
+    }
     console.log("Creating reference node with self scope:", {
       stateIdMap,
       stateId,
@@ -77,7 +81,7 @@ export const createReferenceNode = ({
           targetNodeId: targetPoolId,
           targetNodeName: targetPoolNode.data.name,
           label: targetPoolNode.data.label,
-          name: `ref_SELF.${targetPoolNode.data.name}`,
+          name: `ref_${stateScope}.${targetPoolNode.data.name}`,
           pending: false,
         },
       } as Node,

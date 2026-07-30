@@ -8,6 +8,7 @@ export const useGraphIO = () => {
       nodes: state.nodes,
       edges: state.edges,
       parameters: state.parameters,
+      abstractions: state.abstractions,
     };
 
     const jsonString = JSON.stringify(graphData, null, 2);
@@ -32,10 +33,20 @@ export const useGraphIO = () => {
 
         if (Array.isArray(data.nodes) && Array.isArray(data.edges)) {
           const state = useStore.getState();
-          state.setNodes(data.nodes);
+          const sortedNodes = [...data.nodes].sort((a: any, b: any) => {
+            if (!a.parentId && b.parentId) return -1;
+            if (a.parentId && !b.parentId) return 1;
+            if (a.parentId === b.id) return 1;
+            if (b.parentId === a.id) return -1;
+            return 0;
+          });
+          state.setNodes(sortedNodes);
           state.setEdges(data.edges);
           if (Array.isArray(data.parameters)) {
             state.setParameters(data.parameters);
+          }
+          if (Array.isArray(data.abstractions)) {
+            state.setAbstractions(data.abstractions);
           }
         } else {
           console.error("Invalid graph format: missing nodes or edges array");

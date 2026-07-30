@@ -72,6 +72,7 @@ export const createSourceNode = (
   entityNodeId: string,
   name: string,
   sourceId: string,
+  distributionType: string = "temporal"
 ) => ({
   id: sourceId,
   type: "sourceNode",
@@ -86,7 +87,7 @@ export const createSourceNode = (
     name: name,
     label: name,
     generationRate: 1,
-    distributionType: "temporal",
+    distributionType,
     triggerEvent: "",
   },
 });
@@ -130,3 +131,47 @@ export const createConsumerNode = (
     consumptionAmount: amount,
   },
 });
+
+export const createEventNode = (
+  entityNodeId: string,
+  name: string,
+  id: string = nanoid(),
+) => ({
+  id,
+  type: "eventNode",
+  position: {
+    x: 200 + Math.random() * 50,
+    y: 150 + Math.random() * 50,
+  },
+  parentId: entityNodeId,
+  extent: "parent" as const,
+  data: {
+    struct: StructType.Event,
+    name,
+    label: name,
+    expanded: true,
+  },
+});
+
+export const createGateNode = (
+  entityNodeId: string,
+  name: string,
+  gateType: string = "deterministic",
+  id: string = nanoid(),
+) => ({
+  id,
+  type: "gateNode",
+  position: {
+    x: 200 + Math.random() * 50,
+    y: 150 + Math.random() * 50,
+  },
+  parentId: entityNodeId,
+  extent: "parent" as const,
+  data: {
+    struct: StructType.Gate,
+    name,
+    label: name,
+    gateType, // 'deterministic' or 'probabilistic'
+  },
+});
+

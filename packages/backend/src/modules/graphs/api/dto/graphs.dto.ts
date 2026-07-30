@@ -53,6 +53,11 @@ export class UpdateGraphDto {
   @IsOptional()
   @IsArray()
   parameters?: any[];
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsArray()
+  abstractions?: any[];
 }
 
 export class CreateCommitDto {
@@ -76,4 +81,9 @@ export class CreateCommitDto {
   @IsOptional()
   @IsArray()
   parameters?: any[];
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsArray()
+  abstractions?: any[];
 }

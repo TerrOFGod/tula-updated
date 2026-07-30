@@ -29,6 +29,9 @@ export class Graph {
   @Column({ type: 'json', nullable: true })
   parameters: any[];
 
+  @Column({ type: 'json', nullable: true })
+  abstractions: any[];
+
   @CreateDateColumn()
   createdAt: Date;
 

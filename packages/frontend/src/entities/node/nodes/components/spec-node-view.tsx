@@ -1,11 +1,13 @@
-import React, { useState, useEffect } from "react";
-import { NodeResizer, useStore as useReactFlowStore } from "@xyflow/react";
+import React from "react";
+import { Package, PackageOpen } from "lucide-react";
+import { NodeResizer } from "@xyflow/react";
 import { NodeView } from "./node-view";
-import { useNodeDetails } from "../hooks/use-node-details";
 import { AnyNode } from "../model/node.types";
 import { StructType } from '@tula/shared-types';
 import { useStore } from "@/state/store/store";
 import { useParentBoundingBox } from "../hooks/use-parent-bounding-box";
+import { SpecCodeViewer } from "@/features/abstractions/components/spec-code-viewer";
+
 
 interface SpecNodeViewProps {
   node: AnyNode;
@@ -13,9 +15,11 @@ interface SpecNodeViewProps {
 }
 
 export const SpecNodeView: React.FC<SpecNodeViewProps> = ({ node, selected }) => {
-  const { openDetails } = useNodeDetails();
-  const { updateNodeData, getNodes, setNodes } = useStore();
+  const { updateNodesData, getNodes, abstractions } = useStore();
   const struct = node.data.struct as StructType;
+
+  const templateId = node.data?.templateId as string | undefined;
+  const abstraction = templateId ? abstractions.find(a => a.id === templateId) : undefined;
 
   // Determine if this node type can be expanded (has internal nodes)
   const isExpandable = [StructType.Entity, StructType.State, StructType.Event, StructType.Rule].includes(struct);
@@ -24,46 +28,49 @@ export const SpecNodeView: React.FC<SpecNodeViewProps> = ({ node, selected }) =>
   const handleExpandCollapse = () => {
     if (!isExpandable) return;
     const newExpanded = !isExpanded;
+    
     const allNodes = getNodes();
-    const updatedNodes = allNodes.map((n) => {
-      if (n.id === node.id) {
-        updateNodeData(n.id, { expanded: newExpanded });
-        return { ...n, data: { ...n.data, expanded: newExpanded } };
-      }
-      // If this is an Entity, hide/show child pools
-      if (struct === StructType.Entity && n.parentId === node.id) {
-        updateNodeData(n.id, { hidden: !newExpanded });
-        return { ...n, data: { ...n.data, hidden: !newExpanded } };
-      }
-      // For State/Event/Rule, we may not have special child hiding logic yet, but we can still toggle a flag.
-      // The NodeView can conditionally show children based on expanded.
-      return n;
-    });
-    //setNodes(updatedNodes);
-    //updateNodeData(node.id, { expanded: newExpanded });
-  };
-
-  const handleEdit = () => {
-    const type = node.type?.replace(/Node$/, "").toLowerCase() || "";
-    openDetails(node.id, type);
-  };
-
-  const handleContextMenu = (e: React.MouseEvent) => {
-    e.preventDefault();
-    if (isExpandable) {
-      const action = window.confirm("Expand/Collapse? OK for Expand/Collapse, Cancel for Edit");
-      if (action) handleExpandCollapse();
-      else handleEdit();
-    } else {
-      handleEdit();
-    }
+    const updates: Array<{ nodeId: string; newData: Record<string, unknown> }> = [
+      { nodeId: node.id, newData: { expanded: newExpanded } }
+    ];
+    
+    const toggleDescendants = (parentId: string, hide: boolean) => {
+      const children = allNodes.filter(n => n.parentId === parentId);
+      children.forEach(c => {
+        updates.push({ nodeId: c.id, newData: { hidden: hide } });
+        
+        // If we are hiding, all descendants are hidden.
+        // If we are showing, we only show descendants if this child is itself expanded.
+        const cExpanded = c.data?.expanded ?? false;
+        const shouldHideDescendants = hide || !cExpanded;
+        toggleDescendants(c.id, shouldHideDescendants);
+      });
+    };
+    
+    toggleDescendants(node.id, !newExpanded);
+    updateNodesData(updates);
   };
 
   // Динамический размер родителя
   useParentBoundingBox(node.id, node.data.expanded ?? false, 20);
 
   return (
-    <div onDoubleClick={handleEdit} onContextMenu={handleContextMenu}>
+    <div className="relative">
+      {isExpandable && (
+        <button
+          className="absolute -top-2 -left-2 z-50 bg-emerald-100 hover:bg-emerald-500 text-emerald-600 hover:text-white border border-emerald-200 rounded-full p-1 cursor-pointer transition-all shadow-sm"
+          onClick={(e) => {
+            e.stopPropagation();
+            handleExpandCollapse();
+          }}
+          title={isExpanded ? "Collapse" : "Expand"}
+        >
+          {isExpanded ? <Package className="w-3 h-3" /> : <PackageOpen className="w-3 h-3" />}
+        </button>
+      )}
+      {selected && abstraction && (
+        <SpecCodeViewer abstraction={abstraction} />
+      )}
       <NodeResizer color="#4A90E2" isVisible={selected} minWidth={40} minHeight={40} />
       <NodeView node={node} selected={selected}>
         {/* Optionally, if we want to render children inside the node when expanded, we could add a custom area */}

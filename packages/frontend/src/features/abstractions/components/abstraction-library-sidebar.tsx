@@ -1,9 +1,11 @@
 "use client";
 
-import { useCallback, useState } from "react";
-import { Plus, Library, Trash2, Copy, Edit, GitBranch } from "lucide-react";
+import { useCallback, useState, useRef } from "react";
+import { Plus, Library, Trash2, Copy, Edit, GitBranch, Upload } from "lucide-react";
 import { useStore } from "@/state/store/store";
 import { useRightSidebar } from '@/shared/ui/right-sidebar-provider';
+import { SpecLexer } from "../services/spec-lexer";
+import { SpecParser } from "../services/spec-parser";
 import {
   SidebarContent,
   SidebarHeader,
@@ -28,6 +30,7 @@ import { useLocale } from '@/shared/i18n/locale-context';
 export const AbstractionLibrarySidebar = ({ graphId }: { graphId?: string | null }) => {
   const { t } = useLocale();
   const abstractions = useStore((state) => state.abstractions);
+  const addAbstraction = useStore((state) => state.addAbstraction);
   const removeAbstraction = useStore((state) => state.removeAbstraction);
   const duplicateAbstraction = useStore((state) => state.duplicateAbstraction);
   const { open } = useRightSidebar();
@@ -35,6 +38,36 @@ export const AbstractionLibrarySidebar = ({ graphId }: { graphId?: string | null
   const [editingId, setEditingId] = useState<string | null>(null);
   const { screenToFlowPosition } = useReactFlow();
   const { instantiateAbstraction } = useAbstractionInstantiation();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      try {
+        const text = event.target?.result as string;
+        const lexer = new SpecLexer(text);
+        const tokens = lexer.tokenize();
+        const parser = new SpecParser(tokens);
+        const parsedAbstractions = parser.parse();
+        
+        parsedAbstractions.forEach(abs => {
+          addAbstraction(abs);
+        });
+        
+        // Reset input
+        if (fileInputRef.current) {
+          fileInputRef.current.value = "";
+        }
+      } catch (err) {
+        console.error("Failed to parse .spec file", err);
+        alert("Failed to parse .spec file. Please check the syntax.");
+      }
+    };
+    reader.readAsText(file);
+  };
 
   const handleDrop = useCallback(
     async (abstractionId: string, screenPosition: { x: number; y: number }) => {
@@ -69,17 +102,33 @@ export const AbstractionLibrarySidebar = ({ graphId }: { graphId?: string | null
                 </div>
               </SidebarHeader>
 
-              <div className="p-3">
+              <div className="p-3 flex gap-2">
                 <Button
                   onClick={() => {
                     setEditingId(null);
                     setEditorOpen(true);
                   }}
-                  className="w-full justify-start gap-2 bg-indigo-600 text-white hover:bg-indigo-700 transition-colors"
+                  className="flex-1 justify-center gap-2 bg-indigo-600 text-white hover:bg-indigo-700 transition-colors"
                   size="sm"
                 >
                   <Plus className="h-4 w-4" />
                   {t("newAbs")}
+                </Button>
+                <input
+                  type="file"
+                  accept=".spec"
+                  className="hidden"
+                  ref={fileInputRef}
+                  onChange={handleFileUpload}
+                />
+                <Button
+                  onClick={() => fileInputRef.current?.click()}
+                  variant="outline"
+                  className="flex-none gap-2 border-indigo-200 text-indigo-700 hover:bg-indigo-50"
+                  size="sm"
+                  title="Upload .spec"
+                >
+                  <Upload className="h-4 w-4" />
                 </Button>
               </div>
               <Separator className="opacity-60" />

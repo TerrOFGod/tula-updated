@@ -3,7 +3,6 @@ import { useNodeModel } from "../hooks/use-node-model";
 import { AnyNode } from "../model/node.types";
 import { NodeShell } from "./node-shell";
 import { NodeContent } from "./node-content";
-import { NodeMenu, useContextMenu } from "./node-menu";
 import { useNodeController } from "../hooks/use-node-controller";
 import { NodeToolbars } from "./node-toolbars";
 import { useStore } from "@/state/store/store";
@@ -28,7 +27,6 @@ export const NodeView: React.FC<NodeViewProps> = ({
 }) => {
   const model = useNodeModel(node, selected);
   const { handleEdit, handleDelete } = useNodeController(node.id, node.type);
-  const menu = useContextMenu();
 
   const editorContext = useNodeEditor();
 
@@ -115,7 +113,7 @@ const showSource = showSourceOverride ?? (struct !== StructType.End && struct !=
   const shouldShowLabel = node.type === 'poolNode' || node.type === 'referenceNode';
 
   return (
-    <div onDoubleClick={handleEdit} onContextMenu={menu.open} className="relative">
+    <div onDoubleClick={handleEdit} className="relative">
       {struct === StructType.Trigger && targetSourceId && (
         <button
           className="absolute -top-2 -right-2 z-50 bg-indigo-100 hover:bg-indigo-500 text-indigo-500 hover:text-white border border-indigo-200 rounded-full p-1 cursor-pointer transition-all shadow-sm"
@@ -142,14 +140,6 @@ const showSource = showSourceOverride ?? (struct !== StructType.End && struct !=
         </NodeContent>
       </NodeShell>
       <NodeToolbars handleNameChange={handleNameChange} initialName={name} infoFields={infoFields} />
-      <NodeMenu
-        onEdit={handleEdit}
-        onDelete={handleDelete}
-        visible={menu.visible}
-        position={menu.position}
-        menuRef={menu.menuRef}
-        onClose={menu.close}
-        nodeId={node.id}      />
     </div>
   );
 };

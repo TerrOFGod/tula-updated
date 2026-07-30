@@ -8,6 +8,7 @@ export interface AbstractionSlice {
   updateAbstraction: (id: string, updates: Partial<EntityAbstraction>) => void;
   removeAbstraction: (id: string) => void;
   duplicateAbstraction: (id: string) => void;
+  setAbstractions: (abstractions: EntityAbstraction[]) => void;
 }
 
 export const createAbstractionSlice: StateCreator<AbstractionSlice> = (set, get) => ({
@@ -62,5 +63,9 @@ export const createAbstractionSlice: StateCreator<AbstractionSlice> = (set, get)
     set((state) => ({
       abstractions: [...state.abstractions, copy],
     }));
+  },
+
+  setAbstractions: (abstractions) => {
+    set({ abstractions });
   },
 });

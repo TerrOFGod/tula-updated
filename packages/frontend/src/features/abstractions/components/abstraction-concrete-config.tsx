@@ -102,10 +102,13 @@ export const AbstractionConcreteConfig: React.FC<AbstractionConcreteConfigProps>
   ) => {
     const { sourceId, referenceNodeId, expectedStateName } = pending;
 
-    const refNode = children.find(c => c.id === referenceNodeId);
+    const refNode = allNodes.find(c => c.id === referenceNodeId);
     const targetEntityNode = allNodes.find(n => n.id === targetEntityId);
     const stateNode = allNodes.find(n => n.id === targetStateId);
-    if (!refNode) return;
+    if (!refNode) {
+        console.warn("Reference node not found", referenceNodeId);
+        return;
+    }
 
     updateNodeData(referenceNodeId, {
       targetNodeId: targetStateId,
@@ -132,10 +135,21 @@ export const AbstractionConcreteConfig: React.FC<AbstractionConcreteConfigProps>
   if (!abstraction) return null;
 
   const eventsToRender = abstraction.events.map(abstractEvent => {
-    const effect = abstractEvent.effects[0];
+    const effect = abstractEvent.effects[0]; // Основной эффект для отображения
     const expectedAbstractionName = abstractEvent.targetAbstractionName;
-    const isTargetScope = effect?.targetStateScope === 'target';
-    const pending = isTargetScope ? pendingRefs.filter(p => p.expectedAbstractionName === expectedAbstractionName && (p.expectedStateName === effect.targetStateName || p.expectedStateName === effect.valueStateName)) : null;
+    
+    // Ищем целевые scopes во ВСЕХ эффектах события
+    const isTargetScope = abstractEvent.effects.some(e => e.targetStateScope === 'target' || e.valueStateScope === 'target');
+    
+    // Собираем все ожидаемые имена состояний из ВСЕХ эффектов
+    const expectedStateNames = new Set<string>();
+    abstractEvent.effects.forEach(e => {
+        if (e.targetStateScope === 'target' && e.targetStateName) expectedStateNames.add(e.targetStateName);
+        if (e.valueStateScope === 'target' && e.valueStateName) expectedStateNames.add(e.valueStateName);
+    });
+
+    const pending = isTargetScope ? pendingRefs.filter(p => p.expectedAbstractionName === expectedAbstractionName && expectedStateNames.has(p.expectedStateName)) : null;
+    
     return {
       abstractEvent,
       effect,
@@ -319,7 +333,8 @@ export const AbstractionConcreteConfig: React.FC<AbstractionConcreteConfigProps>
                 else {
                   // Self-событие или уже привязанное
                   let targetDisplayName = selfDisplayName;
-                  const refNode = children.find(c => c.type === "referenceNode" && (c.data as BaseNodeData)?.targetNodeId && ((c.data as BaseNodeData).name as string)?.startsWith('ref_'));
+                  const eventNode = children.find(c => c.type === "eventNode" && c.data?.name === abstractEvent.name);
+                  const refNode = allNodes.find(c => c.type === "referenceNode" && c.parentId === eventNode?.id && (c.data as BaseNodeData)?.targetNodeId && ((c.data as BaseNodeData).name as string)?.startsWith('ref_'));
                   if (refNode && (refNode.data as BaseNodeData)?.targetNodeId) {
                     const poolNode = allNodes.find(n => n.id === (refNode.data as BaseNodeData).targetNodeId);
                     if (poolNode && (poolNode.data as BaseNodeData)?.parentEntityId) {

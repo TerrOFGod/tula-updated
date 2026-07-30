@@ -41,6 +41,7 @@ export interface NodeSlice {
   setTurnLimit: (val: number) => void;
   pendingTasks: any[];
   setPendingTasks: (tasks: any[]) => void;
+  expandParentBounds: (parentId: string, deltaX: number, deltaY: number) => void;
 }
 
 export const createNodeSlice: StateCreator<NodeSlice> = (set, get, api) => ({
@@ -78,6 +79,63 @@ export const createNodeSlice: StateCreator<NodeSlice> = (set, get, api) => ({
       const positionChanged = changes.some(c => c.type === 'position' && c.position);
       
       if (positionChanged) {
+        // Collision Resolution (AABB physics)
+        const draggingIds = new Set(
+          changes.filter(c => c.type === 'position' && (c as any).dragging).map(c => (c as any).id)
+        );
+
+        if (draggingIds.size > 0) {
+           let resolved = false;
+           let iterations = 0;
+           const maxIterations = 5; // prevent infinite loops
+
+           while (!resolved && iterations < maxIterations) {
+             resolved = true;
+             iterations++;
+
+             for (let i = 0; i < newNodes.length; i++) {
+               const nodeA = newNodes[i];
+               for (let j = 0; j < newNodes.length; j++) {
+                 if (i === j) continue;
+                 const nodeB = newNodes[j];
+
+                 // Only resolve collisions between nodes on the same hierarchical level
+                 if (nodeA.parentId !== nodeB.parentId) continue;
+
+                 const wA = nodeA.measured?.width ?? Number(nodeA.data?.width ?? 60);
+                 const hA = nodeA.measured?.height ?? Number(nodeA.data?.height ?? 60);
+                 const wB = nodeB.measured?.width ?? Number(nodeB.data?.width ?? 60);
+                 const hB = nodeB.measured?.height ?? Number(nodeB.data?.height ?? 60);
+
+                 const boxA = { l: nodeA.position.x, t: nodeA.position.y, r: nodeA.position.x + wA, b: nodeA.position.y + hA };
+                 const boxB = { l: nodeB.position.x, t: nodeB.position.y, r: nodeB.position.x + wB, b: nodeB.position.y + hB };
+
+                 const overlapX = Math.min(boxA.r, boxB.r) - Math.max(boxA.l, boxB.l);
+                 const overlapY = Math.min(boxA.b, boxB.b) - Math.max(boxA.t, boxB.t);
+
+                 if (overlapX > 0 && overlapY > 0) {
+                   resolved = false;
+                   if (overlapX < overlapY) {
+                     const dir = boxB.l < boxA.l ? -1 : 1;
+                     if (!draggingIds.has(nodeB.id)) {
+                       newNodes[j] = { ...nodeB, position: { ...nodeB.position, x: nodeB.position.x + overlapX * dir } };
+                     } else if (!draggingIds.has(nodeA.id)) {
+                       newNodes[i] = { ...nodeA, position: { ...nodeA.position, x: nodeA.position.x - overlapX * dir } };
+                     }
+                   } else {
+                     const dir = boxB.t < boxA.t ? -1 : 1;
+                     if (!draggingIds.has(nodeB.id)) {
+                       newNodes[j] = { ...nodeB, position: { ...nodeB.position, y: nodeB.position.y + overlapY * dir } };
+                     } else if (!draggingIds.has(nodeA.id)) {
+                       newNodes[i] = { ...nodeA, position: { ...nodeA.position, y: nodeA.position.y - overlapY * dir } };
+                     }
+                   }
+                 }
+               }
+             }
+           }
+        }
+
         const newEdges = recalculateEdgesOptimalHandles(newNodes, state.edges);
         if (newEdges !== state.edges) {
           return { nodes: newNodes, edges: newEdges };
@@ -86,6 +144,33 @@ export const createNodeSlice: StateCreator<NodeSlice> = (set, get, api) => ({
 
       return { nodes: newNodes };
     }),
+
+  expandParentBounds: (parentId, deltaX, deltaY) => {
+    set((state) => {
+      const newNodes = state.nodes.map(node => {
+        if (node.id === parentId) {
+          return {
+            ...node,
+            position: {
+              x: node.position.x + deltaX,
+              y: node.position.y + deltaY
+            }
+          };
+        }
+        if (node.parentId === parentId) {
+          return {
+            ...node,
+            position: {
+              x: node.position.x - deltaX,
+              y: node.position.y - deltaY
+            }
+          };
+        }
+        return node;
+      });
+      return { nodes: newNodes, edges: recalculateEdgesOptimalHandles(newNodes, state.edges) };
+    });
+  },
 
   deleteNode: (id) => {
     set((state) => ({

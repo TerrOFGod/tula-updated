@@ -43,7 +43,7 @@ export class GraphRepository {
     return this.graphRepo.save(graph);
   }
 
-  async updateGraphElements(id: string, nodesData: GraphNodeDto[], edgesData: GraphEdgeDto[], parametersData?: any[]) {
+  async updateGraphElements(id: string, nodesData: GraphNodeDto[], edgesData: GraphEdgeDto[], parametersData?: any[], abstractionsData?: any[]) {
     // Fetch existing nodes and edges for this graph
     const existingNodes = await this.nodeRepo.find({ where: { graph: { id } } });
     const existingEdges = await this.edgeRepo.find({ where: { graph: { id } } });
@@ -128,8 +128,11 @@ export class GraphRepository {
       await this.edgeRepo.save(newDbEdges);
     }
 
-    if (parametersData !== undefined) {
-      await this.graphRepo.update(id, { updatedAt: new Date(), parameters: parametersData });
+    if (parametersData !== undefined || abstractionsData !== undefined) {
+      const updateData: any = { updatedAt: new Date() };
+      if (parametersData !== undefined) updateData.parameters = parametersData;
+      if (abstractionsData !== undefined) updateData.abstractions = abstractionsData;
+      await this.graphRepo.update(id, updateData);
     } else {
       await this.graphRepo.update(id, { updatedAt: new Date() });
     }
@@ -139,10 +142,10 @@ export class GraphRepository {
     await this.graphRepo.remove(graph);
   }
 
-  async createCommit(graphId: string, message: string, nodesData: GraphNodeDto[], edgesData: GraphEdgeDto[], parametersData?: any[]): Promise<GraphCommitEntity> {
+  async createCommit(graphId: string, message: string, nodesData: GraphNodeDto[], edgesData: GraphEdgeDto[], parametersData?: any[], abstractionsData?: any[]): Promise<GraphCommitEntity> {
     const commit = this.commitRepo.create({
       message,
-      payload: { nodes: nodesData, edges: edgesData, parameters: parametersData },
+      payload: { nodes: nodesData, edges: edgesData, parameters: parametersData, abstractions: abstractionsData },
       graph: { id: graphId },
     });
     return this.commitRepo.save(commit);

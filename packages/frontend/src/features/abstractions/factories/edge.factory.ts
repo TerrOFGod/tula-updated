@@ -8,6 +8,7 @@ interface CreateEdgeParams {
   edgeSubtype?: string;
   operator?: Operator; // Добавляем оператор для стилизации ребра
   probabilityValue?: number; // Добавили поддержку вероятности
+  [key: string]: any; // Дополнительные параметры
 }
 
 export const createEdge = ({
@@ -17,6 +18,7 @@ export const createEdge = ({
   edgeSubtype = "default",
   operator,
   probabilityValue,
+  ...rest
 }: CreateEdgeParams) => {
   return {
     id: nanoid(),
@@ -37,6 +39,7 @@ export const createEdge = ({
       positionHandlers: [],
       toBeDeleted: false,
       ...(probabilityValue !== undefined ? { probabilityValue } : {}),
+      ...rest,
     },
   };
 };

@@ -1,6 +1,5 @@
 import { useCallback } from "react";
 import { useStore } from "@/state/store/store";
-import { authenticatedFetch } from "@/infrastructure/api/api-client";
 
 export const useAutoLayout = () => {
   const nodes = useStore((state) => state.nodes);
@@ -8,18 +7,32 @@ export const useAutoLayout = () => {
   const updateNodes = useStore((state) => state.updateNodes);
 
   const applyLayout = useCallback(async () => {
-    const topLevelNodes = nodes.filter(n => !n.parentId && n.type !== 'group');
-    
+    // Helper to build hierarchy
+    const buildHierarchy = (parentId: string | undefined): any[] => {
+      const children = nodes.filter(n => n.parentId === parentId && n.type !== 'group');
+      return children.map(node => {
+        const nodeChildren = buildHierarchy(node.id);
+        const hasChildren = nodeChildren.length > 0;
+        return {
+          id: node.id,
+          width: node.width ?? 180,
+          height: node.height ?? (hasChildren ? 200 : 80),
+          children: hasChildren ? nodeChildren : undefined,
+          layoutOptions: hasChildren ? {
+            'elk.padding': '[top=40,left=20,bottom=20,right=20]',
+            'elk.algorithm': 'layered',
+            'elk.direction': 'RIGHT',
+          } : undefined
+        };
+      });
+    };
+
+    const elkChildren = buildHierarchy(undefined);
+
     const elkEdges = edges.map(e => ({
       id: e.id,
       sources: [e.source],
       targets: [e.target]
-    }));
-
-    const elkChildren = topLevelNodes.map(node => ({
-      id: node.id,
-      width: node.width ?? 180,
-      height: node.height ?? 80,
     }));
 
     const graph = {
@@ -44,12 +57,22 @@ export const useAutoLayout = () => {
 
       const updates: any[] = [];
       
-      layout.children?.forEach(child => {
-        updates.push({
-          id: child.id,
-          position: { x: child.x || 0, y: child.y || 0 }
-        });
-      });
+      const extractPositions = (element: any) => {
+        if (element.id !== "root") {
+          updates.push({
+            id: element.id,
+            position: { x: element.x || 0, y: element.y || 0 },
+            ...(element.width && element.height ? { 
+              style: { width: element.width, height: element.height }
+            } : {})
+          });
+        }
+        if (element.children) {
+          element.children.forEach(extractPositions);
+        }
+      };
+
+      extractPositions(layout);
 
       updateNodes(updates);
     } catch (err) {

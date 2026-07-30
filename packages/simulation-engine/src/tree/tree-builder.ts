@@ -37,7 +37,15 @@ function resolveEdge(edge: SimEdge, ctx: EngineTreeBuildContext): number {
   if (ctx.parameters) {
     const getPoolValue = (id: string) => {
       const node = ctx.graph.nodes.get(id);
-      return node ? getPoolStateValue(node, ctx.nodeStates.get(id)) : 0;
+      if (!node) return 0;
+      if (node.type === "referenceNode" || (node.data as any)?.type === "referenceNode") {
+        const targetId = node.data?.targetNodeId;
+        if (targetId && typeof targetId === "string") {
+          const actualNode = ctx.graph.nodes.get(targetId);
+          return actualNode ? getPoolStateValue(actualNode, ctx.nodeStates.get(targetId)) : 0;
+        }
+      }
+      return getPoolStateValue(node, ctx.nodeStates.get(id));
     };
     resolveParam = (paramName: string) => resolveParameterValue(paramName, ctx.parameters!, getPoolValue);
   }
@@ -136,7 +144,15 @@ function getEdgeWeight(edge: SimEdge, ctx: EngineTreeBuildContext): number {
   if (typeof explicit === 'string' && ctx.parameters) {
     const getPoolValue = (id: string) => {
       const node = ctx.graph.nodes.get(id);
-      return node ? getPoolStateValue(node, ctx.nodeStates.get(id)) : 0;
+      if (!node) return 0;
+      if (node.type === "referenceNode" || (node.data as any)?.type === "referenceNode") {
+        const targetId = node.data?.targetNodeId;
+        if (targetId && typeof targetId === "string") {
+          const actualNode = ctx.graph.nodes.get(targetId);
+          return actualNode ? getPoolStateValue(actualNode, ctx.nodeStates.get(targetId)) : 0;
+        }
+      }
+      return getPoolStateValue(node, ctx.nodeStates.get(id));
     };
     const val = resolveParameterValue(explicit, ctx.parameters, getPoolValue);
     if (val !== undefined && val > 0) return val;
@@ -264,6 +280,7 @@ function buildOutgoingAllocations(
 
   const contextWrapper = {
     getNodeState: (id: string) => ctx.nodeStates.get(id),
+    getNode: (id: string) => ctx.graph.nodes.get(id),
     getNodesByName: (name: string) => {
       const nodes = Array.from(ctx.graph.nodes.values()).filter(n => n.data?.name === name);
       return nodes.map(n => ({ id: n.id, state: ctx.nodeStates.get(n.id) }));
@@ -587,6 +604,7 @@ export function generateRootTasks(
   const allPools = allNodes.filter(n => getNodeType(n) === "pool");
   const contextWrapper = {
     getNodeState: (id: string) => ctx.nodeStates.get(id),
+    getNode: (id: string) => ctx.graph.nodes.get(id),
     getNodesByName: (name: string) => {
       return Array.from(ctx.graph.nodes.values())
         .filter((n) => n.data?.name === name)
