@@ -26,7 +26,6 @@ export function Toolbar() {
       "consumer",
       "converter",
       "gate",
-      "random",
       "delay",
       "trigger",
       "end",

@@ -1,18 +1,18 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.SpecParser = void 0;
-const non_secure_1 = require("nanoid/non-secure");
-const spec_lexer_1 = require("./spec-lexer");
-const shared_types_1 = require("@tula/shared-types");
-class SpecParser {
-    constructor(tokens) {
+var non_secure_1 = require("nanoid/non-secure");
+var spec_lexer_1 = require("./spec-lexer");
+var shared_types_1 = require("@tula/shared-types");
+var SpecParser = /** @class */ (function () {
+    function SpecParser(tokens) {
         this.position = 0;
         this.tokens = tokens;
     }
-    parse() {
-        const abstractions = [];
+    SpecParser.prototype.parse = function () {
+        var abstractions = [];
         while (!this.isAtEnd()) {
-            const token = this.peek();
+            var token = this.peek();
             if (token.type === spec_lexer_1.TokenType.Keyword && token.value === 'Entity') {
                 abstractions.push(this.parseEntity());
             }
@@ -24,18 +24,92 @@ class SpecParser {
                 this.advance(); // Skip unexpected top-level tokens
             }
         }
+        this.postProcess(abstractions);
         return abstractions;
-    }
-    parseEntity() {
+    };
+    SpecParser.prototype.postProcess = function (abstractions) {
+        var _a, _b, _c, _d, _e, _f;
+        var _loop_1 = function (abs) {
+            var _loop_2 = function (ev) {
+                // Find implicit target abstraction if not explicitly set
+                if (!ev.targetAbstractionName) {
+                    var targetRefs_2 = [];
+                    if (((_a = ev.condition) === null || _a === void 0 ? void 0 : _a.entityScope) === shared_types_1.Scope.Target && ev.condition.stateId) {
+                        targetRefs_2.push(ev.condition.stateId);
+                    }
+                    if (((_b = ev.condition) === null || _b === void 0 ? void 0 : _b.valueMode) === shared_types_1.ValueMode.State && ev.condition.valueStateScope === shared_types_1.Scope.Target && ev.condition.valueStateId) {
+                        targetRefs_2.push(ev.condition.valueStateId);
+                    }
+                    ev.effects.forEach(function (eff) {
+                        if (eff.targetStateScope === shared_types_1.Scope.Target && eff.targetStateId)
+                            targetRefs_2.push(eff.targetStateId);
+                        if (eff.valueMode === shared_types_1.ValueMode.State && eff.valueStateScope === shared_types_1.Scope.Target && eff.valueStateId)
+                            targetRefs_2.push(eff.valueStateId);
+                    });
+                    var _loop_3 = function (ref) {
+                        var foundAbs = abstractions.find(function (a) { return a.states.some(function (s) { return s.name === ref || s.id === ref; }); });
+                        if (foundAbs) {
+                            ev.targetAbstractionName = foundAbs.name;
+                            return "break";
+                        }
+                    };
+                    for (var _j = 0, targetRefs_1 = targetRefs_2; _j < targetRefs_1.length; _j++) {
+                        var ref = targetRefs_1[_j];
+                        var state_1 = _loop_3(ref);
+                        if (state_1 === "break")
+                            break;
+                    }
+                }
+                // Helper to resolve state name to ID
+                var resolveState = function (stateNameOrId, scope) {
+                    if (!stateNameOrId)
+                        return stateNameOrId;
+                    var targetAbs = abs;
+                    if (scope === shared_types_1.Scope.Target && ev.targetAbstractionName) {
+                        targetAbs = abstractions.find(function (a) { return a.name === ev.targetAbstractionName; }) || abs;
+                    }
+                    else if (scope === shared_types_1.Scope.Target) {
+                        targetAbs = abstractions.find(function (a) { return a.states.some(function (s) { return s.name === stateNameOrId; }); }) || abs;
+                    }
+                    var state = targetAbs.states.find(function (s) { return s.name === stateNameOrId || s.id === stateNameOrId; });
+                    return state ? state.id : stateNameOrId;
+                };
+                // Resolve condition state IDs
+                if (ev.condition) {
+                    ev.condition.stateId = resolveState(ev.condition.stateId, (_c = ev.condition.entityScope) !== null && _c !== void 0 ? _c : shared_types_1.Scope.Self);
+                    if (ev.condition.valueMode === shared_types_1.ValueMode.State) {
+                        ev.condition.valueStateId = resolveState(ev.condition.valueStateId, (_d = ev.condition.valueStateScope) !== null && _d !== void 0 ? _d : shared_types_1.Scope.Self);
+                    }
+                }
+                // Resolve effect state IDs
+                for (var _k = 0, _l = ev.effects; _k < _l.length; _k++) {
+                    var eff = _l[_k];
+                    eff.targetStateId = resolveState(eff.targetStateId, (_e = eff.targetStateScope) !== null && _e !== void 0 ? _e : shared_types_1.Scope.Self);
+                    if (eff.valueMode === shared_types_1.ValueMode.State) {
+                        eff.valueStateId = resolveState(eff.valueStateId, (_f = eff.valueStateScope) !== null && _f !== void 0 ? _f : shared_types_1.Scope.Self);
+                    }
+                }
+            };
+            for (var _g = 0, _h = abs.events; _g < _h.length; _g++) {
+                var ev = _h[_g];
+                _loop_2(ev);
+            }
+        };
+        for (var _i = 0, abstractions_1 = abstractions; _i < abstractions_1.length; _i++) {
+            var abs = abstractions_1[_i];
+            _loop_1(abs);
+        }
+    };
+    SpecParser.prototype.parseEntity = function () {
         this.consume(spec_lexer_1.TokenType.Keyword, 'Entity');
-        const name = this.consume(spec_lexer_1.TokenType.Identifier).value;
+        var name = this.consume(spec_lexer_1.TokenType.Identifier).value;
         this.consume(spec_lexer_1.TokenType.Symbol, '{');
-        const states = [];
-        const events = [];
+        var states = [];
+        var events = [];
         while (!this.check(spec_lexer_1.TokenType.Symbol, '}')) {
-            const token = this.peek();
+            var token = this.peek();
             if (token.type === spec_lexer_1.TokenType.Keyword && token.value === 'State') {
-                states.push(...this.parseStateBlock());
+                states.push.apply(states, this.parseStateBlock());
             }
             else if (token.type === spec_lexer_1.TokenType.Keyword && token.value === 'Event') {
                 events.push(this.parseEventBlock());
@@ -47,32 +121,32 @@ class SpecParser {
         this.consume(spec_lexer_1.TokenType.Symbol, '}');
         return {
             id: (0, non_secure_1.nanoid)(),
-            name,
-            description: `Parsed from .spec`,
-            states,
-            events,
+            name: name,
+            description: "Parsed from .spec",
+            states: states,
+            events: events,
             createdAt: Date.now(),
             updatedAt: Date.now()
         };
-    }
-    parseStateBlock() {
+    };
+    SpecParser.prototype.parseStateBlock = function () {
         this.consume(spec_lexer_1.TokenType.Keyword, 'State');
         this.consume(spec_lexer_1.TokenType.Symbol, '{');
-        const states = [];
+        var states = [];
         while (!this.check(spec_lexer_1.TokenType.Symbol, '}')) {
-            const name = this.consume(spec_lexer_1.TokenType.Identifier).value;
+            var name_1 = this.consume(spec_lexer_1.TokenType.Identifier).value;
             this.consume(spec_lexer_1.TokenType.Symbol, ':');
-            const typeStr = this.consume(spec_lexer_1.TokenType.Keyword).value;
-            let type = shared_types_1.AbstractStateType.Int;
-            let range;
-            let enumValues;
-            let listType;
+            var typeStr = this.consume(spec_lexer_1.TokenType.Keyword).value;
+            var type = shared_types_1.AbstractStateType.Int;
+            var range = void 0;
+            var enumValues = void 0;
+            var listType = void 0;
             if (typeStr === 'Int') {
                 type = shared_types_1.AbstractStateType.Int;
                 if (this.match(spec_lexer_1.TokenType.Symbol, '[')) {
-                    const min = parseFloat(this.consume(spec_lexer_1.TokenType.Number).value);
+                    var min = parseFloat(this.consume(spec_lexer_1.TokenType.Number).value);
                     this.consume(spec_lexer_1.TokenType.Symbol, ',');
-                    const max = parseFloat(this.consume(spec_lexer_1.TokenType.Number).value);
+                    var max = parseFloat(this.consume(spec_lexer_1.TokenType.Number).value);
                     this.consume(spec_lexer_1.TokenType.Symbol, ']');
                     range = [min, max];
                 }
@@ -97,26 +171,26 @@ class SpecParser {
             }
             states.push({
                 id: (0, non_secure_1.nanoid)(),
-                name,
-                type,
-                range,
-                enumValues,
-                listType,
+                name: name_1,
+                type: type,
+                range: range,
+                enumValues: enumValues,
+                listType: listType,
                 initialValue: range ? range[0] : 0,
             });
         }
         this.consume(spec_lexer_1.TokenType.Symbol, '}');
         return states;
-    }
-    parseEventBlock() {
+    };
+    SpecParser.prototype.parseEventBlock = function () {
         this.consume(spec_lexer_1.TokenType.Keyword, 'Event');
-        const name = this.consume(spec_lexer_1.TokenType.Identifier).value;
+        var name = this.consume(spec_lexer_1.TokenType.Identifier).value;
         this.consume(spec_lexer_1.TokenType.Symbol, '{');
-        let condition;
-        const effects = [];
-        let targetAbstractionName;
+        var condition;
+        var effects = [];
+        var targetAbstractionName;
         while (!this.check(spec_lexer_1.TokenType.Symbol, '}')) {
-            const token = this.peek();
+            var token = this.peek();
             if (token.type === spec_lexer_1.TokenType.Keyword && token.value === 'Target') {
                 this.advance();
                 this.consume(spec_lexer_1.TokenType.Symbol, ':');
@@ -129,16 +203,34 @@ class SpecParser {
             }
             else if (token.type === spec_lexer_1.TokenType.Keyword && token.value === 'Effect') {
                 this.advance();
+                if (this.peek().type === spec_lexer_1.TokenType.Number) {
+                    this.advance(); // consume optional number (e.g. 1, 2)
+                }
                 this.consume(spec_lexer_1.TokenType.Symbol, ':');
-                effects.push(this.parseEffect(false));
+                var nextToken = this.peek();
+                if (nextToken.type === spec_lexer_1.TokenType.Identifier && nextToken.value === 'P') {
+                    this.advance(); // consume 'P'
+                    this.consume(spec_lexer_1.TokenType.Symbol, '[');
+                    var effect = this.parseEffect(true);
+                    this.consume(spec_lexer_1.TokenType.Symbol, ']');
+                    this.consume(spec_lexer_1.TokenType.Symbol, '=');
+                    var prob = parseFloat(this.consume(spec_lexer_1.TokenType.Number).value);
+                    effect.probabilistic = true;
+                    effect.probability = prob;
+                    effects.push(effect);
+                }
+                else {
+                    effects.push(this.parseEffect(false));
+                }
             }
             else if (token.type === spec_lexer_1.TokenType.Identifier && token.value === 'P') {
+                // Fallback for old probabilistic syntax without 'Effect N:'
                 this.advance();
                 this.consume(spec_lexer_1.TokenType.Symbol, '[');
-                const effect = this.parseEffect(true);
+                var effect = this.parseEffect(true);
                 this.consume(spec_lexer_1.TokenType.Symbol, ']');
                 this.consume(spec_lexer_1.TokenType.Symbol, '=');
-                const prob = parseFloat(this.consume(spec_lexer_1.TokenType.Number).value);
+                var prob = parseFloat(this.consume(spec_lexer_1.TokenType.Number).value);
                 effect.probabilistic = true;
                 effect.probability = prob;
                 effects.push(effect);
@@ -150,28 +242,28 @@ class SpecParser {
         this.consume(spec_lexer_1.TokenType.Symbol, '}');
         return {
             id: (0, non_secure_1.nanoid)(),
-            name,
-            targetAbstractionName,
-            condition,
-            effects,
+            name: name,
+            targetAbstractionName: targetAbstractionName,
+            condition: condition,
+            effects: effects,
         };
-    }
-    parseCondition() {
+    };
+    SpecParser.prototype.parseCondition = function () {
         // Basic parser for "Self.Mana >= 1" or "Target.Health < 5"
-        let entityScope = shared_types_1.Scope.Self;
-        let stateName = this.consume(spec_lexer_1.TokenType.Identifier).value;
+        var entityScope = shared_types_1.Scope.Self;
+        var stateName = this.consume(spec_lexer_1.TokenType.Identifier).value;
         if (stateName === 'Self' || stateName === 'Target') {
             entityScope = stateName === 'Target' ? shared_types_1.Scope.Target : shared_types_1.Scope.Self;
             this.consume(spec_lexer_1.TokenType.Symbol, '.');
             stateName = this.consume(spec_lexer_1.TokenType.Identifier).value;
         }
-        else if (stateName === 'Player') { // heuristic for global entities acting like Self
-            entityScope = shared_types_1.Scope.Self;
+        else if (stateName === 'Player') { // treat Player as external target abstraction
+            entityScope = shared_types_1.Scope.Target;
             this.consume(spec_lexer_1.TokenType.Symbol, '.');
             stateName = this.consume(spec_lexer_1.TokenType.Identifier).value;
         }
-        const opToken = this.advance();
-        let operator = shared_types_1.BooleanOperator.Equal;
+        var opToken = this.advance();
+        var operator = shared_types_1.BooleanOperator.Equal;
         if (opToken.value === '>=')
             operator = shared_types_1.BooleanOperator.MoreOrEqual;
         else if (opToken.value === '<=')
@@ -184,17 +276,17 @@ class SpecParser {
             operator = shared_types_1.BooleanOperator.Equal;
         else if (opToken.value === '!=')
             operator = shared_types_1.BooleanOperator.NotEqual;
-        const valToken = this.peek();
-        let valueMode = shared_types_1.ValueMode.Literal;
-        let literalValue = 0;
-        let valueStateScope = shared_types_1.Scope.Self;
-        let valueStateName = '';
+        var valToken = this.peek();
+        var valueMode = shared_types_1.ValueMode.Literal;
+        var literalValue = 0;
+        var valueStateScope = shared_types_1.Scope.Self;
+        var valueStateName = '';
         if (valToken.type === spec_lexer_1.TokenType.Number) {
             literalValue = parseFloat(this.advance().value);
         }
         else {
             valueMode = shared_types_1.ValueMode.State;
-            let refName = this.consumeIdentifier();
+            var refName = this.consumeIdentifier();
             if (refName === 'Self' || refName === 'Target') {
                 valueStateScope = refName === 'Target' ? shared_types_1.Scope.Target : shared_types_1.Scope.Self;
                 this.consume(spec_lexer_1.TokenType.Symbol, '.');
@@ -205,38 +297,40 @@ class SpecParser {
             }
         }
         return {
-            entityScope,
+            entityScope: entityScope,
             // For conditions stateId is supposed to be resolved later, we pass the name indirectly or resolve in graph builder
             // we'll patch the AST later or use stateId as the name to be resolved
             stateId: stateName,
-            operator,
-            valueMode,
-            literalValue,
-            valueStateScope,
+            operator: operator,
+            valueMode: valueMode,
+            literalValue: literalValue,
+            valueStateScope: valueStateScope,
             // valueStateId will hold the name for now
             valueStateId: valueStateName,
         };
-    }
-    consumeIdentifier() {
-        const token = this.peek();
+    };
+    SpecParser.prototype.consumeIdentifier = function () {
+        var token = this.peek();
         if (token.type === spec_lexer_1.TokenType.Identifier || token.type === spec_lexer_1.TokenType.Keyword) {
             this.advance();
             return token.value;
         }
-        throw new Error(`Expected Identifier at line ${token.line}, but got ${spec_lexer_1.TokenType[token.type]} (${token.value})`);
-    }
-    parseEffect(isProbabilistic = false) {
+        throw new Error("Expected Identifier at line ".concat(token.line, ", but got ").concat(spec_lexer_1.TokenType[token.type], " (").concat(token.value, ")"));
+    };
+    SpecParser.prototype.parseEffect = function (isProbabilistic) {
         // E.g. Target.Health -= Self.Attack
         // or Player.Mana = Min(...)
-        let targetStateScope = shared_types_1.Scope.Self;
-        let targetStateName = this.consumeIdentifier();
+        if (isProbabilistic === void 0) { isProbabilistic = false; }
+        var targetStateScope = shared_types_1.Scope.Self;
+        var targetStateName = this.consumeIdentifier();
         if (targetStateName === 'Self' || targetStateName === 'Target') {
             targetStateScope = targetStateName === 'Target' ? shared_types_1.Scope.Target : shared_types_1.Scope.Self;
             this.consume(spec_lexer_1.TokenType.Symbol, '.');
             targetStateName = this.consumeIdentifier();
         }
         else if (targetStateName === 'Player') {
-            targetStateScope = shared_types_1.Scope.Self;
+            // Player is an external (target) abstraction, not self
+            targetStateScope = shared_types_1.Scope.Target;
             this.consume(spec_lexer_1.TokenType.Symbol, '.');
             targetStateName = this.consumeIdentifier();
         }
@@ -244,7 +338,7 @@ class SpecParser {
             targetStateScope = shared_types_1.Scope.Self;
             // Skip until we see an operator or closing bracket or another keyword
             while (!this.isAtEnd()) {
-                const p = this.peek();
+                var p = this.peek();
                 if (p.type === spec_lexer_1.TokenType.Keyword || p.value === ']' || p.value === '}' || p.value === 'P') {
                     break;
                 }
@@ -252,16 +346,16 @@ class SpecParser {
             }
             return {
                 id: (0, non_secure_1.nanoid)(),
-                targetStateScope,
-                targetStateName,
+                targetStateScope: targetStateScope,
+                targetStateName: targetStateName,
                 targetStateId: targetStateName,
                 operator: shared_types_1.Operator.Set,
                 valueMode: shared_types_1.ValueMode.Literal,
                 literalValue: 1
             };
         }
-        const opToken = this.advance();
-        let operator = shared_types_1.Operator.Set;
+        var opToken = this.advance();
+        var operator = shared_types_1.Operator.Set;
         if (opToken.value === '-=')
             operator = shared_types_1.Operator.Minus;
         else if (opToken.value === '+=')
@@ -271,11 +365,11 @@ class SpecParser {
         else if (opToken.value === '=')
             operator = shared_types_1.Operator.Set;
         // RHS
-        const valToken = this.peek();
-        let valueMode = shared_types_1.ValueMode.Literal;
-        let literalValue = 0;
-        let valueStateScope = shared_types_1.Scope.Self;
-        let valueStateName = '';
+        var valToken = this.peek();
+        var valueMode = shared_types_1.ValueMode.Literal;
+        var literalValue = 0;
+        var valueStateScope = shared_types_1.Scope.Self;
+        var valueStateName = '';
         if (valToken.type === spec_lexer_1.TokenType.Number) {
             literalValue = parseFloat(this.advance().value);
         }
@@ -291,7 +385,7 @@ class SpecParser {
         }
         else {
             valueMode = shared_types_1.ValueMode.State;
-            let refName = this.consumeIdentifier();
+            var refName = this.consumeIdentifier();
             if (refName === 'Self' || refName === 'Target') {
                 valueStateScope = refName === 'Target' ? shared_types_1.Scope.Target : shared_types_1.Scope.Self;
                 this.consume(spec_lexer_1.TokenType.Symbol, '.');
@@ -308,64 +402,65 @@ class SpecParser {
         }
         return {
             id: (0, non_secure_1.nanoid)(),
-            targetStateScope,
-            targetStateName,
+            targetStateScope: targetStateScope,
+            targetStateName: targetStateName,
             targetStateId: targetStateName, // temporarily storing name in ID for late binding
-            operator,
-            valueMode,
-            literalValue,
-            valueStateScope,
-            valueStateName,
+            operator: operator,
+            valueMode: valueMode,
+            literalValue: literalValue,
+            valueStateScope: valueStateScope,
+            valueStateName: valueStateName,
             valueStateId: valueStateName,
         };
-    }
-    parseRule(abstractions) {
+    };
+    SpecParser.prototype.parseRule = function (abstractions) {
         this.consume(spec_lexer_1.TokenType.Keyword, 'Rule');
-        const name = this.consume(spec_lexer_1.TokenType.Identifier).value;
+        var name = this.consume(spec_lexer_1.TokenType.Identifier).value;
         this.consume(spec_lexer_1.TokenType.Symbol, '{');
         // Just skip rules blocks for now
-        let openBrackets = 1;
+        var openBrackets = 1;
         while (openBrackets > 0 && !this.isAtEnd()) {
-            const t = this.advance();
+            var t = this.advance();
             if (t.value === '{')
                 openBrackets++;
             if (t.value === '}')
                 openBrackets--;
         }
-    }
-    match(type, value) {
+    };
+    SpecParser.prototype.match = function (type, value) {
         if (this.check(type, value)) {
             this.advance();
             return true;
         }
         return false;
-    }
-    check(type, value) {
+    };
+    SpecParser.prototype.check = function (type, value) {
         if (this.isAtEnd())
             return false;
-        const token = this.peek();
+        var token = this.peek();
         if (token.type !== type)
             return false;
         if (value !== undefined && token.value !== value)
             return false;
         return true;
-    }
-    consume(type, value) {
+    };
+    SpecParser.prototype.consume = function (type, value) {
         if (this.check(type, value)) {
             return this.advance();
         }
-        throw new Error(`Expected ${type} ${value ? `'${value}'` : ''} at line ${this.peek().line}`);
-    }
-    peek() {
+        throw new Error("Expected ".concat(type, " ").concat(value ? "'".concat(value, "'") : '', " at line ").concat(this.peek().line));
+    };
+    SpecParser.prototype.peek = function () {
         return this.tokens[this.position];
-    }
-    advance() {
+    };
+    SpecParser.prototype.advance = function () {
         if (!this.isAtEnd())
             this.position++;
         return this.tokens[this.position - 1];
-    }
-    isAtEnd() {
+    };
+    SpecParser.prototype.isAtEnd = function () {
         return this.peek().type === spec_lexer_1.TokenType.EOF;
-    }
-}
+    };
+    return SpecParser;
+}());
 exports.SpecParser = SpecParser;

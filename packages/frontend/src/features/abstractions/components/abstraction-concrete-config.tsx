@@ -40,11 +40,11 @@ export const AbstractionConcreteConfig: React.FC<AbstractionConcreteConfigProps>
   const abstraction = templateId ? abstractions.find((a) => a.id === templateId) : undefined;
 
   const allNodes = nodes;
-  const siblingEntities = useMemo(() => {
+  const otherEntities = useMemo(() => {
     return allNodes.filter(
-      (n) => n.type === "entityNode" && n.data?.templateId === templateId && n.id !== entityNode.id
+      (n) => n.type === "entityNode" && n.id !== entityNode.id
     );
-  }, [allNodes, templateId, entityNode.id]);
+  }, [allNodes, entityNode.id]);
 
   const children = useMemo(() => {
     return allNodes.filter((n) => n.parentId === entityNode.id);
@@ -221,7 +221,7 @@ export const AbstractionConcreteConfig: React.FC<AbstractionConcreteConfigProps>
                               <SelectValue placeholder="Select instance" />
                             </SelectTrigger>
                             <SelectContent>
-                              {siblingEntities.map((ent) => (
+                              {otherEntities.map((ent) => (
                                 <SelectItem key={ent.id} value={ent.id}>
                                   {ent.data?.name as string}
                                 </SelectItem>
@@ -242,7 +242,7 @@ export const AbstractionConcreteConfig: React.FC<AbstractionConcreteConfigProps>
                 if (!effect) return null;
 
                 if (isTargetScope && pending) {
-                  const targetEntityOptions = siblingEntities.filter(e => 
+                  const targetEntityOptions = otherEntities.filter(e => 
                     e.data?.templateId && 
                     abstractions.find(a => a.id === e.data.templateId)?.name === expectedAbstractionName
                   );

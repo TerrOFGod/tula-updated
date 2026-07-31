@@ -11,6 +11,9 @@ import {
 } from "../factories/node-factories";
 import { createEdge } from "../factories/edge.factory";
 import { createReferenceNode } from "../factories/reference-node.factory";
+import { createSpawnerNode } from "../factories/node-factories";
+import { EntityAbstraction } from "../types";
+
 
 interface BuildEventGraphParams {
   event: AbstractEvent;
@@ -18,6 +21,50 @@ interface BuildEventGraphParams {
   stateNodes: any[];
   stateIdMap: Record<string, string>;
   builder: GraphInstantiationBuilder;
+  abstractions?: EntityAbstraction[];
+  currentAbstractionName?: string;
+}
+
+/**
+ * Определяет имя абстракции-владельца состояния.
+ * Порядок поиска:
+ * 1. Если scope === "board" → "Board"
+ * 2. Если scope === "target" → event.targetAbstractionName
+ * 3. Если scope === "self" и состояние найдено среди локальных → undefined (обрабатывается как self)
+ * 4. Fallback: ищем по всем абстракциям, кто владеет состоянием с данным id или именем
+ */
+function resolveExpectedAbstraction(
+  stateScope: string,
+  stateId: string | undefined,
+  stateName: string | undefined,
+  eventTargetAbstractionName: string | undefined,
+  stateNodes: any[],
+  abstractions: EntityAbstraction[],
+  currentAbstractionName?: string,
+): string | undefined {
+  if (stateScope === "board") return "Board";
+  if (stateScope === "target") {
+    // If the event explicitly specifies a target abstraction, use it; otherwise fall back to lookup
+    return eventTargetAbstractionName ?? undefined;
+  }
+
+  // scope === "self": check if the state actually belongs to the current abstraction
+  const cleanName = stateName?.replace(/^Self\./, '');
+  const foundLocally = stateNodes.some(
+    (n) => n.data.name === cleanName || n.data.abstractStateId === stateId
+  );
+  if (foundLocally) return currentAbstractionName; // genuinely local
+
+  // State not found locally — find which abstraction owns it by id or name
+  for (const abs of abstractions) {
+    const match = abs.states.some(
+      (s) => s.id === stateId || s.name === stateId || s.name === cleanName
+    );
+    if (match) return abs.name;
+  }
+
+  // Last resort: use event target if set
+  return eventTargetAbstractionName;
 }
 
 export const buildEventGraph = ({
@@ -26,6 +73,8 @@ export const buildEventGraph = ({
   stateNodes,
   stateIdMap,
   builder,
+  abstractions = [],
+  currentAbstractionName,
 }: BuildEventGraphParams) => {
   if (!event.effects || event.effects.length === 0 || !builder) {
     return;
@@ -43,42 +92,117 @@ export const buildEventGraph = ({
 
   let currentTriggerSourceId = mainSourceId;
 
+  // Helper to find state name by id
+  const getStateName = (id?: string) => {
+    if (!id) return undefined;
+    for (const a of abstractions ?? []) {
+      const s = a.states.find(st => st.id === id);
+      if (s) return s.name;
+    }
+    return undefined;
+  };
+
   // 3. Обработка условия события (Requires)
+  let conditionalProps = {};
   if (event.condition) {
-    const detGateId = nanoid();
-    const detGate = createGateNode(eventNodeId, "Condition", "deterministic", detGateId);
-    builder.addNode(detGate);
+    let conditionStr = "";
+    const leftParamId = nanoid();
+    const leftParamName = `param_cond_${event.condition.stateId || "left"}`;
     
-    let edgeProps: any = {
-      conditionOperator: event.condition.operator,
-    };
+    if (event.condition.stateId) {
+      let condLeftTargetPoolId = event.condition.stateId;
+      if (event.condition.entityScope === 'self' && stateIdMap[event.condition.stateId]) {
+        condLeftTargetPoolId = stateIdMap[event.condition.stateId];
+      } else {
+        // Create a reference node for external scope (or fallback)
+        const condLeftRef = createReferenceNode({
+          entityNodeId: eventNodeId,
+          sourceId: mainSourceId,
+          operator: '+',
+          stateScope: event.condition.entityScope ?? 'target',
+          stateId: event.condition.stateId,
+          stateName: getStateName(event.condition.stateId),
+          expectedAbstractionName: resolveExpectedAbstraction(
+            event.condition.entityScope ?? 'target',
+            event.condition.stateId,
+            undefined,
+            event.targetAbstractionName,
+            stateNodes,
+            abstractions ?? [],
+            currentAbstractionName
+          ),
+          stateNodes,
+          stateIdMap: stateIdMap ?? {}
+        });
+        if (condLeftRef) {
+          builder.addNode(condLeftRef.referenceNode);
+          if (condLeftRef.pendingReference) builder.addPendingReference(condLeftRef.pendingReference);
+          condLeftTargetPoolId = condLeftRef.referenceNode.id;
+        }
+      }
+
+      builder.addParameter({
+        id: leftParamId,
+        name: leftParamName,
+        scope: "local",
+        nodeId: entityNodeId,
+        type: "bound",
+        targetPoolId: condLeftTargetPoolId,
+      });
+    }
 
     if (event.condition.valueMode === "literal") {
-      edgeProps.conditionValue = event.condition.literalValue;
+      conditionStr = `${leftParamName} ${event.condition.operator} ${event.condition.literalValue}`;
     } else if (event.condition.valueMode === "state" && event.condition.valueStateId) {
-      const paramId = nanoid();
-      const param: BoundParameter = {
-        id: paramId,
-        name: `param_${event.condition.valueStateId}`,
+      const rightParamId = nanoid();
+      const rightParamName = `param_cond_val_${event.condition.valueStateId}`;
+
+      let condRightTargetPoolId = event.condition.valueStateId;
+      if (event.condition.valueStateScope === 'self' && stateIdMap[event.condition.valueStateId]) {
+        condRightTargetPoolId = stateIdMap[event.condition.valueStateId];
+      } else {
+        const condRightRef = createReferenceNode({
+          entityNodeId: eventNodeId,
+          sourceId: mainSourceId,
+          operator: '+',
+          stateScope: event.condition.valueStateScope ?? 'target',
+          stateId: event.condition.valueStateId,
+          stateName: getStateName(event.condition.valueStateId),
+          expectedAbstractionName: resolveExpectedAbstraction(
+            event.condition.valueStateScope ?? 'target',
+            event.condition.valueStateId,
+            undefined,
+            event.targetAbstractionName,
+            stateNodes,
+            abstractions ?? [],
+            currentAbstractionName
+          ),
+          stateNodes,
+          stateIdMap: stateIdMap ?? {}
+        });
+        if (condRightRef) {
+          builder.addNode(condRightRef.referenceNode);
+          if (condRightRef.pendingReference) builder.addPendingReference(condRightRef.pendingReference);
+          condRightTargetPoolId = condRightRef.referenceNode.id;
+        }
+      }
+
+      builder.addParameter({
+        id: rightParamId,
+        name: rightParamName,
         scope: "local",
         nodeId: entityNodeId, 
         type: "bound",
-        targetPoolId: stateIdMap[event.condition.valueStateId] || event.condition.valueStateId,
-      };
-      builder.addParameter(param);
-      edgeProps.conditionValue = param.name;
+        targetPoolId: condRightTargetPoolId,
+      });
+      conditionStr = `${leftParamName} ${event.condition.operator} ${rightParamName}`;
     }
 
-    builder.addEdge(
-      createEdge({
-        source: currentTriggerSourceId,
-        target: detGateId,
-        edgeBlock: EdgeBlock.Trigger,
-        edgeSubtype: EdgeSubtype.Conditional,
-        ...edgeProps,
-      })
-    );
-    currentTriggerSourceId = detGateId;
+    conditionalProps = {
+      edgeSubtype: EdgeSubtype.Conditional,
+      conditionMode: "custom",
+      conditionValue: conditionStr,
+    };
   }
 
   // 4. Если есть вероятностные эффекты, нужен Probabilistic Gate
@@ -101,14 +225,28 @@ export const buildEventGraph = ({
         target: probGateId,
         edgeBlock: EdgeBlock.Trigger,
         edgeSubtype: EdgeSubtype.Default,
+        ...conditionalProps
       })
     );
     currentTriggerSourceId = probGateId;
+    conditionalProps = {}; // Condition applied
   }
 
   // 5. Обработка каждого эффекта
   event.effects.forEach((effect, index) => {
-    const operator = effect.operator ?? "+";
+    let operator = effect.operator || "+";
+    let isSpawn = operator === "add" || operator === "spawn";
+    
+    // Fallback: If operator is '+' but the target state is a List, it should be treated as a spawn
+    if (operator === "+" && effect.targetStateScope === "self") {
+      const cleanStateName = effect.targetStateName?.replace(/^Self\./, '');
+      const stateNode = stateNodes.find(n => n.data.name === cleanStateName);
+      if (stateNode?.data?.listType || stateNode?.data?.type === "list") {
+        isSpawn = true;
+      }
+    }
+
+    // For spawn effects, we still create an Effect Source Node for generality
     const effectSourceId = nanoid();
     const triggerNodeId = nanoid();
     const triggerNodeName = effect.targetStateName 
@@ -119,7 +257,7 @@ export const buildEventGraph = ({
     const triggerNode = createTriggerNode(
       eventNodeId,
       triggerNodeName,
-      effectSourceId,
+      effectSourceId, // Always point to Effect Source Node
       triggerNodeId
     );
     builder.addNode(triggerNode);
@@ -132,11 +270,18 @@ export const buildEventGraph = ({
         edgeBlock: EdgeBlock.Trigger,
         edgeSubtype: effect.probabilistic ? EdgeSubtype.Probabilistic : EdgeSubtype.Default,
         probabilityValue: effect.probabilistic ? effect.probability : (hasProbabilistic ? 1 : undefined),
+        ...conditionalProps
       })
     );
+    
+    if (Object.keys(conditionalProps).length > 0) {
+      conditionalProps = {}; // Clear so it's not applied to subsequent effects
+    }
 
-    // C. Создаем Effect Source Node
-    const effectSourceNode = createSourceNode(eventNodeId, `Effect ${index} Source`, effectSourceId, "deterministic");
+    // Fallback logic moved up
+
+    // C. Создаем Effect Source Node (для общности - у каждого эффекта есть свой Source)
+    const effectSourceNode = createSourceNode(eventNodeId, `Effect ${index + 1} Source`, effectSourceId, "deterministic");
     builder.addNode(effectSourceNode);
 
     // D. Создаем Reference Node для целевого пула (Target)
@@ -147,12 +292,23 @@ export const buildEventGraph = ({
       stateScope: effect.targetStateScope ?? "self",
       stateId: effect.targetStateId,
       stateName: effect.targetStateName,
-      expectedAbstractionName: event.targetAbstractionName,
+      expectedAbstractionName: resolveExpectedAbstraction(
+        effect.targetStateScope ?? "self",
+        effect.targetStateId,
+        effect.targetStateName,
+        event.targetAbstractionName,
+        stateNodes,
+        abstractions ?? [],
+        currentAbstractionName,
+      ),
       stateNodes,
       stateIdMap: stateIdMap ?? {},
     });
 
-    if (!targetResult) return;
+    if (!targetResult) {
+      console.warn(`Skipping effect ${index} due to null targetResult for scope ${effect.targetStateScope}`, effect);
+      return;
+    }
     builder.addNode(targetResult.referenceNode);
     if (targetResult.pendingReference) {
       builder.addPendingReference(targetResult.pendingReference);
@@ -184,7 +340,7 @@ export const buildEventGraph = ({
           stateScope: effect.valueStateScope ?? 'target',
           stateId: effect.valueStateId,
           stateName: effect.valueStateName,
-          expectedAbstractionName: event.targetAbstractionName,
+          expectedAbstractionName: effect.valueStateScope === "board" ? "Board" : event.targetAbstractionName,
           stateNodes,
           stateIdMap: stateIdMap ?? {}
         });
@@ -210,39 +366,81 @@ export const buildEventGraph = ({
       resourceEdgeProps.value = param.name; 
     }
 
-    // F. Построение цепочки для += и -=
-    if (operator === "-") {
-      const actionNodeId = nanoid();
-      const actionNode = createConsumerNode(eventNodeId, 1);
-      actionNode.id = actionNodeId;
-      builder.addNode(actionNode);
+    // F. Построение цепочки эффекта
+    if (operator === "-" || operator === "+") {
+      if (operator === "-") {
+        const actionNodeId = nanoid();
+        const actionNode = createConsumerNode(eventNodeId, 1);
+        actionNode.id = actionNodeId;
+        builder.addNode(actionNode);
 
-      // Trigger Edge от Effect Source к Reference Node
+        // Trigger Edge от Effect Source к Reference Node
+        builder.addEdge(
+          createEdge({
+            source: effectSourceId,
+            target: targetResult.referenceNode.id,
+            edgeBlock: EdgeBlock.Trigger,
+          })
+        );
+
+        // Resource Edge от Reference Node к Consumer
+        builder.addEdge(
+          createEdge({
+            source: targetResult.referenceNode.id,
+            target: actionNodeId,
+            edgeBlock: EdgeBlock.Resource,
+            ...resourceEdgeProps,
+          })
+        );
+      } else {
+        // Для += : Effect Source -> Reference Node
+        builder.addEdge(
+          createEdge({
+            source: effectSourceId,
+            target: targetResult.referenceNode.id,
+            edgeBlock: EdgeBlock.Resource,
+            ...resourceEdgeProps,
+          })
+        );
+      }
+    } else if (isSpawn) {
+      // Для add/spawn генерируем узел Spawner
+      const spawnerId = nanoid();
+      const spawnerNode = createSpawnerNode(eventNodeId, "Spawner", spawnerId);
+      builder.addNode(spawnerNode);
+
+      // Trigger Edge: Effect Source -> Spawner
       builder.addEdge(
         createEdge({
           source: effectSourceId,
-          target: targetResult.referenceNode.id,
+          target: spawnerId,
           edgeBlock: EdgeBlock.Trigger,
         })
       );
 
-      // Resource Edge от Reference Node к Consumer
+      // Resource Edge: Value -> Spawner (если передаем ID абстракции из пула Hand)
+      if (resourceEdgeProps.value) {
+        const paramName = resourceEdgeProps.value;
+        const boundParam = builder.getParameters().find((p): p is BoundParameter => p.name === paramName && p.type === "bound");
+        if (boundParam && boundParam.targetPoolId) {
+          builder.addEdge(
+            createEdge({
+              source: boundParam.targetPoolId,
+              target: spawnerId, // Resource edge goes to Spawner
+              edgeBlock: EdgeBlock.Resource,
+              value: 1
+            })
+          );
+        }
+      }
+
+      // Spawner -> Board (Target)
       builder.addEdge(
         createEdge({
-          source: targetResult.referenceNode.id,
-          target: actionNodeId,
-          edgeBlock: EdgeBlock.Resource,
-          ...resourceEdgeProps,
-        })
-      );
-    } else {
-      // Для += : Effect Source -> Reference Node
-      builder.addEdge(
-        createEdge({
-          source: effectSourceId,
+          source: spawnerId, // Spawner produces the resource
           target: targetResult.referenceNode.id,
           edgeBlock: EdgeBlock.Resource,
-          ...resourceEdgeProps,
+          value: 1
         })
       );
     }

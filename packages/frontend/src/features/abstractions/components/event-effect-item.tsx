@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { Label } from '@/shared/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
 import { Input } from '@/shared/ui/input';
@@ -20,7 +20,7 @@ interface EventEffectItemProps {
   removeEffect: (id: string) => void;
   getStatesForAbstraction: (
     abstractionName?: string,
-    scope?: "self" | "target"
+    scope?: Scope | undefined
   ) => { value: string; name: string; label: string }[];
   getStateType: (
     abstractionName: string | undefined,
@@ -39,19 +39,37 @@ export const EventEffectItem: React.FC<EventEffectItemProps> = ({
   getStatesForAbstraction,
   getStateType,
 }) => {
-  const statesForAbstraction = getStatesForAbstraction(
-    effect.targetStateScope === "target"
-      ? (effectiveTargetAbstraction ?? currentAbstractionName)
-      : currentAbstractionName,
-    effect.targetStateScope ?? "self"
-  );
+  const statesForAbstraction = useMemo(() => {
+    return getStatesForAbstraction(
+      effect.targetStateScope === "board"
+        ? "Board"
+        : effect.targetStateScope === "target"
+          ? effectiveTargetAbstraction ?? currentAbstractionName
+          : currentAbstractionName,
+      effect.targetStateScope
+    );
+  }, [
+    effect.targetStateScope,
+    effectiveTargetAbstraction,
+    currentAbstractionName,
+    getStatesForAbstraction,
+  ]);
 
-  const statesForValue = getStatesForAbstraction(
-    effect.valueStateScope === "target"
-      ? (effectiveTargetAbstraction ?? currentAbstractionName)
-      : currentAbstractionName,
-    effect.valueStateScope || "self"
-  );
+  const statesForValue = useMemo(() => {
+    return getStatesForAbstraction(
+      effect.valueStateScope === "board"
+        ? "Board"
+        : effect.valueStateScope === "target"
+          ? effectiveTargetAbstraction ?? currentAbstractionName
+          : currentAbstractionName,
+      effect.valueStateScope
+    );
+  }, [
+    effect.valueStateScope,
+    effectiveTargetAbstraction,
+    currentAbstractionName,
+    getStatesForAbstraction,
+  ]);
 
   const stateType = getStateType(
     effectiveTargetAbstraction,
@@ -76,7 +94,7 @@ export const EventEffectItem: React.FC<EventEffectItemProps> = ({
             <SelectContent>
               {Object.values(Scope).map((scope) => (
                 <SelectItem key={"target" + scope} value={scope}>
-                  {scope === Scope.Self ? "Self" : "Target"}
+                  {scope === Scope.Self ? "Self" : scope === Scope.Target ? "Target" : "Board"}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -219,7 +237,7 @@ export const EventEffectItem: React.FC<EventEffectItemProps> = ({
               <SelectContent className="w-full">
                 {Object.values(Scope).map((scope) => (
                   <SelectItem key={"value" + scope} value={scope}>
-                    {scope === Scope.Self ? "Self" : "Target"}
+                    {scope === Scope.Self ? "Self" : scope === Scope.Target ? "Target" : "Board"}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -275,7 +293,7 @@ export const EventEffectItem: React.FC<EventEffectItemProps> = ({
                 <SelectContent>
                   {Object.values(Scope).map((scope) => (
                     <SelectItem key={scope} value={scope}>
-                      {scope === Scope.Self ? "Self" : "Target"}
+                      {scope === Scope.Self ? "Self" : scope === Scope.Target ? "Target" : "Board"}
                     </SelectItem>
                   ))}
                 </SelectContent>

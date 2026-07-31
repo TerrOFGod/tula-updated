@@ -1,0 +1,494 @@
+{
+  "nodes": [
+    {
+      "id": "FIeZDQZRMyixCgrJzOFxC",
+      "type": "gateNode",
+      "data": {
+        "name": "",
+        "label": "0",
+        "struct": "Gate",
+        "gateType": "deterministic",
+        "position": {
+          "x": 282,
+          "y": -141
+        },
+        "deadlocked": false,
+        "highlighted": false,
+        "clusterColor": null
+      },
+      "position": {
+        "x": 282,
+        "y": -141
+      },
+      "measured": {
+        "width": 110,
+        "height": 65
+      }
+    },
+    {
+      "id": "EJBWSxNjN6s_EyZ5nZWNL",
+      "type": "endNode",
+      "data": {
+        "name": "",
+        "label": "0",
+        "struct": "End",
+        "endType": "win",
+        "position": {
+          "x": 1031.547572111925,
+          "y": 151.60919179053764
+        },
+        "deadlocked": false,
+        "highlighted": false,
+        "clusterColor": null
+      },
+      "position": {
+        "x": 1031.547572111925,
+        "y": 151.60919179053764
+      },
+      "measured": {
+        "width": 110,
+        "height": 65
+      }
+    },
+    {
+      "id": "vs7lskhAo8Acup9hGU48p",
+      "type": "endNode",
+      "data": {
+        "name": "",
+        "label": "0",
+        "struct": "End",
+        "endType": "lose",
+        "position": {
+          "x": 1030.990473278392,
+          "y": -149.39080820946236
+        },
+        "deadlocked": false,
+        "highlighted": false,
+        "clusterColor": null
+      },
+      "position": {
+        "x": 1030.990473278392,
+        "y": -149.39080820946236
+      },
+      "measured": {
+        "width": 110,
+        "height": 65
+      }
+    },
+    {
+      "id": "5Hhc_EnX8SF8vhrqs97tl",
+      "type": "gateNode",
+      "data": {
+        "name": "",
+        "label": "0",
+        "struct": "Gate",
+        "gateType": "deterministic",
+        "position": {
+          "x": 284.5947934199881,
+          "y": 0.0669213850385475
+        },
+        "deadlocked": false,
+        "highlighted": false,
+        "clusterColor": null
+      },
+      "position": {
+        "x": 284.5947934199881,
+        "y": 0.0669213850385475
+      },
+      "measured": {
+        "width": 110,
+        "height": 65
+      }
+    },
+    {
+      "id": "41zE-JDbyuOE62N-jhUKw",
+      "type": "gateNode",
+      "data": {
+        "name": "",
+        "label": "0",
+        "struct": "Gate",
+        "gateType": "deterministic",
+        "position": {
+          "x": 573.0582584494418,
+          "y": 160.80588787419526
+        },
+        "deadlocked": false,
+        "highlighted": false,
+        "clusterColor": null
+      },
+      "position": {
+        "x": 573.0582584494418,
+        "y": 160.80588787419526
+      },
+      "measured": {
+        "width": 110,
+        "height": 65
+      }
+    },
+    {
+      "id": "hjQgoI5BjwYHG4oKEVd5c",
+      "type": "poolNode",
+      "data": {
+        "name": "",
+        "type": "int",
+        "const": false,
+        "label": "1",
+        "range": [
+          0,
+          100
+        ],
+        "value": 1,
+        "struct": "Pool",
+        "listType": "",
+        "maxItems": 5,
+        "position": {
+          "x": 43.68403068552563,
+          "y": -2.4926152305041427
+        },
+        "deadlocked": false,
+        "enumValues": [],
+        "highlighted": false,
+        "initialValue": 1,
+        "clusterColor": null
+      },
+      "position": {
+        "x": 43.68403068552563,
+        "y": -2.4926152305041427
+      },
+      "measured": {
+        "width": 110,
+        "height": 73
+      }
+    },
+    {
+      "id": "GL-WJU_lPCHHVzU2ml3YS",
+      "type": "poolNode",
+      "data": {
+        "name": "",
+        "type": "int",
+        "const": false,
+        "label": "0",
+        "range": [
+          0,
+          100
+        ],
+        "value": 0,
+        "struct": "Pool",
+        "listType": "",
+        "maxItems": 5,
+        "position": {
+          "x": 796.3309445302336,
+          "y": 157.60919179053764
+        },
+        "deadlocked": false,
+        "enumValues": [],
+        "highlighted": false,
+        "initialValue": 0,
+        "clusterColor": null
+      },
+      "position": {
+        "x": 796.3309445302336,
+        "y": 157.60919179053764
+      },
+      "measured": {
+        "width": 110,
+        "height": 73
+      }
+    },
+    {
+      "id": "i39xg-NIW066xv2SK5FP1",
+      "type": "poolNode",
+      "data": {
+        "name": "",
+        "type": "int",
+        "const": false,
+        "label": "0",
+        "range": [
+          0,
+          100
+        ],
+        "value": 0,
+        "struct": "Pool",
+        "listType": "",
+        "maxItems": 5,
+        "position": {
+          "x": 799.3309445302336,
+          "y": 3.6091917905376363
+        },
+        "deadlocked": false,
+        "enumValues": [],
+        "highlighted": false,
+        "initialValue": 0,
+        "clusterColor": null
+      },
+      "position": {
+        "x": 799.3309445302336,
+        "y": 3.6091917905376363
+      },
+      "measured": {
+        "width": 110,
+        "height": 73
+      }
+    },
+    {
+      "id": "9chxX5BtqVI2-FQn0LO-_",
+      "type": "poolNode",
+      "data": {
+        "name": "",
+        "type": "int",
+        "const": false,
+        "label": "0",
+        "range": [
+          0,
+          100
+        ],
+        "value": 0,
+        "struct": "Pool",
+        "listType": "",
+        "maxItems": 5,
+        "position": {
+          "x": 805.3309445302336,
+          "y": -142.39080820946236
+        },
+        "deadlocked": false,
+        "enumValues": [],
+        "highlighted": false,
+        "initialValue": 0,
+        "clusterColor": null
+      },
+      "position": {
+        "x": 805.3309445302336,
+        "y": -142.39080820946236
+      },
+      "measured": {
+        "width": 110,
+        "height": 73
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "i39xg-NIW066xv2SK5FP1-bottom-FIeZDQZRMyixCgrJzOFxC-top-1785503129488",
+      "source": "i39xg-NIW066xv2SK5FP1",
+      "target": "FIeZDQZRMyixCgrJzOFxC",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "deadlocked": false,
+        "highlighted": false,
+        "toBeDeleted": false,
+        "positionHandlers": []
+      },
+      "sourceHandle": "left",
+      "targetHandle": "right"
+    },
+    {
+      "id": "xy-edge__FIeZDQZRMyixCgrJzOFxCright-9chxX5BtqVI2-FQn0LO-_left",
+      "source": "FIeZDQZRMyixCgrJzOFxC",
+      "target": "9chxX5BtqVI2-FQn0LO-_",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "deadlocked": false,
+        "edgeSubtype": "probabilistic",
+        "highlighted": false,
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "probabilityValue": 0.1
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    },
+    {
+      "id": "9chxX5BtqVI2-FQn0LO-_-right-vs7lskhAo8Acup9hGU48p-left-1785503146353",
+      "source": "9chxX5BtqVI2-FQn0LO-_",
+      "target": "vs7lskhAo8Acup9hGU48p",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "deadlocked": false,
+        "highlighted": false,
+        "toBeDeleted": false,
+        "positionHandlers": []
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    },
+    {
+      "id": "hjQgoI5BjwYHG4oKEVd5c-right-5Hhc_EnX8SF8vhrqs97tl-left-1784547061909",
+      "source": "hjQgoI5BjwYHG4oKEVd5c",
+      "target": "5Hhc_EnX8SF8vhrqs97tl",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "deadlocked": false,
+        "highlighted": false,
+        "toBeDeleted": false,
+        "positionHandlers": []
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    },
+    {
+      "id": "5Hhc_EnX8SF8vhrqs97tl-right-41zE-JDbyuOE62N-jhUKw-left-1784546092769",
+      "source": "5Hhc_EnX8SF8vhrqs97tl",
+      "target": "41zE-JDbyuOE62N-jhUKw",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "deadlocked": false,
+        "edgeSubtype": "probabilistic",
+        "highlighted": false,
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "probabilityValue": 0.65
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    },
+    {
+      "id": "xy-edge__41zE-JDbyuOE62N-jhUKwright-GL-WJU_lPCHHVzU2ml3YSleft",
+      "source": "41zE-JDbyuOE62N-jhUKw",
+      "target": "GL-WJU_lPCHHVzU2ml3YS",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "deadlocked": false,
+        "edgeSubtype": "probabilistic",
+        "highlighted": false,
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "probabilityValue": 0.25
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    },
+    {
+      "id": "GL-WJU_lPCHHVzU2ml3YS-right-EJBWSxNjN6s_EyZ5nZWNL-left-1785503085854",
+      "source": "GL-WJU_lPCHHVzU2ml3YS",
+      "target": "EJBWSxNjN6s_EyZ5nZWNL",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "deadlocked": false,
+        "highlighted": false,
+        "toBeDeleted": false,
+        "positionHandlers": []
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    },
+    {
+      "id": "xy-edge__5Hhc_EnX8SF8vhrqs97tlright-i39xg-NIW066xv2SK5FP1left",
+      "source": "5Hhc_EnX8SF8vhrqs97tl",
+      "target": "i39xg-NIW066xv2SK5FP1",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "deadlocked": false,
+        "edgeSubtype": "probabilistic",
+        "highlighted": false,
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "probabilityValue": 0.35
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    },
+    {
+      "id": "xy-edge__41zE-JDbyuOE62N-jhUKwtop-i39xg-NIW066xv2SK5FP1bottom",
+      "source": "41zE-JDbyuOE62N-jhUKw",
+      "target": "i39xg-NIW066xv2SK5FP1",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "deadlocked": false,
+        "edgeSubtype": "probabilistic",
+        "highlighted": false,
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "probabilityValue": 0.75
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    },
+    {
+      "id": "xy-edge__FIeZDQZRMyixCgrJzOFxCleft-hjQgoI5BjwYHG4oKEVd5cright",
+      "source": "FIeZDQZRMyixCgrJzOFxC",
+      "target": "hjQgoI5BjwYHG4oKEVd5c",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "deadlocked": false,
+        "edgeSubtype": "probabilistic",
+        "highlighted": false,
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "probabilityValue": 0.9
+      },
+      "sourceHandle": "left",
+      "targetHandle": "right"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "ZnO9ntO5Lt56U6bOSpyHf",
+      "name": "param_cond_Mana",
+      "scope": "local",
+      "nodeId": "8Rte8Hee-6H6UWJvMhgIC",
+      "type": "bound",
+      "targetPoolId": "Mana"
+    },
+    {
+      "id": "H6JyW-Fldm7VPUfxW_bV0",
+      "name": "param_Attack",
+      "scope": "local",
+      "nodeId": "8Rte8Hee-6H6UWJvMhgIC",
+      "type": "bound",
+      "targetPoolId": "EHyFOs-lEn2AgKnQpdqSs"
+    },
+    {
+      "id": "Hra5JFyuz7WNSKqneRFCN",
+      "name": "param_Target_Attack",
+      "scope": "local",
+      "nodeId": "8Rte8Hee-6H6UWJvMhgIC",
+      "type": "bound",
+      "targetPoolId": "1X-vvEnA209XxTyPW3Fg2"
+    },
+    {
+      "id": "JDu6jTIaI4r6vjhI2GO71",
+      "name": "param_cond_Mana",
+      "scope": "local",
+      "nodeId": "xJ5i-kQ_hRTZ17CMP7Mr0",
+      "type": "bound",
+      "targetPoolId": "Mana"
+    },
+    {
+      "id": "D3YS4al4pnyBfgaqMXz2X",
+      "name": "param_Attack",
+      "scope": "local",
+      "nodeId": "xJ5i-kQ_hRTZ17CMP7Mr0",
+      "type": "bound",
+      "targetPoolId": "_gg8nvNBbP1rGM8zsX2WZ"
+    },
+    {
+      "id": "cdgymd9ANIpBDHYxmBI39",
+      "name": "param_Target_Attack",
+      "scope": "local",
+      "nodeId": "xJ5i-kQ_hRTZ17CMP7Mr0",
+      "type": "bound",
+      "targetPoolId": "QlNBYksA6GkJuwPYEzhyK"
+    }
+  ],
+  "abstractions": []
+}

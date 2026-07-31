@@ -281,19 +281,19 @@ export const AnalyticsSidebar: React.FC = () => {
         nodeId: pool.id,
         name,
         type: 'reachability',
-        formula: `P>=1.0 [ F ${name} > 0 ]`
+        formula: `P>=1.0 [ F ${pool.id} > 0 ]`
       });
       generatedFormulas.push({
         nodeId: pool.id,
         name,
         type: 'depletion',
-        formula: `P>=1.0 [ F ${name} = 0 ]`
+        formula: `P>=1.0 [ F ${pool.id} = 0 ]`
       });
       generatedFormulas.push({
         nodeId: pool.id,
         name,
         type: 'overflow',
-        formula: `P>=1.0 [ F ${name} >= ${maxCap} ]`
+        formula: `P>=1.0 [ F ${pool.id} >= ${maxCap} ]`
       });
     });
 

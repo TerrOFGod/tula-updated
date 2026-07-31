@@ -54,7 +54,6 @@ export const nodeTypes = {
   consumerNode: wrapNode(NodeView),
   converterNode: wrapNode(NodeView),
   gateNode: wrapNode(NodeView),
-  randomNode: wrapNode(NodeView),
   delayNode: wrapNode(NodeView),
   triggerNode: wrapNode(NodeView),
   endNode: wrapNode(NodeView),
@@ -64,6 +63,7 @@ export const nodeTypes = {
   ruleNode: wrapNode(SpecNodeView),
   operatorNode: wrapNode(NodeView),
   referenceNode: wrapNode(ReferenceNodeView),
+  spawnerNode: wrapNode(NodeView),
 };
 
 // Export the components themselves just in case 

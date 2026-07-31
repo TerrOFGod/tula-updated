@@ -6,14 +6,28 @@ import { resolveEdgeValue } from '@tula/simulation-engine';
  * Focuses on TCTL temporal property verification.
  */
 export function transpileToXMLNTA(nodes: Node[], edges: Edge[], formula?: string): string {
+  const nameMap = new Map<string, string>();
+
   const cleanName = (id: string) => {
+    if (nameMap.has(id)) return nameMap.get(id)!;
     const node = nodes.find((n) => n.id === id);
-    const rawName = node?.data?.name || node?.data?.label || id;
+    let rawName = node?.data?.name;
+    if (!rawName || String(rawName).trim() === "") {
+       rawName = node?.data?.label || id;
+    }
     let name = String(rawName).replace(/[^a-zA-Z0-9_]/g, "_");
     if (/^[0-9]/.test(name)) {
       name = "v_" + name;
     }
-    return name;
+    let finalName = name;
+    let counter = 1;
+    const existingNames = Array.from(nameMap.values());
+    while (existingNames.includes(finalName)) {
+       finalName = `${name}_${counter}`;
+       counter++;
+    }
+    nameMap.set(id, finalName);
+    return finalName;
   };
 
   const pools = nodes.filter((n) => n.type === "poolNode" || n.data?.struct === "pool");

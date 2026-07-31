@@ -1,0 +1,12 @@
+P>=1.0 [ F fail > 0 ];
+P>=1.0 [ F fail = 0 ];
+P>=1.0 [ F fail >= 100 ];
+P>=1.0 [ F success > 0 ];
+P>=1.0 [ F success = 0 ];
+P>=1.0 [ F success >= 100 ];
+P>=1.0 [ F Token > 0 ];
+P>=1.0 [ F Token = 0 ];
+P>=1.0 [ F Token >= 100 ];
+P>=1.0 [ F fall > 0 ];
+P>=1.0 [ F fall = 0 ];
+P>=1.0 [ F fall >= 100 ];

@@ -24,7 +24,66 @@ export class SpecParser {
         this.advance(); // Skip unexpected top-level tokens
       }
     }
+    this.postProcess(abstractions);
     return abstractions;
+  }
+
+  private postProcess(abstractions: EntityAbstraction[]) {
+    for (const abs of abstractions) {
+      for (const ev of abs.events) {
+        // Find implicit target abstraction if not explicitly set
+        if (!ev.targetAbstractionName) {
+          const targetRefs: string[] = [];
+          if (ev.condition?.entityScope === Scope.Target && ev.condition.stateId) {
+            targetRefs.push(ev.condition.stateId);
+          }
+          if (ev.condition?.valueMode === ValueMode.State && ev.condition.valueStateScope === Scope.Target && ev.condition.valueStateId) {
+            targetRefs.push(ev.condition.valueStateId);
+          }
+          ev.effects.forEach(eff => {
+            if (eff.targetStateScope === Scope.Target && eff.targetStateId) targetRefs.push(eff.targetStateId);
+            if (eff.valueMode === ValueMode.State && eff.valueStateScope === Scope.Target && eff.valueStateId) targetRefs.push(eff.valueStateId);
+          });
+          
+          for (const ref of targetRefs) {
+            const foundAbs = abstractions.find(a => a.states.some(s => s.name === ref || s.id === ref));
+            if (foundAbs) {
+              ev.targetAbstractionName = foundAbs.name;
+              break;
+            }
+          }
+        }
+
+        // Helper to resolve state name to ID
+        const resolveState = (stateNameOrId: string | undefined, scope: Scope) => {
+          if (!stateNameOrId) return stateNameOrId;
+          let targetAbs = abs;
+          if (scope === Scope.Target && ev.targetAbstractionName) {
+            targetAbs = abstractions.find(a => a.name === ev.targetAbstractionName) || abs;
+          } else if (scope === Scope.Target) {
+            targetAbs = abstractions.find(a => a.states.some(s => s.name === stateNameOrId)) || abs;
+          }
+          const state = targetAbs.states.find(s => s.name === stateNameOrId || s.id === stateNameOrId);
+          return state ? state.id : stateNameOrId;
+        };
+
+        // Resolve condition state IDs
+        if (ev.condition) {
+          ev.condition.stateId = resolveState(ev.condition.stateId, ev.condition.entityScope ?? Scope.Self);
+          if (ev.condition.valueMode === ValueMode.State) {
+            ev.condition.valueStateId = resolveState(ev.condition.valueStateId, ev.condition.valueStateScope ?? Scope.Self);
+          }
+        }
+
+        // Resolve effect state IDs
+        for (const eff of ev.effects) {
+          eff.targetStateId = resolveState(eff.targetStateId, eff.targetStateScope ?? Scope.Self);
+          if (eff.valueMode === ValueMode.State) {
+            eff.valueStateId = resolveState(eff.valueStateId, eff.valueStateScope ?? Scope.Self);
+          }
+        }
+      }
+    }
   }
 
   private parseEntity(): EntityAbstraction {
@@ -191,8 +250,8 @@ export class SpecParser {
       entityScope = stateName === 'Target' ? Scope.Target : Scope.Self;
       this.consume(TokenType.Symbol, '.');
       stateName = this.consume(TokenType.Identifier).value;
-    } else if (stateName === 'Player') { // heuristic for global entities acting like Self
-      entityScope = Scope.Self;
+    } else if (stateName === 'Player') { // treat Player as external target abstraction
+      entityScope = Scope.Target;
       this.consume(TokenType.Symbol, '.');
       stateName = this.consume(TokenType.Identifier).value;
     }
@@ -261,7 +320,8 @@ export class SpecParser {
       this.consume(TokenType.Symbol, '.');
       targetStateName = this.consumeIdentifier();
     } else if (targetStateName === 'Player') {
-      targetStateScope = Scope.Self;
+      // Player is an external (target) abstraction, not self
+      targetStateScope = Scope.Target;
       this.consume(TokenType.Symbol, '.');
       targetStateName = this.consumeIdentifier();
     } else if (targetStateName === 'Board' || targetStateName === 'Hand') {

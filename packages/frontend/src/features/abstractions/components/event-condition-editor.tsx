@@ -16,7 +16,7 @@ interface EventConditionEditorProps {
   onChange: (condition: AbstractEventCondition | undefined) => void;
   getStatesForAbstraction: (
     abstractionName?: string,
-    scope?: "self" | "target"
+    scope?: Scope | undefined
   ) => { value: string; name: string; label: string }[];
 }
 
@@ -31,6 +31,7 @@ export const EventConditionEditor: React.FC<EventConditionEditorProps> = ({
 }) => {
   const updateCondition = (updates: Partial<AbstractEventCondition>) => {
     const newCondition: AbstractEventCondition = {
+      ...condition,
       entityScope: condition?.entityScope ?? Scope.Self,
       operator: condition?.operator ?? BooleanOperator.MoreOrEqual,
       valueMode: condition?.valueMode ?? ValueMode.Literal,
@@ -106,10 +107,12 @@ export const EventConditionEditor: React.FC<EventConditionEditorProps> = ({
                     — Не выбрано —
                   </SelectItem>
                   {getStatesForAbstraction(
-                    condition.entityScope === "target"
-                      ? (effectiveTargetAbstraction ??
-                          currentAbstractionName)
-                      : currentAbstractionName,
+                    condition.entityScope === "board"
+                      ? "Board"
+                      : condition.entityScope === "target"
+                        ? (effectiveTargetAbstraction ??
+                            currentAbstractionName)
+                        : currentAbstractionName,
                     condition.entityScope,
                   ).map((s) => (
                     <SelectItem key={s.value} value={s.value}>
@@ -202,7 +205,7 @@ export const EventConditionEditor: React.FC<EventConditionEditorProps> = ({
                         key={"condition-value-" + scope}
                         value={scope}
                       >
-                        {scope === Scope.Self ? "Self" : "Target"}
+                        {scope === Scope.Self ? "Self" : scope === Scope.Target ? "Target" : "Board"}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -226,11 +229,13 @@ export const EventConditionEditor: React.FC<EventConditionEditorProps> = ({
                       — Не выбрано —
                     </SelectItem>
                     {getStatesForAbstraction(
-                      condition.valueStateScope === "target"
-                        ? (effectiveTargetAbstraction ??
-                            currentAbstractionName)
-                        : currentAbstractionName,
-                      condition.valueStateScope || "self",
+                      condition.valueStateScope === "board"
+                        ? "Board"
+                        : condition.valueStateScope === "target"
+                          ? (effectiveTargetAbstraction ??
+                              currentAbstractionName)
+                          : currentAbstractionName,
+                      condition.valueStateScope || Scope.Self,
                     ).map((s) => (
                       <SelectItem key={s.value} value={s.value}>
                         {s.label}

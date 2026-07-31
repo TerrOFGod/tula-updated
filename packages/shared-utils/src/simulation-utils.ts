@@ -46,7 +46,12 @@ export function resolveEdgeValue(
   if (isSourceNodeEditable && edge.data?.value !== undefined) {
     let val: number | undefined;
     if (typeof edge.data.value === 'string') {
-      val = resolveParam ? resolveParam(edge.data.value) : parseFloat(edge.data.value);
+      const parsed = parseFloat(edge.data.value);
+      if (!Number.isNaN(parsed) && edge.data.value.trim() !== '' && isFinite(parsed) && !isNaN(Number(edge.data.value))) {
+        val = parsed;
+      } else {
+        val = resolveParam ? resolveParam(edge.data.value) : undefined;
+      }
     } else if (typeof edge.data.value === 'number') {
       val = edge.data.value;
     }

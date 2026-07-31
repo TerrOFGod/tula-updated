@@ -1,0 +1,770 @@
+{
+  "nodes": [
+    {
+      "id": "47-mk7_dAL3-6l0Jrh4zi",
+      "position": {
+        "x": 1231.55635444195,
+        "y": 427.5375395850232
+      },
+      "type": "poolNode",
+      "data": {
+        "label": "0",
+        "struct": "Pool",
+        "name": "Success",
+        "type": "int",
+        "range": [
+          0,
+          100
+        ],
+        "enumValues": [],
+        "listType": "",
+        "maxItems": 5,
+        "initialValue": 0,
+        "value": 0,
+        "const": false,
+        "range.1": 10
+      },
+      "measured": {
+        "width": 110,
+        "height": 73
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "hXER-IenyB4P7QEwQluVL",
+      "position": {
+        "x": 388,
+        "y": 308
+      },
+      "type": "poolNode",
+      "data": {
+        "label": "10",
+        "struct": "Pool",
+        "name": "Try",
+        "type": "int",
+        "range": [
+          0,
+          100
+        ],
+        "enumValues": [],
+        "listType": "",
+        "maxItems": 5,
+        "initialValue": 10,
+        "value": 10,
+        "const": false
+      },
+      "measured": {
+        "width": 110,
+        "height": 73
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "sF4D4s8p6GriB8urpwEZK",
+      "position": {
+        "x": 643.0000000000002,
+        "y": 312
+      },
+      "type": "consumerNode",
+      "data": {
+        "label": "0",
+        "struct": "Consumer",
+        "name": ""
+      },
+      "measured": {
+        "width": 110,
+        "height": 64
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "NdWipCHaT9etW9NZ6Hdan",
+      "position": {
+        "x": 897.0579639257762,
+        "y": 493.3753045473135
+      },
+      "type": "poolNode",
+      "data": {
+        "label": "1",
+        "struct": "Pool",
+        "name": "Token",
+        "type": "int",
+        "range": [
+          0,
+          100
+        ],
+        "enumValues": [],
+        "listType": "",
+        "maxItems": 5,
+        "initialValue": 1,
+        "value": 1,
+        "const": false
+      },
+      "measured": {
+        "width": 110,
+        "height": 73
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "D0XLyTtHOoqrhRlyavJuW",
+      "position": {
+        "x": 642.376938374828,
+        "y": 493.851301645003
+      },
+      "type": "poolNode",
+      "data": {
+        "label": "0",
+        "struct": "Pool",
+        "name": "",
+        "type": "int",
+        "range": [
+          0,
+          100
+        ],
+        "enumValues": [],
+        "listType": "",
+        "maxItems": 5,
+        "initialValue": 0,
+        "value": 0,
+        "const": false
+      },
+      "measured": {
+        "width": 110,
+        "height": 73
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "asgZN-WiS2pJadYNhuKK6",
+      "position": {
+        "x": 386.3524314233195,
+        "y": 498.74843539695746
+      },
+      "type": "sourceNode",
+      "data": {
+        "label": "0",
+        "struct": "Source",
+        "name": "Tokenizer",
+        "triggerEvent": "",
+        "distributionType": "deterministic"
+      },
+      "measured": {
+        "width": 110,
+        "height": 65
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "ZzmR3ffXwHOQJOJzfPXuJ",
+      "position": {
+        "x": 1231.2124509599937,
+        "y": 559.5006033095091
+      },
+      "type": "triggerNode",
+      "data": {
+        "label": "0",
+        "struct": "Trigger",
+        "name": "",
+        "triggerEvent": "asgZN-WiS2pJadYNhuKK6"
+      },
+      "measured": {
+        "width": 110,
+        "height": 65
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "Y-dIki3A-GU3tMKn33EgJ",
+      "position": {
+        "x": 1514.7826466146087,
+        "y": 432.1285065584872
+      },
+      "type": "converterNode",
+      "data": {
+        "label": "0",
+        "struct": "Converter",
+        "name": ""
+      },
+      "measured": {
+        "width": 110,
+        "height": 64
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "Rlw8piss42yu0Gtsrcmrq",
+      "position": {
+        "x": 1778.987568121768,
+        "y": 426.9249915475951
+      },
+      "type": "poolNode",
+      "data": {
+        "label": "0",
+        "struct": "Pool",
+        "name": "Scaled",
+        "type": "int",
+        "range": [
+          0,
+          100
+        ],
+        "enumValues": [],
+        "listType": "",
+        "maxItems": 5,
+        "initialValue": 0,
+        "value": 0,
+        "const": false
+      },
+      "measured": {
+        "width": 110,
+        "height": 73
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "F3jdgJFnyIf6CWpJZ3LJ4",
+      "position": {
+        "x": 2021.9448791154157,
+        "y": 430.59371141885873
+      },
+      "type": "converterNode",
+      "data": {
+        "label": "0",
+        "struct": "Converter",
+        "name": ""
+      },
+      "measured": {
+        "width": 110,
+        "height": 64
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "z6GUrKS6eYxyqgiFbSZMh",
+      "position": {
+        "x": 2247.5807318575803,
+        "y": 428.6144495526994
+      },
+      "type": "poolNode",
+      "data": {
+        "label": "0",
+        "struct": "Pool",
+        "name": " p̂_N",
+        "type": "int",
+        "range": [
+          0,
+          100
+        ],
+        "enumValues": [],
+        "listType": "",
+        "maxItems": 5,
+        "initialValue": 0,
+        "value": 0,
+        "const": false
+      },
+      "measured": {
+        "width": 110,
+        "height": 73
+      },
+      "selected": true,
+      "dragging": false
+    }
+  ],
+  "edges": [
+    {
+      "id": "hXER-IenyB4P7QEwQluVL-right-sF4D4s8p6GriB8urpwEZK-left-1785508643048",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "width": 12,
+        "height": 12,
+        "color": "#888"
+      },
+      "source": "hXER-IenyB4P7QEwQluVL",
+      "target": "sF4D4s8p6GriB8urpwEZK",
+      "sourceHandle": "right",
+      "targetHandle": "left",
+      "type": "positionable-edge",
+      "style": {
+        "stroke": "#000",
+        "strokeWidth": 2
+      },
+      "data": {
+        "type": "bezier",
+        "positionHandlers": [],
+        "toBeDeleted": false,
+        "value": 1,
+        "edgeBlock": "resource"
+      }
+    },
+    {
+      "id": "D0XLyTtHOoqrhRlyavJuW-right-NdWipCHaT9etW9NZ6Hdan-left-1785508801608",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "width": 12,
+        "height": 12,
+        "color": "#888"
+      },
+      "source": "D0XLyTtHOoqrhRlyavJuW",
+      "target": "NdWipCHaT9etW9NZ6Hdan",
+      "sourceHandle": "right",
+      "targetHandle": "left",
+      "type": "positionable-edge",
+      "style": {
+        "stroke": "#000",
+        "strokeWidth": 2
+      },
+      "data": {
+        "type": "bezier",
+        "positionHandlers": [],
+        "toBeDeleted": false,
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "conditional",
+        "conditionMode": "custom",
+        "conditionValue": "loop>0"
+      },
+      "selected": false
+    },
+    {
+      "id": "NdWipCHaT9etW9NZ6Hdan-right-47-mk7_dAL3-6l0Jrh4zi-left-1785508901337",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "width": 12,
+        "height": 12,
+        "color": "#888"
+      },
+      "source": "NdWipCHaT9etW9NZ6Hdan",
+      "target": "47-mk7_dAL3-6l0Jrh4zi",
+      "sourceHandle": "right",
+      "targetHandle": "left",
+      "type": "positionable-edge",
+      "style": {
+        "stroke": "#000",
+        "strokeWidth": 2
+      },
+      "data": {
+        "type": "bezier",
+        "positionHandlers": [],
+        "toBeDeleted": false,
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "conditional",
+        "conditionMode": "custom",
+        "conditionValue": "loop/2==0"
+      },
+      "selected": false
+    },
+    {
+      "id": "asgZN-WiS2pJadYNhuKK6-right-D0XLyTtHOoqrhRlyavJuW-left-1785508974904",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "width": 12,
+        "height": 12,
+        "color": "#888"
+      },
+      "source": "asgZN-WiS2pJadYNhuKK6",
+      "target": "D0XLyTtHOoqrhRlyavJuW",
+      "sourceHandle": "right",
+      "targetHandle": "left",
+      "type": "positionable-edge",
+      "style": {
+        "stroke": "#000",
+        "strokeWidth": 2
+      },
+      "data": {
+        "type": "bezier",
+        "positionHandlers": [],
+        "toBeDeleted": false,
+        "value": 1,
+        "edgeBlock": "resource"
+      }
+    },
+    {
+      "id": "NdWipCHaT9etW9NZ6Hdan-right-ZzmR3ffXwHOQJOJzfPXuJ-left-1785508983483",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "width": 12,
+        "height": 12,
+        "color": "#888"
+      },
+      "source": "NdWipCHaT9etW9NZ6Hdan",
+      "target": "ZzmR3ffXwHOQJOJzfPXuJ",
+      "sourceHandle": "right",
+      "targetHandle": "left",
+      "type": "positionable-edge",
+      "style": {
+        "stroke": "#000",
+        "strokeWidth": 2
+      },
+      "data": {
+        "type": "bezier",
+        "positionHandlers": [],
+        "toBeDeleted": false,
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "conditionMode": "custom",
+        "conditionValue": "loop/2==1"
+      },
+      "selected": false
+    },
+    {
+      "type": "positionable-edge",
+      "style": {
+        "stroke": "#000",
+        "strokeWidth": 2
+      },
+      "markerEnd": {
+        "type": "arrowclosed",
+        "width": 12,
+        "height": 12,
+        "color": "#888"
+      },
+      "reconnectable": true,
+      "data": {
+        "type": "bezier",
+        "positionHandlers": [],
+        "toBeDeleted": false,
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default"
+      },
+      "source": "asgZN-WiS2pJadYNhuKK6",
+      "target": "hXER-IenyB4P7QEwQluVL",
+      "sourceHandle": "top",
+      "targetHandle": "bottom",
+      "selected": false,
+      "id": "xy-edge__asgZN-WiS2pJadYNhuKK6right-hXER-IenyB4P7QEwQluVLleft"
+    },
+    {
+      "id": "47-mk7_dAL3-6l0Jrh4zi-right-Y-dIki3A-GU3tMKn33EgJ-left-1785509269864",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "width": 12,
+        "height": 12,
+        "color": "#888"
+      },
+      "source": "47-mk7_dAL3-6l0Jrh4zi",
+      "target": "Y-dIki3A-GU3tMKn33EgJ",
+      "sourceHandle": "right",
+      "targetHandle": "left",
+      "type": "positionable-edge",
+      "style": {
+        "stroke": "#000",
+        "strokeWidth": 2
+      },
+      "data": {
+        "type": "bezier",
+        "positionHandlers": [],
+        "toBeDeleted": false,
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "conditional",
+        "conditionMode": "custom",
+        "conditionValue": "loop==0"
+      },
+      "selected": false
+    },
+    {
+      "id": "Y-dIki3A-GU3tMKn33EgJ-right-Rlw8piss42yu0Gtsrcmrq-left-1785509297218",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "width": 12,
+        "height": 12,
+        "color": "#888"
+      },
+      "source": "Y-dIki3A-GU3tMKn33EgJ",
+      "target": "Rlw8piss42yu0Gtsrcmrq",
+      "sourceHandle": "right",
+      "targetHandle": "left",
+      "type": "positionable-edge",
+      "style": {
+        "stroke": "#000",
+        "strokeWidth": 2
+      },
+      "data": {
+        "type": "bezier",
+        "positionHandlers": [],
+        "toBeDeleted": false,
+        "value": "100",
+        "edgeBlock": "resource"
+      },
+      "selected": false
+    },
+    {
+      "id": "Rlw8piss42yu0Gtsrcmrq-right-F3jdgJFnyIf6CWpJZ3LJ4-left-1785509346846",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "width": 12,
+        "height": 12,
+        "color": "#888"
+      },
+      "source": "Rlw8piss42yu0Gtsrcmrq",
+      "target": "F3jdgJFnyIf6CWpJZ3LJ4",
+      "sourceHandle": "right",
+      "targetHandle": "left",
+      "type": "positionable-edge",
+      "style": {
+        "stroke": "#000",
+        "strokeWidth": 2
+      },
+      "data": {
+        "type": "bezier",
+        "positionHandlers": [],
+        "toBeDeleted": false,
+        "value": "10",
+        "edgeBlock": "resource"
+      },
+      "selected": false
+    },
+    {
+      "id": "F3jdgJFnyIf6CWpJZ3LJ4-right-z6GUrKS6eYxyqgiFbSZMh-left-1785509368742",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "width": 12,
+        "height": 12,
+        "color": "#888"
+      },
+      "source": "F3jdgJFnyIf6CWpJZ3LJ4",
+      "target": "z6GUrKS6eYxyqgiFbSZMh",
+      "sourceHandle": "right",
+      "targetHandle": "left",
+      "type": "positionable-edge",
+      "style": {
+        "stroke": "#000",
+        "strokeWidth": 2
+      },
+      "data": {
+        "type": "bezier",
+        "positionHandlers": [],
+        "toBeDeleted": false,
+        "value": 1,
+        "edgeBlock": "resource"
+      }
+    }
+  ],
+  "parameters": [
+    {
+      "id": "Y2b2fRvy2MBnHSG6yvPfw",
+      "name": "loop",
+      "scope": "global",
+      "type": "bound",
+      "value": 0,
+      "targetPoolId": "hXER-IenyB4P7QEwQluVL"
+    }
+  ],
+  "abstractions": [
+    {
+      "id": "kvDLNRLHFJj5juA0uak1h",
+      "name": "Card",
+      "description": "Parsed from .spec",
+      "states": [
+        {
+          "id": "DGv2E6INbzsi95fDewbcC",
+          "name": "Element",
+          "type": "enum",
+          "enumValues": [
+            "Fire",
+            "Water",
+            "Earth",
+            "Air"
+          ],
+          "initialValue": 0
+        },
+        {
+          "id": "H5QHsTt6BTN8XlCC-PUje",
+          "name": "Attack",
+          "type": "int",
+          "range": [
+            1,
+            10
+          ],
+          "initialValue": 1
+        },
+        {
+          "id": "a8_jz3GmInGD8pEn2SM1H",
+          "name": "Health",
+          "type": "int",
+          "range": [
+            1,
+            10
+          ],
+          "initialValue": 1
+        }
+      ],
+      "events": [
+        {
+          "id": "-i9GNHM81ahBHg5-1uEnr",
+          "name": "Play",
+          "targetAbstractionName": "Player",
+          "condition": {
+            "entityScope": "target",
+            "stateId": "26RT85vFNibM3RPJdIvCd",
+            "operator": ">=",
+            "valueMode": "literal",
+            "literalValue": 1,
+            "valueStateScope": "self",
+            "valueStateId": ""
+          },
+          "effects": [
+            {
+              "id": "tHwDWeQ1Wo57SJCmjAbEE",
+              "targetStateScope": "target",
+              "targetStateName": "Mana",
+              "targetStateId": "26RT85vFNibM3RPJdIvCd",
+              "operator": "-",
+              "valueMode": "literal",
+              "literalValue": 1,
+              "valueStateScope": "self",
+              "valueStateName": "",
+              "valueStateId": ""
+            },
+            {
+              "id": "65FGnC-zS72CcqEh_wriS",
+              "targetStateScope": "self",
+              "targetStateName": "Board",
+              "targetStateId": "Board",
+              "operator": "=",
+              "valueMode": "literal",
+              "literalValue": 1,
+              "probabilistic": true,
+              "probability": 1
+            }
+          ]
+        },
+        {
+          "id": "jx5GmY5vRnAxu1dS2aC56",
+          "name": "Attack",
+          "targetAbstractionName": "Card",
+          "effects": [
+            {
+              "id": "L92y5dY3UMHxI3Z0K3B5d",
+              "targetStateScope": "target",
+              "targetStateName": "Health",
+              "targetStateId": "a8_jz3GmInGD8pEn2SM1H",
+              "operator": "-",
+              "valueMode": "state",
+              "literalValue": 0,
+              "valueStateScope": "self",
+              "valueStateName": "Attack",
+              "valueStateId": "H5QHsTt6BTN8XlCC-PUje"
+            },
+            {
+              "id": "d4sFdUDTXjonF15i8fkWl",
+              "targetStateScope": "self",
+              "targetStateName": "Health",
+              "targetStateId": "a8_jz3GmInGD8pEn2SM1H",
+              "operator": "-",
+              "valueMode": "state",
+              "literalValue": 0,
+              "valueStateScope": "target",
+              "valueStateName": "Attack",
+              "valueStateId": "H5QHsTt6BTN8XlCC-PUje",
+              "probabilistic": true,
+              "probability": 0.5
+            }
+          ]
+        }
+      ],
+      "createdAt": 1785507975151,
+      "updatedAt": 1785507975151
+    },
+    {
+      "id": "aeexrdTwrxKJofktaJBz7",
+      "name": "Player",
+      "description": "Parsed from .spec",
+      "states": [
+        {
+          "id": "F0_XpPuxmIWp2QqJzdGiw",
+          "name": "Health",
+          "type": "int",
+          "range": [
+            0,
+            30
+          ],
+          "initialValue": 0
+        },
+        {
+          "id": "26RT85vFNibM3RPJdIvCd",
+          "name": "Mana",
+          "type": "int",
+          "range": [
+            0,
+            10
+          ],
+          "initialValue": 0
+        },
+        {
+          "id": "4WCLYDMWYE6RadqEjYxGA",
+          "name": "Deck",
+          "type": "list",
+          "listType": "Card",
+          "initialValue": 0
+        },
+        {
+          "id": "jZgYL6UdX1bnZdxvSvKO1",
+          "name": "Hand",
+          "type": "list",
+          "listType": "Card",
+          "initialValue": 0
+        }
+      ],
+      "events": [
+        {
+          "id": "q4CqjvMxVL8LT7WhuQu7r",
+          "name": "DrawCard",
+          "condition": {
+            "entityScope": "self",
+            "stateId": "4WCLYDMWYE6RadqEjYxGA",
+            "operator": "==",
+            "valueMode": "state",
+            "literalValue": 0,
+            "valueStateScope": "self",
+            "valueStateId": "Size"
+          },
+          "effects": [
+            {
+              "id": "0gtAZmXa7LVsSq49Y1ULt",
+              "targetStateScope": "self",
+              "targetStateName": "Hand",
+              "targetStateId": "jZgYL6UdX1bnZdxvSvKO1",
+              "operator": "=",
+              "valueMode": "literal",
+              "literalValue": 1
+            }
+          ]
+        },
+        {
+          "id": "y4HdACuK7VRQwnrINJWc7",
+          "name": "StartTurn",
+          "effects": [
+            {
+              "id": "QaxJtz9YI_rBMzHX-G_Br",
+              "targetStateScope": "self",
+              "targetStateName": "Mana",
+              "targetStateId": "26RT85vFNibM3RPJdIvCd",
+              "operator": "=",
+              "valueMode": "literal",
+              "literalValue": 1,
+              "valueStateScope": "self",
+              "valueStateName": "",
+              "valueStateId": ""
+            }
+          ]
+        }
+      ],
+      "createdAt": 1785507975152,
+      "updatedAt": 1785507975152
+    }
+  ]
+}

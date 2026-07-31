@@ -32,7 +32,6 @@ export const useNodeDragDrop = () => {
           consumer: StructType.Consumer,
           converter: StructType.Converter,
           gate: StructType.Gate,
-          random: StructType.Random,
           delay: StructType.Delay,
           trigger: StructType.Trigger,
           end: StructType.End,

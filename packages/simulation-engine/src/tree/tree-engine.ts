@@ -298,9 +298,20 @@ updateGraph(nodes: SimNode[], edges: SimEdge[]): void {
     
     let pendingTasks = request?.pendingTasks ? [...request.pendingTasks] : [];
     
+    const clonedNodeStates = new Map<string, NodeState>();
+    for (const [id, state] of this.nodeStates.entries()) {
+      if (state.type === "pool") {
+        clonedNodeStates.set(id, { ...state });
+      } else if (state.type === "delay") {
+        clonedNodeStates.set(id, { type: "delay", buffer: state.buffer.map(b => ({ ...b })) });
+      } else {
+        clonedNodeStates.set(id, { ...state });
+      }
+    }
+
     const ctx: EngineTreeBuildContext = {
       graph: this.graph,
-      nodeStates: this.nodeStates,
+      nodeStates: clonedNodeStates,
       time: this.time,
       random: this.random,
       commitStore: this.commitStore,

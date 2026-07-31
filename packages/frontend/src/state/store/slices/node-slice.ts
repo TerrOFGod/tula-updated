@@ -201,8 +201,15 @@ export const createNodeSlice: StateCreator<NodeSlice> = (set, get, api) => ({
             break;
           }
         }
+        
+        let nodeLevelUpdates: any = {};
+        if (syncedData.isHiddenInstance === false && node.hidden !== false) {
+          nodeLevelUpdates.hidden = false;
+          hasChanges = true;
+        }
+
         if (!hasChanges) return node;
-        return { ...node, data: { ...node.data, ...syncedData } };
+        return { ...node, ...nodeLevelUpdates, data: { ...node.data, ...syncedData } };
       }),
     }));
   },
@@ -223,9 +230,16 @@ export const createNodeSlice: StateCreator<NodeSlice> = (set, get, api) => ({
             break;
           }
         }
+        
+        let nodeLevelUpdates: any = {};
+        if (syncedData.isHiddenInstance === false && node.hidden !== false) {
+          nodeLevelUpdates.hidden = false;
+          hasChanges = true;
+        }
+
         if (!hasChanges) return node;
         changed = true;
-        return { ...node, data: { ...node.data, ...syncedData } };
+        return { ...node, ...nodeLevelUpdates, data: { ...node.data, ...syncedData } };
       });
       return changed ? { nodes: newNodes } : {};
     });

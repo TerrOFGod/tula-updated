@@ -77,6 +77,8 @@ export const useAbstractionInstantiation = () => {
             stateNodes,
             stateIdMap,
             builder,
+            abstractions,
+            currentAbstractionName: abstraction.name,
           });
         }
 

@@ -175,3 +175,23 @@ export const createGateNode = (
   },
 });
 
+export const createSpawnerNode = (
+  entityNodeId: string,
+  name: string = "Spawner",
+  id: string = nanoid(),
+) => ({
+  id,
+  type: "spawnerNode",
+  position: {
+    x: 200 + Math.random() * 50,
+    y: 150 + Math.random() * 50,
+  },
+  parentId: entityNodeId,
+  extent: "parent" as const,
+  data: {
+    struct: StructType.Spawner,
+    name,
+    label: name,
+  },
+});
+

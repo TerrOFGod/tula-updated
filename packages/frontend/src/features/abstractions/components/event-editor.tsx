@@ -83,7 +83,7 @@ export const EventEditor: React.FC<EventEditorProps> = ({
 
   const getStatesForAbstraction = (
     abstractionName?: string,
-    scope?: "self" | "target",
+    scope?: Scope | undefined,
   ) => {
     if (!abstractionName) return [];
     let statesList: AbstractState[] = [];
@@ -128,9 +128,55 @@ export const EventEditor: React.FC<EventEditorProps> = ({
     return state?.type ?? null;
   };
 
-  const targetAbstractionValue = event.targetAbstractionName ?? SELF_VALUE;
-  const effectiveTargetAbstraction =
-    targetAbstractionValue === SELF_VALUE ? undefined : targetAbstractionValue;
+  const inferredTarget = React.useMemo(() => {
+    const targetStateRefs: string[] = []; // Can be ID or Name
+    if (event.condition?.entityScope === Scope.Target) {
+      if (event.condition.stateId) targetStateRefs.push(event.condition.stateId);
+      // fallback if the parser only put it in a name field
+      else if ((event.condition as any).stateName) targetStateRefs.push((event.condition as any).stateName);
+    }
+    if (event.condition?.valueMode === ValueMode.State && event.condition.valueStateScope === Scope.Target) {
+      if (event.condition.valueStateId) targetStateRefs.push(event.condition.valueStateId);
+    }
+    event.effects.forEach(eff => {
+      if (eff.targetStateScope === Scope.Target) {
+        if (eff.targetStateId) targetStateRefs.push(eff.targetStateId);
+        else if (eff.targetStateName) targetStateRefs.push(eff.targetStateName);
+      }
+      if (eff.valueMode === ValueMode.State && eff.valueStateScope === Scope.Target) {
+        if (eff.valueStateId) targetStateRefs.push(eff.valueStateId);
+        else if (eff.valueStateName) targetStateRefs.push(eff.valueStateName);
+      }
+    });
+    
+    if (targetStateRefs.length === 0) return null;
+    const counts: Record<string, number> = {};
+    for (const stateRef of targetStateRefs) {
+      for (const abs of abstractions) {
+        if (abs.states.some(s => s.id === stateRef || s.name === stateRef)) {
+          counts[abs.name] = (counts[abs.name] || 0) + 1;
+        }
+      }
+    }
+    let maxAbs = null;
+    let maxCount = 0;
+    for (const [absName, count] of Object.entries(counts)) {
+      if (count > maxCount) {
+        maxCount = count;
+        maxAbs = absName;
+      }
+    }
+    return maxAbs;
+  }, [event, abstractions]);
+
+  const targetAbstractionValue = event.targetAbstractionName ?? inferredTarget ?? SELF_VALUE;
+  const effectiveTargetAbstraction = targetAbstractionValue === SELF_VALUE ? undefined : targetAbstractionValue;
+
+  React.useEffect(() => {
+    if (inferredTarget && !event.targetAbstractionName && event.targetAbstractionName !== inferredTarget) {
+      onChange({ targetAbstractionName: inferredTarget });
+    }
+  }, [inferredTarget, event.targetAbstractionName, onChange]);
 
   const eventTitle = event.name?.trim() ? event.name : "Новое событие";
 
@@ -238,8 +284,11 @@ export const EventEditor: React.FC<EventEditorProps> = ({
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value={Scope.Self}>Self</SelectItem>
-                        <SelectItem value={Scope.Target}>Target</SelectItem>
+                        {Object.values(Scope).map((scope) => (
+                          <SelectItem key={scope} value={scope}>
+                            {scope === Scope.Self ? "Self" : scope === Scope.Target ? "Target" : "Board"}
+                          </SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                   </div>

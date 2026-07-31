@@ -63,7 +63,46 @@ export class VerificationDispatcher {
       // Potentially PRISM or other tools
       // For now, if it requires an executor but isn't NuSMV or SPIN:
       if (dispatchResult.tool.includes('PRISM')) {
-         const execResult = await this.prismExecutor.execute(dispatchResult.code, formulas);
+         // PRISM executes multiple formulas from a props file.
+         // We must normalize pool names/IDs in all formulas to match the transpiled variables.
+         const nameMap = new Map<string, string>();
+         const cleanName = (id: string) => {
+           if (nameMap.has(id)) return nameMap.get(id)!;
+           const node = nodes.find((n) => n.id === id);
+           let rawName = node?.data?.name;
+           if (!rawName || String(rawName).trim() === "") {
+              rawName = node?.data?.label || id;
+           }
+           let name = String(rawName).replace(/[^a-zA-Z0-9_]/g, "_");
+           if (/^[0-9]/.test(name)) {
+             name = "v_" + name;
+           }
+           let finalName = name;
+           let counter = 1;
+           const existingNames = Array.from(nameMap.values());
+           while (existingNames.includes(finalName)) {
+              finalName = `${name}_${counter}`;
+              counter++;
+           }
+           nameMap.set(id, finalName);
+           return finalName;
+         };
+         
+         const pools = nodes.filter((n) => n.type === "poolNode" || n.data?.struct === "pool");
+         const cleanedFormulas = formulas.map(formula => {
+           let cleanFormula = formula;
+           pools.forEach((pool) => {
+             const safeName = cleanName(pool.id);
+             cleanFormula = cleanFormula.split(pool.id).join(safeName);
+             if (pool.data?.name) {
+               const regex = new RegExp(`\\b${pool.data.name}\\b`, "g");
+               cleanFormula = cleanFormula.replace(regex, safeName);
+             }
+           });
+           return cleanFormula;
+         });
+
+         const execResult = await this.prismExecutor.execute(dispatchResult.code, cleanedFormulas);
          if (execResult.isFailure) return Result.fail(execResult.error);
          
          const { satisfied: execSatisfied, message: execMessage, bulkResults: br } = execResult.getValue();

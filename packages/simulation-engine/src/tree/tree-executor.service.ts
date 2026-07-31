@@ -100,7 +100,7 @@ export class TreeExecutorService {
     // Re-evaluating it here causes race conditions with other root tasks that might have mutated the state
 
 
-    if (!tree.skipWithdraw) {
+    if (!tree.skipWithdraw && !tree.isTrigger) {
       this.withdrawUnit(context, tree.sourceId, tree.amount, tree.bufferEntryId);
     }
 

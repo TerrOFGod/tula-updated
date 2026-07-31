@@ -6,6 +6,7 @@ import { io, Socket } from "socket.io-client";
 import { edgeAnimationBus } from "@/features/edges/edge-animation-bus";
 import { TreeAnimator } from "@tula/simulation-engine";
 import { StepResult, TransferTreeNode } from "@tula/shared-types";
+import { buildHiddenAbstraction } from "@/features/abstractions/services/build-hidden-abstraction";
 
 const ANIMATION_DURATION = 1000;
 
@@ -191,6 +192,8 @@ export function useSimulation() {
           },
 
           withdrawUnit: async (tree: TransferTreeNode) => {
+            if (tree.isTrigger) return; // Do not visually withdraw for triggers
+            
             // Decrement source node value visually
             const node = useStore.getState().nodes.find((n) => n.id === tree.sourceId);
             if (node && (node.type === "poolNode" || node.data?.struct === "pool")) {
@@ -202,6 +205,8 @@ export function useSimulation() {
           },
 
           depositUnit: async (tree: TransferTreeNode) => {
+            if (tree.isTrigger) return; // Do not visually deposit for triggers
+            
             // Increment target node value visually
             const node = useStore.getState().nodes.find((n) => n.id === tree.targetId);
             if (node && (node.type === "poolNode" || node.data?.struct === "pool")) {
@@ -334,19 +339,48 @@ export function useSimulation() {
     animatingRef.current = false;
     useStore.getState().setResolvedEdgeValues({});
     
-    const { nodes, updateNodesData } = useStore.getState();
-    const updates = nodes
+    const { nodes, edges, parameters, updateNodesData, setNodes, setEdges, setParameters, abstractions } = useStore.getState();
+    
+    const nonHiddenNodes = nodes.filter((n) => !n.data?.isHiddenInstance);
+    const nonHiddenNodeIds = new Set(nonHiddenNodes.map((n) => n.id));
+    const nonHiddenEdges = edges.filter((e) => nonHiddenNodeIds.has(e.source) && nonHiddenNodeIds.has(e.target));
+    const nonHiddenParameters = parameters.filter((p) => !(p as any).isHiddenInstance);
+
+    const finalNodes = [...nonHiddenNodes];
+    const finalEdges = [...nonHiddenEdges];
+    const finalParameters = [...nonHiddenParameters];
+    
+    const updates = finalNodes
       .map((node) => {
         const isPool = node.type === "poolNode" || node.data?.struct === "pool";
         const isDelay = node.type === "delayNode" || node.data?.struct === "delay";
         if (isPool) {
           const initial = Number(node.data?.initialValue) || 0;
+          let items: string[] | undefined = undefined;
+
+          if (node.data?.type === "list" && node.data?.listType && initial > 0) {
+            const listType = String(node.data.listType);
+            items = [];
+            for (let i = 0; i < initial; i++) {
+              const hiddenAbst = buildHiddenAbstraction(listType, abstractions);
+              if (hiddenAbst) {
+                items.push(hiddenAbst.entityNodeId);
+                hiddenAbst.nodes.forEach((n) => { n.data.isHiddenInstance = true; });
+                hiddenAbst.parameters?.forEach((p) => { (p as any).isHiddenInstance = true; });
+                finalNodes.push(...hiddenAbst.nodes);
+                finalEdges.push(...hiddenAbst.edges);
+                if (hiddenAbst.parameters) finalParameters.push(...hiddenAbst.parameters);
+              }
+            }
+          }
+
           return {
             nodeId: node.id,
             newData: {
               value: initial,
               label: String(initial),
               visualValue: undefined,
+              items: items,
             },
           };
         }
@@ -364,7 +398,13 @@ export function useSimulation() {
       })
       .filter((u): u is Exclude<typeof u, null> => u !== null);
 
-    updateNodesData(updates);
+    setNodes(finalNodes);
+    setEdges(finalEdges);
+    setParameters(finalParameters);
+    
+    setTimeout(() => {
+      useStore.getState().updateNodesData(updates);
+    }, 0);
   }, [stop]);
 
   return {

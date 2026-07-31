@@ -7,7 +7,6 @@ export const NodePriority: Record<string, number> = {
   Pool: 2,
   Converter: 2,
   Gate: 2,
-  Random: 2,
   Delay: 2,
   Trigger: 2,
   End: 2,
@@ -193,6 +192,7 @@ export interface PendingTransferTask {
   ancestry: string[];
   path: string;
   parentTreeId?: string;
+  bufferEntryId?: string;
 }
 
 export interface SimulationStepRequest {

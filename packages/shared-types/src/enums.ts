@@ -6,7 +6,8 @@ export enum ValueMode {
 
 export enum Scope {
   Self = 'self',
-  Target = 'target'
+  Target = 'target',
+  Board = 'board'
 }
 
 export enum Operator {
@@ -19,6 +20,7 @@ export enum Operator {
   PopLast = 'popLast',
   RemoveAt = 'removeAt',
   Peek = 'peek',
+  Spawn = 'spawn',
 }
 
 export enum BooleanOperator {
@@ -72,7 +74,6 @@ export enum StructType {
   Consumer = "Consumer",
   Converter = "Converter",
   Gate = "Gate",
-  Random = "Random",
   Delay = "Delay",
   Trigger = "Trigger",
   End = "End",
@@ -81,6 +82,7 @@ export enum StructType {
   Event = "Event",
   Rule = "Rule",
   Operator = "Operator",
+  Spawner = "Spawner",
 }
 
 export enum EdgesTypes {

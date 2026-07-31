@@ -252,6 +252,23 @@ class OperatorNodeCreator implements NodeCreator {
   }
 }
 
+class SpawnerNodeCreator implements NodeCreator {
+  supports(struct: StructType) {
+    return struct === StructType.Spawner;
+  }
+  create(id: string, position: { x: number; y: number }): Node {
+    return {
+      id,
+      position,
+      type: "spawnerNode",
+      data: {
+        label: "0",
+        struct: StructType.Spawner,
+      },
+    };
+  }
+}
+
 class DefaultNodeCreator implements NodeCreator {
   supports(struct: StructType) {
     return true;
@@ -293,6 +310,7 @@ export class NodeCreatorRegistry {
     this.creators.push(new EventNodeCreator());
     this.creators.push(new RuleNodeCreator());
     this.creators.push(new OperatorNodeCreator());
+    this.creators.push(new SpawnerNodeCreator());
   }
 
   public static getInstance(): NodeCreatorRegistry {

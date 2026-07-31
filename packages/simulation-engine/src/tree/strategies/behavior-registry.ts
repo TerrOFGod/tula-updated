@@ -3,6 +3,7 @@ import { PoolBehaviorStrategy } from "./pool.behavior";
 import { DelayBehaviorStrategy } from "./delay.behavior";
 import { ConsumerBehaviorStrategy } from "./consumer.behavior";
 import { EndBehaviorStrategy } from "./end.behavior";
+import { spawnerBehavior } from "./spawner.behavior";
 
 export class NodeBehaviorRegistry {
   private static instance: NodeBehaviorRegistry;
@@ -13,6 +14,7 @@ export class NodeBehaviorRegistry {
     this.behaviors.set("delay", new DelayBehaviorStrategy());
     this.behaviors.set("consumer", new ConsumerBehaviorStrategy());
     this.behaviors.set("end", new EndBehaviorStrategy());
+    this.behaviors.set("spawner", spawnerBehavior);
   }
 
   public static getInstance(): NodeBehaviorRegistry {

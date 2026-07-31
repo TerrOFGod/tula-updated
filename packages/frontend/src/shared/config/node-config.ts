@@ -53,12 +53,7 @@ export const nodeConfig: Record<string, {
     color: "#fffbeb",
     icon: ArrowLeftRight,
   },
-  random: {
-    struct: StructType.Random,
-    style: "bg-pink-100 text-pink-800 hover:bg-pink-200 border border-pink-300 rounded-md shadow-sm",
-    color: "#fce7f3",
-    icon: Dices,
-  },
+
   delay: {
     struct: StructType.Delay,
     style: "bg-indigo-100 text-indigo-800 hover:bg-indigo-200 border border-indigo-300 rounded-md shadow-sm",
@@ -106,6 +101,12 @@ export const nodeConfig: Record<string, {
     style: "bg-rose-100 text-rose-800 hover:bg-rose-200 border border-rose-300 rounded-md shadow-sm",
     color: "#ffe4e6",
     icon: Sigma,
+  },
+  spawner: {
+    struct: StructType.Spawner,
+    style: "bg-fuchsia-100 text-fuchsia-800 hover:bg-fuchsia-200 border border-fuchsia-300 rounded-md shadow-sm",
+    color: "#fae8ff",
+    icon: Zap,
   },
 };
 

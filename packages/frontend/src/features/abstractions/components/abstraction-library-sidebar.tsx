@@ -31,6 +31,7 @@ export const AbstractionLibrarySidebar = ({ graphId }: { graphId?: string | null
   const { t } = useLocale();
   const abstractions = useStore((state) => state.abstractions);
   const addAbstraction = useStore((state) => state.addAbstraction);
+  const updateAbstraction = useStore((state) => state.updateAbstraction);
   const removeAbstraction = useStore((state) => state.removeAbstraction);
   const duplicateAbstraction = useStore((state) => state.duplicateAbstraction);
   const { open } = useRightSidebar();
@@ -54,7 +55,12 @@ export const AbstractionLibrarySidebar = ({ graphId }: { graphId?: string | null
         const parsedAbstractions = parser.parse();
         
         parsedAbstractions.forEach(abs => {
-          addAbstraction(abs);
+          const existing = abstractions.find(a => a.name === abs.name);
+          if (existing) {
+            updateAbstraction(existing.id, abs);
+          } else {
+            addAbstraction(abs);
+          }
         });
         
         // Reset input

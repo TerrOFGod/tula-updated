@@ -2,6 +2,7 @@ import { SimEdge, NodeState } from "../../core/types";
 import { NodeBehaviorEngineContext } from "../../tree/strategies/node-behavior.interface";
 import { resolveParameterValue } from "./parameter-resolver";
 import { Parameter } from "@tula/shared-types";
+import { evaluate } from "mathjs";
 
 /**
  * Checks whether the condition on the edge is satisfied for the given value.
@@ -45,61 +46,48 @@ export function evaluateEdgeCondition(
 
   // If complex expression (has && or variables), parse it
   if (conditionVal.includes('&&') || /[a-zA-Z_]/.test(conditionVal) && paramVal === undefined) {
-    const expressions = conditionVal.split('&&').map(s => s.trim()).filter(Boolean);
-
-    for (const expr of expressions) {
-      // Regex matches: [Variable Name] [Operator] [Value]
-      const match = expr.match(/^([a-zA-Z0-9_]+)\s*(==|!=|<=|>=|<|>)\s*(.+)$/);
-      if (!match) {
-        console.warn(`Condition Parser: Invalid expression format: "${expr}"`);
-        return false;
-      }
-
-      const [, varName, op, targetStr] = match;
-      let targetNum = parseFloat(targetStr);
+    try {
+      const scope: Record<string, number> = {};
       
-      // Also try resolving targetStr as a parameter
-      const targetParam = resolveParameterValue(targetStr.trim(), parameters, getPoolVal);
-      if (targetParam !== undefined) targetNum = targetParam;
-
-      let varValue: number | string | undefined;
-
-      // Try resolving as a parameter first
-      varValue = resolveParameterValue(varName, parameters, getPoolVal);
-
-      // Check if variable is a node name and resolve it via context
-      if (varValue === undefined && context && 'getNodesByName' in context) {
-        const nodes = context.getNodesByName(varName);
-        if (nodes.length > 0) {
-          const state = nodes[0].state;
-          if (state?.type === 'pool') {
-            varValue = state.value;
-          }
-        }
+      // Populate scope with parameters
+      for (const p of parameters) {
+         const pVal = resolveParameterValue(p.id, parameters, getPoolVal);
+         if (pVal !== undefined) scope[p.name] = pVal;
       }
 
-      // Fallback
-      if (varValue === undefined) {
-         varValue = value;
+      // Populate scope with nodes by name and fallback to 'value'
+      const words = conditionVal.match(/[a-zA-Z_][a-zA-Z0-9_]*/g) || [];
+      for (const word of words) {
+         if (['and', 'or', 'true', 'false', 'mod', 'not', 'in'].includes(word)) continue;
+
+         if (scope[word] === undefined) {
+            let found = false;
+            if (context && 'getNodesByName' in context) {
+               const nodes = context.getNodesByName(word);
+               if (nodes.length > 0) {
+                 const state = nodes[0].state;
+                 if (state?.type === 'pool') {
+                   scope[word] = state.value;
+                   found = true;
+                 }
+               }
+            }
+            if (!found) {
+               // Fallback to the edge/source value for unknown variables
+               scope[word] = typeof value === 'number' ? value : parseFloat(String(value)) || 0;
+            }
+         }
       }
 
-      const numValue = typeof varValue === 'number' ? varValue : parseFloat(String(varValue));
+      // Replace && with ' and ', || with ' or ' for mathjs compatibility
+      const mathExpr = conditionVal.replace(/&&/g, ' and ').replace(/\|\|/g, ' or ');
       
-      if (isNaN(numValue) || isNaN(targetNum)) return false;
-
-      let exprResult = false;
-      switch (op) {
-        case '==': exprResult = numValue === targetNum; break;
-        case '!=': exprResult = numValue !== targetNum; break;
-        case '<':  exprResult = numValue < targetNum; break;
-        case '<=': exprResult = numValue <= targetNum; break;
-        case '>':  exprResult = numValue > targetNum; break;
-        case '>=': exprResult = numValue >= targetNum; break;
-      }
-
-      if (!exprResult) return false;
+      const result = evaluate(mathExpr, scope);
+      return Boolean(result);
+    } catch (err) {
+      console.warn(`Condition Parser: Invalid expression or evaluation failed: "${conditionVal}", error: ${err}`);
+      return false;
     }
-    return true; // All expressions passed
   }
 
   // Legacy behavior (Simple condition from operator dropdown)

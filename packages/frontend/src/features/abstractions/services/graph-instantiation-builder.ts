@@ -24,6 +24,10 @@ export class GraphInstantiationBuilder {
     this.parameters.push(param);
   }
 
+  getParameters(): Parameter[] {
+    return this.parameters;
+  }
+
   addPendingReference(ref: PendingReference) {
     this.pendingReferences.push(ref);
   }

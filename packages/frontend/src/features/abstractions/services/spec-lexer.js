@@ -9,38 +9,38 @@ var TokenType;
     TokenType[TokenType["Symbol"] = 3] = "Symbol";
     TokenType[TokenType["EOF"] = 4] = "EOF";
 })(TokenType || (exports.TokenType = TokenType = {}));
-const KEYWORDS = new Set([
+var KEYWORDS = new Set([
     'Entity', 'State', 'Event', 'Rule',
     'Requires', 'Effect', 'Target', 'When',
     'Enum', 'Int', 'List'
 ]);
-const SYMBOLS = [
+var SYMBOLS = [
     '+=', '-=', '*=', '/=', '>=', '<=', '==', '!=', '->',
     '{', '}', '(', ')', '[', ']', ':', '.', '=', '>', '<', '∧', '∨', ',', '+', '-', '*', '/'
 ];
-class SpecLexer {
-    constructor(input) {
+var SpecLexer = /** @class */ (function () {
+    function SpecLexer(input) {
         this.position = 0;
         this.line = 1;
         this.column = 1;
         this.input = input;
     }
-    tokenize() {
-        const tokens = [];
-        let token = this.nextToken();
+    SpecLexer.prototype.tokenize = function () {
+        var tokens = [];
+        var token = this.nextToken();
         while (token.type !== TokenType.EOF) {
             tokens.push(token);
             token = this.nextToken();
         }
         tokens.push(token); // Push EOF
         return tokens;
-    }
-    nextToken() {
+    };
+    SpecLexer.prototype.nextToken = function () {
         this.skipWhitespace();
         if (this.position >= this.input.length) {
             return this.createToken(TokenType.EOF, '');
         }
-        const char = this.input[this.position];
+        var char = this.input[this.position];
         // Numbers
         if (/[0-9]/.test(char)) {
             return this.readNumber();
@@ -50,37 +50,38 @@ class SpecLexer {
             return this.readIdentifier();
         }
         // Symbols (multi-char first)
-        for (const sym of SYMBOLS) {
+        for (var _i = 0, SYMBOLS_1 = SYMBOLS; _i < SYMBOLS_1.length; _i++) {
+            var sym = SYMBOLS_1[_i];
             if (this.input.startsWith(sym, this.position)) {
-                const token = this.createToken(TokenType.Symbol, sym);
+                var token = this.createToken(TokenType.Symbol, sym);
                 this.advance(sym.length);
                 return token;
             }
         }
-        throw new Error(`Unexpected character '${char}' at line ${this.line}, column ${this.column}`);
-    }
-    readNumber() {
-        const startCol = this.column;
-        let value = '';
+        throw new Error("Unexpected character '".concat(char, "' at line ").concat(this.line, ", column ").concat(this.column));
+    };
+    SpecLexer.prototype.readNumber = function () {
+        var startCol = this.column;
+        var value = '';
         while (this.position < this.input.length && /[0-9\.]/.test(this.input[this.position])) {
             value += this.input[this.position];
             this.advance(1);
         }
-        return { type: TokenType.Number, value, line: this.line, column: startCol };
-    }
-    readIdentifier() {
-        const startCol = this.column;
-        let value = '';
+        return { type: TokenType.Number, value: value, line: this.line, column: startCol };
+    };
+    SpecLexer.prototype.readIdentifier = function () {
+        var startCol = this.column;
+        var value = '';
         while (this.position < this.input.length && /[A-Za-z0-9_]/.test(this.input[this.position])) {
             value += this.input[this.position];
             this.advance(1);
         }
-        const type = KEYWORDS.has(value) ? TokenType.Keyword : TokenType.Identifier;
-        return { type, value, line: this.line, column: startCol };
-    }
-    skipWhitespace() {
+        var type = KEYWORDS.has(value) ? TokenType.Keyword : TokenType.Identifier;
+        return { type: type, value: value, line: this.line, column: startCol };
+    };
+    SpecLexer.prototype.skipWhitespace = function () {
         while (this.position < this.input.length) {
-            const char = this.input[this.position];
+            var char = this.input[this.position];
             if (char === ' ' || char === '\t' || char === '\r') {
                 this.advance(1);
             }
@@ -99,13 +100,14 @@ class SpecLexer {
                 break;
             }
         }
-    }
-    advance(count) {
+    };
+    SpecLexer.prototype.advance = function (count) {
         this.position += count;
         this.column += count;
-    }
-    createToken(type, value) {
-        return { type, value, line: this.line, column: this.column };
-    }
-}
+    };
+    SpecLexer.prototype.createToken = function (type, value) {
+        return { type: type, value: value, line: this.line, column: this.column };
+    };
+    return SpecLexer;
+}());
 exports.SpecLexer = SpecLexer;

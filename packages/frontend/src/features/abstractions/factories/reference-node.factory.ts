@@ -54,38 +54,38 @@ export const createReferenceNode = ({
       stateIdCorr,
     });
     if (!stateIdCorr || !stateIdMap[stateIdCorr]) {
-      return null;
+      console.warn(`Local state ${stateName} not found, falling back to pending reference`);
+      // Fallback to pending reference (acts like target scope)
+    } else {
+      const targetPoolId = stateIdMap[stateIdCorr];
+
+      const targetPoolNode = stateNodes.find(
+        (n) => n.id === targetPoolId,
+      );
+
+      if (targetPoolNode) {
+        return {
+          referenceNode: {
+            id: refNodeId,
+            type: "referenceNode",
+            position: {
+              x: 250 + Math.random() * 50,
+              y: 150 + Math.random() * 50,
+            },
+            parentId: entityNodeId,
+            extent: "parent" as const,
+            data: {
+              targetNodeId: targetPoolId,
+              targetNodeName: targetPoolNode.data.name,
+              label: targetPoolNode.data.label,
+              name: `ref_${stateScope}.${targetPoolNode.data.name}`,
+              pending: false,
+            },
+          } as Node,
+        };
+      }
     }
 
-    const targetPoolId = stateIdMap[stateIdCorr];
-
-    const targetPoolNode = stateNodes.find(
-      (n) => n.id === targetPoolId,
-    );
-
-    if (!targetPoolNode) {
-      return null;
-    }
-
-    return {
-      referenceNode: {
-        id: refNodeId,
-        type: "referenceNode",
-        position: {
-          x: 250 + Math.random() * 50,
-          y: 150 + Math.random() * 50,
-        },
-        parentId: entityNodeId,
-        extent: "parent" as const,
-        data: {
-          targetNodeId: targetPoolId,
-          targetNodeName: targetPoolNode.data.name,
-          label: targetPoolNode.data.label,
-          name: `ref_${stateScope}.${targetPoolNode.data.name}`,
-          pending: false,
-        },
-      } as Node,
-    };
   }
 
   const referenceNode: Node = {

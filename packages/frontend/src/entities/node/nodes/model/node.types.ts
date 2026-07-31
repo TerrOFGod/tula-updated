@@ -107,6 +107,9 @@ export interface ReferenceNodeData extends BaseNodeData {
   targetNodeName?: string;
 }
 
+export interface SpawnerNodeData extends BaseNodeData {
+}
+
 // Объединённый тип для всех узлов
 export type AnyNodeData = 
   | SourceNodeData
@@ -122,6 +125,7 @@ export type AnyNodeData =
   | EventNodeData
   | RuleNodeData
   | OperatorNodeData
-  | ReferenceNodeData;
+  | ReferenceNodeData
+  | SpawnerNodeData;
 
 export type AnyNode = Node<AnyNodeData>;
