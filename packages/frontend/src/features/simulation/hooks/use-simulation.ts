@@ -51,7 +51,11 @@ export function useSimulation() {
 
   const getSocket = useCallback((): Socket => {
     if (!socketRef.current) {
-      const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:3001";
+      let defaultBackendUrl = "http://localhost:5000";
+      if (typeof window !== "undefined") {
+        defaultBackendUrl = `${window.location.protocol}//${window.location.hostname}:5000`;
+      }
+      const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || defaultBackendUrl;
       socketRef.current = io(`${backendUrl}/simulation`, {
         autoConnect: false,
         transports: ["websocket"],
@@ -62,6 +66,8 @@ export function useSimulation() {
 
   useEffect(() => {
     return () => {
+      runningRef.current = false;
+      setIsRunning(false);
       if (socketRef.current) {
         socketRef.current.disconnect();
         socketRef.current = null;
