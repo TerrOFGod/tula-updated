@@ -130,6 +130,7 @@ export class TreeBasedEngine {
   private nodeStates = new Map<string, NodeState>();
   private time = 0;
   private pendingEvents: TreeCommitEvent[] = [];
+  private sourcesGeneratedThisTick = new Set<string>();
   private commitStore?: TreeStoreCommitCallback;
   private random: () => number;
   private prevNodesMap: Map<string, SimNode> = new Map(); // keep previous nodes
@@ -317,6 +318,7 @@ updateGraph(nodes: SimNode[], edges: SimEdge[]): void {
       commitStore: this.commitStore,
       missedEdges,
       gateWaveSelections: new Map(),
+      sourcesGeneratedThisTick: this.sourcesGeneratedThisTick,
       parameters: request?.parameters || [],
     };
 
@@ -329,13 +331,15 @@ updateGraph(nodes: SimNode[], edges: SimEdge[]): void {
     // from the previous micro-step (e.g., SIG_ACQUIRE_A becoming > 0)
     const rootTasks = this.builder.generateRootTasks(ctx);
     
-    // Merge: pending tasks first, then any new root tasks that aren't duplicates
-    const pendingSourceIds = new Set(pendingTasks.map(t => t.sourceId));
-    for (const rt of rootTasks) {
-      if (!pendingSourceIds.has(rt.sourceId)) {
-        pendingTasks.push(rt);
+    // Merge: root tasks first, so their conditions are evaluated before tokens are consumed by pending tasks
+    const allTasks = [...rootTasks];
+    const rootTaskKeys = new Set(rootTasks.map(t => `${t.sourceId}->${t.targetId}`));
+    for (const pt of pendingTasks) {
+      if (!rootTaskKeys.has(`${pt.sourceId}->${pt.targetId}`)) {
+        allTasks.push(pt);
       }
     }
+    pendingTasks = allTasks;
 
     const allTrees = new Map<string, TransferTreeNode>();
     const rootTrees: TransferTreeNode[] = [];
@@ -386,6 +390,7 @@ consumeEvents(): TreeCommitEvent[] {
 
   advanceTime(): void {
     this.time += 1;
+    this.sourcesGeneratedThisTick.clear();
 
     for (const node of this.graph.nodes.values()) {
       const state = this.nodeStates.get(node.id);
@@ -433,6 +438,7 @@ consumeEvents(): TreeCommitEvent[] {
       random: this.random,
       commitStore: this.commitStore,
       gateWaveSelections: new Map(),
+      parameters: this.parameters,
     };
     return this.builder.generateRootTasks(ctx);
   }

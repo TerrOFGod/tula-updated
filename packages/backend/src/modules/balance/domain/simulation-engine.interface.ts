@@ -2,7 +2,7 @@ import { SimNode, SimEdge } from '@tula/simulation-engine';
 
 export interface ISimulationEngine {
   getNodeState(nodeId: string): any;
-  step(): { trees: any[] };
+  step(req?: any): { trees: any[], pendingTasks?: any[] };
   executeTrees(trees: any[]): void;
   advanceTime(): void;
 }

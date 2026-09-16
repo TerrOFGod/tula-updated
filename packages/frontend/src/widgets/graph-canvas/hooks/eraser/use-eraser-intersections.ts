@@ -1,6 +1,6 @@
 import { ErasableNode, ErasableEdge } from "@/shared/types/xyflow";
 import { polylineIntersectsRectangle, pathsIntersect } from "@/shared/utils/utils";
-import { getEdgePathElement } from "@/infrastructure/adapters/dom.adapter";
+import { getEdgePathElements } from "@/infrastructure/adapters/dom.adapter";
 
 type PathPoints = ([number, number] | [number, number, number])[];
 
@@ -41,19 +41,22 @@ export const useEraserIntersections = (
     });
   };
 
-  const collectEdgeIntersectionData = async (): Promise<IntersectionData[]> => {
+  const collectEdgeIntersectionData = (): IntersectionData[] => {
     const data: IntersectionData[] = [];
     for (const edge of edges) {
-      const path = getEdgePathElement(edge.id);
-      if (!path) continue;
-      const length = path.getTotalLength();
-      const steps = length / Math.max(10, length / sampleDistance);
-      const points: [number, number][] = [];
-      for (let i = 0; i <= length + steps; i += steps) {
-        const point = path.getPointAtLength(i);
-        points.push([point.x, point.y]);
+      const paths = getEdgePathElements(edge.id);
+      if (!paths || paths.length === 0) continue;
+      
+      const allPoints: [number, number][] = [];
+      for (const path of paths) {
+        const length = path.getTotalLength();
+        const steps = length / Math.max(10, length / sampleDistance);
+        for (let i = 0; i <= length + steps; i += steps) {
+          const point = path.getPointAtLength(Math.min(i, length));
+          allPoints.push([point.x, point.y]);
+        }
       }
-      data.push({ id: edge.id, type: edge.type, points });
+      data.push({ id: edge.id, type: edge.type, points: allPoints });
     }
     return data;
   };

@@ -603,16 +603,7 @@ export function generateTasksFromSource(
   if (getNodeType(node) === "pool") {
     if (depth === 0) {
       const allEdges = Array.from(ctx.graph.edges.values());
-      let isAutomatic = true;
-      for (const edge of allEdges) {
-        if (edge.target === node.id && !isModifierEdge(edge) && !isConditionalEdge(edge)) {
-          isAutomatic = false;
-          break;
-        }
-      }
-      if (!isAutomatic) {
-        return tasks;
-      }
+      // removed isAutomatic check
     }
   }
 
@@ -680,7 +671,7 @@ export function generateRootTasks(
     if (type === "source" && node.data?.distributionType !== "deterministic") return true;
     if (type !== "pool" && type !== "source" && type !== "delay") return false;
     
-    if ((unconditionalIncomingByNode.get(node.id) ?? 0) > 0) return false;
+    // REMOVED: // removed unconditional incoming check
     
     const state = ctx.nodeStates.get(node.id);
     

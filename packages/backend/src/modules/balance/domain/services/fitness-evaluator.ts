@@ -30,7 +30,7 @@ export class FitnessEvaluator {
       if (pConfig && params[n.id] !== undefined) {
         return {
           ...n,
-          data: { ...n.data, generationRate: params[n.id] },
+          data: { ...n.data, generationRate: Math.round(params[n.id]) },
         };
       }
       return n;
@@ -41,7 +41,7 @@ export class FitnessEvaluator {
       if (pConfig && params[e.id] !== undefined) {
         return {
           ...e,
-          data: { ...e.data, value: params[e.id] },
+          data: { ...e.data, value: Math.round(params[e.id]) },
         };
       }
       return e;
@@ -61,9 +61,14 @@ export class FitnessEvaluator {
       });
 
       if (s < steps) {
-        const stepResult = engine.step();
-        engine.executeTrees(stepResult.trees);
-        engine.advanceTime();
+        let pending: any[] = [];
+        let microSteps = 0;
+        do {
+          const stepResult = engine.step({ mode: 'micro', pendingTasks: pending } as any);
+          engine.executeTrees(stepResult.trees);
+          pending = stepResult.pendingTasks || [];
+          microSteps++;
+        } while (pending.length > 0 && microSteps < 20);
       }
     }
 

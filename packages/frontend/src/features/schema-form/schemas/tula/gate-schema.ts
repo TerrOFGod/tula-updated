@@ -13,17 +13,9 @@ export const gateSchema: NodeFormSchema = {
       props: {
         options: [
           { value: "probabilistic", label: "Probabilistic" },
-          { value: "conditional", label: "Conditional" },
           { value: "deterministic", label: "Deterministic" },
         ],
       },
-    },
-    {
-      key: "condition",
-      label: "Condition",
-      type: "textarea",
-      conditional: (d) => d.gateType === "conditional",
-      defaultValue: "",
     },
   ],
 };

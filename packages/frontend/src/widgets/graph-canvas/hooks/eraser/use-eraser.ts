@@ -5,6 +5,7 @@ import { useEraserIntersections, type IntersectionData } from "./use-eraser-inte
 
 type TimestampedPoint = {
   point: [number, number];
+  clientPoint: [number, number];
   timestamp: number;
 };
 
@@ -32,42 +33,46 @@ export const useEraser = () => {
   const isDrawing = useRef(false);
   const nodeIntersectionData = useRef<IntersectionData[]>([]);
   const edgeIntersectionData = useRef<IntersectionData[]>([]);
+  
+  const markedNodesRef = useRef<Set<string>>(new Set());
+  const markedEdgesRef = useRef<Set<string>>(new Set());
 
-  const updateDeletedFlags = useCallback(
-    (nodesToDeleteIds: Set<string>, edgesToDeleteIds: Set<string>) => {
-      setNodes((prev: ErasableNode[]) =>
-        prev.map((node) =>
-          nodesToDeleteIds.has(node.id)
-            ? { ...node, data: { ...node.data, toBeDeleted: true } }
-            : node,
-        ),
-      );
-      setEdges((prev: ErasableEdge[]) =>
-        prev.map((edge) =>
-          edgesToDeleteIds.has(edge.id)
-            ? { ...edge, data: { ...edge.data, toBeDeleted: true } }
-            : edge,
-        ),
-      );
-    },
-    [setNodes, setEdges],
-  );
+  const updateDeletedFlags = useCallback(() => {
+    setNodes((prev: ErasableNode[]) =>
+      prev.map((node) => ({
+        ...node,
+        data: { ...node.data, toBeDeleted: markedNodesRef.current.has(node.id) }
+      }))
+    );
+    setEdges((prev: ErasableEdge[]) =>
+      prev.map((edge) => ({
+        ...edge,
+        data: { ...edge.data, toBeDeleted: markedEdgesRef.current.has(edge.id) }
+      }))
+    );
+  }, [setNodes, setEdges]);
 
   const performDeletion = useCallback(() => {
-    const nodesToDelete = nodes.filter((node) => node.data.toBeDeleted);
-    const edgesToDelete = edges.filter((edge) => edge.data?.toBeDeleted);
+    const nodesToDelete = nodes.filter((node) => markedNodesRef.current.has(node.id));
+    const edgesToDelete = edges.filter((edge) => markedEdgesRef.current.has(edge.id));
     if (nodesToDelete.length || edgesToDelete.length) {
       deleteElements({ nodes: nodesToDelete, edges: edgesToDelete });
     }
   }, [nodes, edges, deleteElements]);
 
   const handlePointerDown = useCallback(
-    async (e: React.PointerEvent<HTMLCanvasElement>) => {
+    (e: React.PointerEvent<HTMLCanvasElement>) => {
       (e.target as HTMLCanvasElement).setPointerCapture(e.pointerId);
       isDrawing.current = true;
-      trailPoints.current = [{ point: [e.pageX, e.pageY], timestamp: Date.now() }];
+      markedNodesRef.current.clear();
+      markedEdgesRef.current.clear();
+      trailPoints.current = [{ 
+        point: [e.nativeEvent.offsetX, e.nativeEvent.offsetY], 
+        clientPoint: [e.clientX, e.clientY],
+        timestamp: Date.now() 
+      }];
       nodeIntersectionData.current = collectNodeIntersectionData();
-      edgeIntersectionData.current = await collectEdgeIntersectionData();
+      edgeIntersectionData.current = collectEdgeIntersectionData();
     },
     [collectNodeIntersectionData, collectEdgeIntersectionData],
   );
@@ -75,23 +80,60 @@ export const useEraser = () => {
   const handlePointerMove = useCallback(
     (e: React.PointerEvent) => {
       if (e.buttons !== 1) return;
-      trailPoints.current.push({ point: [e.pageX, e.pageY], timestamp: Date.now() });
-      const points = trailPoints.current.map((tp) => tp.point);
-      if (points.length < 2) return;
+      
+      const offsetX = e.nativeEvent.offsetX;
+      const offsetY = e.nativeEvent.offsetY;
+      
+      const lastPoint = trailPoints.current[trailPoints.current.length - 1];
+      if (lastPoint) {
+        const dx = offsetX - lastPoint.point[0];
+        const dy = offsetY - lastPoint.point[1];
+        if (dx * dx + dy * dy < 16) {
+          return;
+        }
+      }
 
-      const flowPoints = points.map(([x, y]) => {
-        const flowPos = screenToFlowPosition({ x, y });
+      trailPoints.current.push({ 
+        point: [offsetX, offsetY], 
+        clientPoint: [e.clientX, e.clientY],
+        timestamp: Date.now() 
+      });
+      
+      if (trailPoints.current.length < 2) return;
+
+      const flowPoints = trailPoints.current.map((tp) => {
+        const flowPos = screenToFlowPosition({ x: tp.clientPoint[0], y: tp.clientPoint[1] });
         return [flowPos.x, flowPos.y] as [number, number];
       });
 
-      const intersectingNodes = findIntersectingNodes(flowPoints, nodeIntersectionData.current);
+      const intersectingNodes = e.shiftKey 
+        ? new Set<string>() 
+        : findIntersectingNodes(flowPoints, nodeIntersectionData.current);
+      
       const intersectingEdges = findIntersectingEdges(
         flowPoints,
         edgeIntersectionData.current,
         intersectingNodes,
         edges,
       );
-      updateDeletedFlags(intersectingNodes, intersectingEdges);
+      
+      let changed = false;
+      for (const id of intersectingNodes) {
+        if (!markedNodesRef.current.has(id)) {
+          markedNodesRef.current.add(id);
+          changed = true;
+        }
+      }
+      for (const id of intersectingEdges) {
+        if (!markedEdgesRef.current.has(id)) {
+          markedEdgesRef.current.add(id);
+          changed = true;
+        }
+      }
+      
+      if (changed) {
+        updateDeletedFlags();
+      }
     },
     [screenToFlowPosition, findIntersectingNodes, findIntersectingEdges, edges, updateDeletedFlags],
   );
@@ -109,14 +151,19 @@ export const useEraser = () => {
   return {
     width,
     height,
-    trailPoints: trailPoints.current,
-    isDrawing: isDrawing.current,
+    trailPointsRef: trailPoints,
+    isDrawingRef: isDrawing,
     handlePointerDown,
     handlePointerMove,
     handlePointerUp,
-    resetTrail: () => {
+    resetTrail: useCallback(() => {
       trailPoints.current = [];
       isDrawing.current = false;
-    },
+      if (markedNodesRef.current.size > 0 || markedEdgesRef.current.size > 0) {
+        markedNodesRef.current.clear();
+        markedEdgesRef.current.clear();
+        updateDeletedFlags();
+      }
+    }, [updateDeletedFlags]),
   };
 };

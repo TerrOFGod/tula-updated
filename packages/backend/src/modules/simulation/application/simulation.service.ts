@@ -79,6 +79,19 @@ export class SimulationService {
     if (plan.processedTrees > 0) {
       engine.executeTrees(mergedTrees);
 
+      // After executing trees, the state has changed. We MUST re-evaluate root tasks on every micro-step,
+      // because conditions might only be true temporarily (e.g. before a token is consumed).
+      const newRootTasks = engine.peekRootTasks();
+      const existingTaskIds = new Set(plan.pendingTasks?.map(t => `${t.sourceId}->${t.targetId}`) || []);
+      
+      if (!plan.pendingTasks) plan.pendingTasks = [];
+      
+      for (const task of newRootTasks) {
+        if (!existingTaskIds.has(`${task.sourceId}->${task.targetId}`)) {
+          plan.pendingTasks.push(task);
+        }
+      }
+
       // Filter out trees that were aborted during lazy evaluation
       const abortedEdges: string[] = [];
       const removeAbortedTrees = (trees: TransferTreeNode[]): TransferTreeNode[] => {
@@ -143,7 +156,7 @@ export class SimulationService {
    */
   run(nodes: SimNode[], edges: SimEdge[], steps = 30, parameters: any[] = []) {
     const engine = new TreeBasedEngine(nodes, edges);
-    const poolNodes = nodes.filter((n) => n.type === "pool" || n.data?.struct === "pool");
+    const poolNodes = nodes.filter((n) => n.type === "pool" || String(n.data?.struct || "").toLowerCase() === "pool");
     const data: Record<string, number | string | boolean | undefined>[] = [];
 
     const getPoolValue = (nodeId: string): number => {

@@ -33,7 +33,7 @@ export class GeneticOptimizer {
       const pVector: Record<string, number> = {};
       parameters.forEach(p => {
         const val = p.min + Math.random() * (p.max - p.min);
-        pVector[p.id] = Math.round(val * 10000) / 10000;
+        pVector[p.id] = Math.round(val);
       });
       const fitness = this.fitnessEvaluator.evaluate(nodes, edges, parameters, targets, pVector, steps);
       population.push({ params: pVector, fitness });
@@ -69,7 +69,7 @@ export class GeneticOptimizer {
             const delta = (Math.random() * 2 - 1) * stddev;
             let newVal = mutatedParams[p.id] + delta;
             newVal = Math.max(p.min, Math.min(p.max, newVal));
-            mutatedParams[p.id] = Math.round(newVal * 10000) / 10000;
+            mutatedParams[p.id] = Math.round(newVal);
           }
         });
 

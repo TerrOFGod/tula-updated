@@ -1,4 +1,4 @@
-import { useEffect, useRef, MutableRefObject } from "react";
+import { useEffect, useRef, MutableRefObject, useCallback } from "react";
 import getStroke from "perfect-freehand";
 
 type TimestampedPoint = {
@@ -7,13 +7,13 @@ type TimestampedPoint = {
 };
 
 const pathOptions = {
-  size: 10,
-  thinning: 0.5,
+  size: 24,
+  thinning: 0,
   smoothing: 0.5,
   streamline: 0.5,
   easing: (t: number) => t,
-  start: { taper: true },
-  end: { taper: 0 },
+  start: { taper: false, cap: true },
+  end: { taper: false, cap: true },
 };
 
 export const useEraserRenderer = (
@@ -35,8 +35,9 @@ export const useEraserRenderer = (
   }, [width, height, canvasRef]);
 
   const removeOldPoints = () => {
-    const now = Date.now();
-    trailPointsRef.current = trailPointsRef.current.filter((tp) => tp.timestamp > now - 100);
+    if (trailPointsRef.current.length > 40) {
+      trailPointsRef.current = trailPointsRef.current.slice(-40);
+    }
   };
 
   const drawTrail = () => {
@@ -65,22 +66,20 @@ export const useEraserRenderer = (
   const animate = () => {
     removeOldPoints();
     drawTrail();
-    if (isDrawingRef.current || trailPointsRef.current.length > 0) {
-      animationFrame.current = requestAnimationFrame(animate);
-    }
+    animationFrame.current = requestAnimationFrame(animate);
   };
 
-  const startAnimation = () => {
+  const startAnimation = useCallback(() => {
     if (animationFrame.current) cancelAnimationFrame(animationFrame.current);
     animate();
-  };
+  }, []);
 
-  const stopAnimation = () => {
+  const stopAnimation = useCallback(() => {
     if (animationFrame.current) {
       cancelAnimationFrame(animationFrame.current);
       animationFrame.current = 0;
     }
-  };
+  }, []);
 
   useEffect(() => {
     return () => stopAnimation();

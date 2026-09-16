@@ -78,11 +78,42 @@ export function useNodeDetailsPanel() {
 
   const handleChange = useCallback(
     (key: string, value: unknown) => {
-      if (nodeId) {
+      if (!nodeId || !node) return;
+
+      if (key.includes(".")) {
+        const parts = key.split(".");
+        const topKey = parts[0];
+        
+        const cloneAndSet = (obj: any, path: string[], val: any): any => {
+          if (path.length === 0) return val;
+          const currentKey = path[0];
+          const nextPath = path.slice(1);
+          
+          let cloned;
+          if (Array.isArray(obj)) {
+            cloned = [...obj];
+          } else if (typeof obj === 'object' && obj !== null) {
+            cloned = { ...obj };
+          } else {
+            cloned = isNaN(Number(currentKey)) ? {} : [];
+          }
+          
+          cloned[currentKey as keyof typeof cloned] = cloneAndSet(
+            obj?.[currentKey as keyof typeof obj], 
+            nextPath, 
+            val
+          );
+          
+          return cloned;
+        };
+
+        const updatedTopLevel = cloneAndSet(node.data[topKey], parts.slice(1), value);
+        updateNodeData(nodeId, { [topKey]: updatedTopLevel });
+      } else {
         updateNodeData(nodeId, { [key]: value });
       }
     },
-    [nodeId, updateNodeData]
+    [nodeId, node, updateNodeData]
   );
 
   return {

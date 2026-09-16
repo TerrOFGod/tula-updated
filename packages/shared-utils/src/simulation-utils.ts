@@ -6,7 +6,19 @@ export function clampInt(value: number): number {
 }
 
 export function getNodeType(node: SimNode | undefined): string {
-  return String(node?.type ?? "").replace(/Node$/, "").toLowerCase();
+  if (!node) return "";
+  let t = String(node.type ?? "").replace(/Node$/, "").toLowerCase();
+  
+  if (t === "int" || t === "float" || t === "custom") {
+     const struct = String(node.data?.struct ?? "").toLowerCase();
+     if (struct) return struct;
+  }
+  
+  if (t === "" && node.data?.struct) {
+     return String(node.data.struct).toLowerCase();
+  }
+
+  return t;
 }
 
 export const isTriggerEdge = (edge: SimEdge): boolean => edge.data?.edgeBlock === EdgeBlock.Trigger;

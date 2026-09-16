@@ -52,7 +52,7 @@ export enum AbstractStateType {
 
 export enum GateType {
   Probabilistic = 'probabilistic',
-  Conditional = 'conditional'
+  Deterministic = 'deterministic'
 }
 
 export enum DistributionType {

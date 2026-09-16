@@ -171,7 +171,7 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
                           ? "bg-amber-50 text-amber-700 border-amber-200/60"
                           : "bg-indigo-50 text-indigo-700 border-indigo-200/60"
                       )}>
-                        {canvasMode === 'eraser' ? "Eraser Mode" : canvasMode === 'select' ? "Selection Mode" : "Pan Mode"}
+                        {canvasMode === 'eraser' ? "Eraser Mode (Hold Shift for edges only)" : canvasMode === 'select' ? "Selection Mode" : "Pan Mode"}
                       </div>
                       <RightSidebarTrigger />
                     </div>

@@ -82,7 +82,11 @@ export function evaluateEdgeCondition(
       // Replace && with ' and ', || with ' or ' for mathjs compatibility
       const mathExpr = conditionVal.replace(/&&/g, ' and ').replace(/\|\|/g, ' or ');
       
+      if (edge.source === '9Q6AeMPYdWR2dJI39SceS') { console.log('[DEBUG-EVAL] CHECK_TRIALS mathExpr=', mathExpr, 'scope=', scope); }
+      if (edge.source === '9Q6AeMPYdWR2dJI39SceS') { console.log('[DEBUG-EVAL] CHECK_TRIALS mathExpr=', mathExpr, 'scope=', scope); }
       const result = evaluate(mathExpr, scope);
+      if (edge.source === '9Q6AeMPYdWR2dJI39SceS') { console.log('[DEBUG-EVAL] CHECK_TRIALS result=', result); }
+      if (edge.source === '9Q6AeMPYdWR2dJI39SceS') { console.log('[DEBUG-EVAL] CHECK_TRIALS result=', result); }
       return Boolean(result);
     } catch (err) {
       console.warn(`Condition Parser: Invalid expression or evaluation failed: "${conditionVal}", error: ${err}`);

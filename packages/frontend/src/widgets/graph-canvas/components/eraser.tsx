@@ -7,20 +7,13 @@ export function Eraser() {
   const {
     width,
     height,
-    trailPoints,
-    isDrawing,
+    trailPointsRef,
+    isDrawingRef,
     handlePointerDown,
     handlePointerMove,
     handlePointerUp,
     resetTrail,
   } = useEraser();
-
-  const trailPointsRef = useRef(trailPoints);
-  const isDrawingRef = useRef(isDrawing);
-  useEffect(() => {
-    trailPointsRef.current = trailPoints;
-    isDrawingRef.current = isDrawing;
-  }, [trailPoints, isDrawing]);
 
   const { startAnimation } = useEraserRenderer(
     canvasRef,
