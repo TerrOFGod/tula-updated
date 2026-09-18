@@ -16,6 +16,24 @@ function getRandom(ctx: EngineTreeBuildContext): number {
   return ctx.random ? ctx.random() : DEFAULT_RANDOM();
 }
 
+function getNodesByNameCached(ctx: EngineTreeBuildContext, name: string): Array<{ id: string; state: NodeState | undefined }> {
+  if (!ctx.nodesByNameMap) {
+    ctx.nodesByNameMap = new Map();
+    for (const n of ctx.graph.nodes.values()) {
+      const nName = n.data?.name;
+      if (typeof nName === 'string') {
+        let arr = ctx.nodesByNameMap.get(nName);
+        if (!arr) {
+          arr = [];
+          ctx.nodesByNameMap.set(nName, arr);
+        }
+        arr.push({ id: n.id, state: ctx.nodeStates.get(n.id) });
+      }
+    }
+  }
+  return ctx.nodesByNameMap.get(name) || [];
+}
+
 function getPoolStateValue(
   node: SimNode,
   state: NodeState | undefined,
@@ -51,8 +69,8 @@ function resolveEdge(edge: SimEdge, ctx: EngineTreeBuildContext): number {
   }
   return resolveEdgeValue(
     edge,
-    Array.from(ctx.graph.edges.values()),
-    Array.from(ctx.graph.nodes.values()),
+    ctx.allEdges || Array.from(ctx.graph.edges.values()),
+    ctx.allNodes || Array.from(ctx.graph.nodes.values()),
     new Set(),
     new Map(),
     resolveParam
@@ -299,10 +317,7 @@ function buildOutgoingAllocations(
   const contextWrapper = {
     getNodeState: (id: string) => ctx.nodeStates.get(id),
     getNode: (id: string) => ctx.graph.nodes.get(id),
-    getNodesByName: (name: string) => {
-      const nodes = Array.from(ctx.graph.nodes.values()).filter(n => n.data?.name === name);
-      return nodes.map(n => ({ id: n.id, state: ctx.nodeStates.get(n.id) }));
-    },
+    getNodesByName: (name: string) => getNodesByNameCached(ctx, name),
     parameters: ctx.parameters,
   };
 
@@ -402,8 +417,8 @@ function buildOutgoingAllocations(
       (a, b) => getEdgeWeight(b, ctx) - getEdgeWeight(a, ctx)
     );
     let remainingAmount = amount;
-    const allEdges = Array.from(ctx.graph.edges.values());
-    const allNodes = Array.from(ctx.graph.nodes.values());
+    const allEdges = ctx.allEdges || Array.from(ctx.graph.edges.values());
+    const allNodes = ctx.allNodes || Array.from(ctx.graph.nodes.values());
     const isGate = getNodeType(sourceNode) === "gate";
 
     if (isGate) {
@@ -590,7 +605,10 @@ export function generateTasksFromSource(
   depth: number,
   parentTreeId?: string,
 ): PendingTransferTask[] {
-  const outgoingEdges = getOutgoingEdges(ctx, node.id).filter(e => !isModifierEdge(e));
+  let outgoingEdges = getOutgoingEdges(ctx, node.id).filter(e => !isModifierEdge(e));
+  if (depth === 0 && getNodeType(node) === "pool") {
+    outgoingEdges = outgoingEdges.filter(e => !(isConditionalEdge(e) && !isTriggerEdge(e)));
+  }
   if (outgoingEdges.length === 0) return [];
 
   const triggerEdges = outgoingEdges.filter(e => {
@@ -602,10 +620,10 @@ export function generateTasksFromSource(
   const tasks: PendingTransferTask[] = [];
   if (getNodeType(node) === "pool") {
     if (depth === 0) {
-      const allEdges = Array.from(ctx.graph.edges.values());
+      const allEdges = ctx.allEdges || Array.from(ctx.graph.edges.values());
       let isAutomatic = true;
       for (const edge of allEdges) {
-        if (edge.target === node.id && !isModifierEdge(edge) && !isConditionalEdge(edge)) {
+        if (edge.target === node.id && isTriggerEdge(edge)) {
           isAutomatic = false;
           break;
         }
@@ -650,8 +668,8 @@ export function generateTasksFromSource(
 export function generateRootTasks(
   ctx: EngineTreeBuildContext,
 ): PendingTransferTask[] {
-  const allNodes = Array.from(ctx.graph.nodes.values());
-  const allEdges = Array.from(ctx.graph.edges.values());
+  const allNodes = ctx.allNodes || Array.from(ctx.graph.nodes.values());
+  const allEdges = ctx.allEdges || Array.from(ctx.graph.edges.values());
   
   const tasks: PendingTransferTask[] = [];
 
@@ -660,13 +678,64 @@ export function generateRootTasks(
   const contextWrapper = {
     getNodeState: (id: string) => ctx.nodeStates.get(id),
     getNode: (id: string) => ctx.graph.nodes.get(id),
-    getNodesByName: (name: string) => {
-      return Array.from(ctx.graph.nodes.values())
-        .filter((n) => n.data?.name === name)
-        .map((n) => ({ id: n.id, state: ctx.nodeStates.get(n.id) }));
-    },
+    getNodesByName: (name: string) => getNodesByNameCached(ctx, name),
     parameters: ctx.parameters,
   };
+
+  // PHASE 1: Top priority to conditional edges from pools
+  for (const pool of allPools) {
+    const s = ctx.nodeStates.get(pool.id);
+    const poolValue = s && s.type === "pool" ? s.value : (typeof pool.data?.value === "number" ? pool.data.value : 0);
+    
+    if (poolValue > 0) {
+      const outgoingCondEdges = allEdges.filter(e => e.source === pool.id && isConditionalEdge(e) && !isTriggerEdge(e) && !isModifierEdge(e));
+      if (outgoingCondEdges.length > 0) {
+        const condDesired = outgoingCondEdges.map(edge => {
+            if (edge.data?.value === "all") return Infinity;
+            return resolveEdge(edge, ctx);
+        });
+        
+        const validCondEdges: SimEdge[] = [];
+        const validCondDesired: number[] = [];
+        outgoingCondEdges.forEach((edge, idx) => {
+            if (evaluateEdgeCondition(edge, poolValue, "pool", contextWrapper)) {
+                validCondEdges.push(edge);
+                validCondDesired.push(condDesired[idx]);
+            } else {
+                if (ctx.missedEdges) ctx.missedEdges.push(edge.id);
+            }
+        });
+        
+        if (validCondEdges.length > 0) {
+            const targets = validCondEdges.map((edge, idx) => ({ edge, desired: validCondDesired[idx] }));
+            const totalDesired = targets.reduce((sum, t) => sum + t.desired, 0);
+            const actualAmount = Math.min(poolValue, totalDesired);
+            const allocated = splitProportionally(actualAmount, targets);
+            
+            validCondEdges.forEach((edge) => {
+                const share = allocated.get(edge.id) ?? 0;
+                if (share > 0) {
+                    const targetNode = ctx.graph.nodes.get(edge.target);
+                    if (targetNode) {
+                        tasks.push({
+                            sourceId: pool.id,
+                            targetId: targetNode.id,
+                            edgeId: edge.id,
+                            amount: share,
+                            priority: -1 as TreeNodePriority,
+                            skipWithdraw: false,
+                            isTrigger: false,
+                            depth: 0,
+                            ancestry: [pool.id],
+                            path: `cond_root:${pool.id}`,
+                        });
+                    }
+                }
+            });
+        }
+      }
+    }
+  }
 
   const unconditionalIncomingByNode = new Map<string, number>();
   for (const edge of allEdges) {
@@ -764,11 +833,7 @@ export function processWaveTask(
     const contextWrapper = {
       getNodeState: (id: string) => ctx.nodeStates.get(id),
       getNode: (id: string) => ctx.graph.nodes.get(id),
-      getNodesByName: (name: string) => {
-        return Array.from(ctx.graph.nodes.values())
-          .filter((n) => n.data?.name === name)
-          .map((n) => ({ id: n.id, state: ctx.nodeStates.get(n.id) }));
-      },
+      getNodesByName: (name: string) => getNodesByNameCached(ctx, name),
       parameters: ctx.parameters,
     };
     if (!evaluateEdgeCondition(edge, srcValue, getNodeType(sourceNode), contextWrapper)) {

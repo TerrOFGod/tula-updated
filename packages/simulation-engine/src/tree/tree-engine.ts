@@ -274,12 +274,31 @@ updateGraph(nodes: SimNode[], edges: SimEdge[]): void {
     return state && state.type === "delay" ? state : undefined;
   }
 
+  private _nodesByNameMap?: Map<string, Array<{ id: string; state: NodeState | undefined }>>;
+
   private getBehaviorContext(): NodeBehaviorEngineContext {
     return {
       getNode: (id) => this.getNode(id),
-      getNodesByName: (name: string) => Array.from(this.graph.nodes.values())
-          .filter((n: any) => String(n.data?.name) === name)
-          .map((n: any) => ({ id: n.id, state: this.getNodeState(n.id) })),
+      getNodesByName: (name: string) => {
+          if (!this._nodesByNameMap) {
+             this._nodesByNameMap = new Map();
+             for (const n of this.graph.nodes.values()) {
+                const nName = String(n.data?.name);
+                let arr = this._nodesByNameMap.get(nName);
+                if (!arr) {
+                   arr = [];
+                   this._nodesByNameMap.set(nName, arr);
+                }
+                arr.push({ id: n.id, state: this.getNodeState(n.id) });
+             }
+          }
+          // The state object reference might not change, but its properties do, so we can cache the array!
+          // Wait! The array contains `{ id, state }`.
+          // `this.getNodeState(n.id)` returns a reference to the state. The state object mutates in place for pools!
+          // So caching `{ id, state }` is perfectly fine as long as `nodeStates` map doesn't replace the state object,
+          // which it doesn't! `pool.value` is updated in place.
+          return this._nodesByNameMap.get(name) || [];
+      },
       getNodeState: (id) => this.getNodeState(id),
       setNodeState: (id, state) => this.setNodeState(id, state),
       commitNodePatch: (id, data) => this.commitNodePatch(id, data),
@@ -320,6 +339,8 @@ updateGraph(nodes: SimNode[], edges: SimEdge[]): void {
       gateWaveSelections: new Map(),
       sourcesGeneratedThisTick: this.sourcesGeneratedThisTick,
       parameters: request?.parameters || [],
+      allNodes: Array.from(this.graph.nodes.values()),
+      allEdges: Array.from(this.graph.edges.values()),
     };
 
     if (pendingTasks.length === 0) {

@@ -42,6 +42,7 @@ export class SimTraceAnalyzer {
     
     // Identify End nodes
     const endNodes = this.nodes.filter(n => getNodeType(n) === 'end');
+    const edgeMap = new Map(this.edges.map(e => [e.id, e]));
     
     const checkpoints = [10, 50, 100, 500, 1000, 5000].filter(c => c <= N);
     if (!checkpoints.includes(N)) checkpoints.push(N);
@@ -77,7 +78,7 @@ export class SimTraceAnalyzer {
           runEdges.add(node.edgeId);
           frequencies[node.edgeId] = (frequencies[node.edgeId] || 0) + 1;
 
-          const edge = this.edges.find(e => e.id === node.edgeId);
+          const edge = edgeMap.get(node.edgeId);
           if (edge) {
             runNodes.add(edge.source);
             runNodes.add(edge.target);

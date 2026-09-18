@@ -6,4 +6,7 @@ export interface EngineTreeBuildContext extends Omit<SharedTreeBuildContext, 'gr
   graph: SimGraph;
   gateWaveSelections?: Map<string, string>;
   sourcesGeneratedThisTick?: Set<string>;
+  nodesByNameMap?: Map<string, any[]>;
+  allNodes?: any[];
+  allEdges?: any[];
 }
