@@ -1,6 +1,8 @@
 # Project Structure
 
 ```
+__pycache__/
+  extract_docx.cpython-313.pyc
 .changeset/
 .github/
   workflows/
@@ -166,6 +168,7 @@ packages/
         queue-load.spec.ts
       app.e2e-spec.ts
       verify.e2e-spec.ts
+    temp.props
   frontend/
     e2e/
       app.spec.ts
@@ -271,6 +274,7 @@ packages/
             event-editor.tsx
             event-effect-item.tsx
             event-list.tsx
+            spec-code-viewer.tsx
             state-editor.tsx
             state-list.tsx
           factories/
@@ -281,8 +285,11 @@ packages/
             use-abstraction-instantiation.ts
           services/
             build-event-graph.ts
-            event-operator-strategies.ts
+            build-hidden-abstraction.ts
             graph-instantiation-builder.ts
+            spec-generator.ts
+            spec-lexer.ts
+            spec-parser.ts
           types/
             instantiation.types.ts
           types.ts
@@ -510,6 +517,7 @@ packages/
           end.behavior.ts
           node-behavior.interface.ts
           pool.behavior.ts
+          spawner.behavior.ts
         tree-builder.service.ts
         tree-builder.ts
         tree-engine.ts
@@ -536,7 +544,20 @@ packages/
       dispatcher.ts
       index.ts
       registry.ts
+    temp2.props
+scratch/
+  test-consumer.ts
+  test-error.ts
+  test-exact.ts
+  test-optimizer-unfixed.ts
+  test-optimizer.ts
+  test-real2.ts
+  test-real3.ts
+  test-real4.ts
+  test-ui.ts
 .dockerignore
+.env
+.env.example
 .prettierrc
 20
 Dockerfile.backend
@@ -544,6 +565,48 @@ Dockerfile.frontend
 model.props
 pnpm-lock.yaml
 pnpm-workspace.yaml
+test-parser.ts
+```
+
+
+## __pycache__\extract_docx.cpython-313.pyc
+
+```pyc
+�
+    ��ij�  �            
+       �Z  � S SK r S SKJs  Jr  S SKrS SKrS r\" SSSS9 r	\	R                  S5        \	R                  \" S5      5        \	R                  S	5        \R                  " S
+5       H�  r\R                  S5      (       d  M  \R                  S5      (       a  M3  \R                  S5      (       a  MK  \	R                  S\ S35        \	R                  \" \R                  R!                  S
+\5      5      5        \	R                  S	5        M�     SSS5        g! , (       d  f       g= f)�    Nc                 �X  �  [         R                  " U 5       nUR                  S5      n[        R                  " U5      nSS0n/ nUR                  SU5       H�  n/ nUR                  SU5       HH  nUR                  SU5      n	U	c  M  U	R                  (       d  M-  UR                  U	R                  5        MJ     UR                  SR                  U5      5        M�     SR                  U5      sS S S 5        $ ! , (       d  f       g = f! [         a  n
+[        U
+5      s S n
+A
+$ S n
+A
+ff = f)	Nzword/document.xml�wz<http://schemas.openxmlformats.org/wordprocessingml/2006/mainz.//w:pz.//w:rzw:t� �
+)�zipfile�ZipFile�read�ET�
+fromstring�findall�find�text�append�join�	Exception�str)�	docx_path�docx�xml_content�tree�
+namespacesr   �	paragraph�	para_text�run�t�es              �2D:\VTTrofimchuk\other\tula-updated\extract_docx.py�extract_text_from_docxr      s�   � ���_�_�Y�'�4��)�)�$7�8�K��=�=��-�D��]�^�J��D�!�\�\�(�J�?�	��	�$�,�,�X�z�B�C�����
+�3�A��}�����!�(�(����0� C� ���B�G�G�I�.�/� @� �9�9�T�?� (�'�'�� � ��1�v����sH   �D
+ �A-C9�	C9�AC9�/	D
+ �9
+D�D
+ �D
+ �
+
+D)�
+D$�D)�$D)z0D:\VTTrofimchuk\other\tula-updated\extracted.txtr   zutf-8)�encodingz--- Pismzayavka_na_VM.docx ---
+z9D:\VTTrofimchuk\other\tula-updated\Pismzayavka_na_VM.docxz
+
+z"D:\VTTrofimchuk\other\tula-updatedz.docx�Pism�extractz--- z ---
+)r   �xml.etree.ElementTree�etree�ElementTreer
+   �os�sysr   �open�f�write�listdir�file�endswith�
+startswith�pathr   � �    r   �<module>r1      s�   �� � "� "� 	� 
+��$ 
+�
+@�#�PW�X�\]��G�G�.�/��G�G�"�#b�c�d��G�G�F�O��
+�
+�B�C���=�=��!�!�$�/�/�&�*A�*A�$�/�/�Zc�Jd�Jd��G�G�d�4�&��'�(��G�G�*�2�7�7�<�<�8_�ae�+f�g�h��G�G�F�O�	 D� Y�X�X�s   �A#D�D� D�8AD�
+D*
 ```
 
 
@@ -1435,6 +1498,9 @@ export class Graph {
 
   @Column({ type: 'json', nullable: true })
   parameters: any[];
+
+  @Column({ type: 'json', nullable: true })
+  abstractions: any[];
 
   @CreateDateColumn()
   createdAt: Date;
@@ -2454,7 +2520,7 @@ export class FitnessEvaluator {
       if (pConfig && params[n.id] !== undefined) {
         return {
           ...n,
-          data: { ...n.data, generationRate: params[n.id] },
+          data: { ...n.data, generationRate: Math.round(params[n.id]) },
         };
       }
       return n;
@@ -2465,7 +2531,7 @@ export class FitnessEvaluator {
       if (pConfig && params[e.id] !== undefined) {
         return {
           ...e,
-          data: { ...e.data, value: params[e.id] },
+          data: { ...e.data, value: Math.round(params[e.id]) },
         };
       }
       return e;
@@ -2485,9 +2551,14 @@ export class FitnessEvaluator {
       });
 
       if (s < steps) {
-        const stepResult = engine.step();
-        engine.executeTrees(stepResult.trees);
-        engine.advanceTime();
+        let pending: any[] = [];
+        let microSteps = 0;
+        do {
+          const stepResult = engine.step({ mode: 'micro', pendingTasks: pending } as any);
+          engine.executeTrees(stepResult.trees);
+          pending = stepResult.pendingTasks || [];
+          microSteps++;
+        } while (pending.length > 0 && microSteps < 20);
       }
     }
 
@@ -2562,7 +2633,7 @@ export class GeneticOptimizer {
       const pVector: Record<string, number> = {};
       parameters.forEach(p => {
         const val = p.min + Math.random() * (p.max - p.min);
-        pVector[p.id] = Math.round(val * 10000) / 10000;
+        pVector[p.id] = Math.round(val);
       });
       const fitness = this.fitnessEvaluator.evaluate(nodes, edges, parameters, targets, pVector, steps);
       population.push({ params: pVector, fitness });
@@ -2598,7 +2669,7 @@ export class GeneticOptimizer {
             const delta = (Math.random() * 2 - 1) * stddev;
             let newVal = mutatedParams[p.id] + delta;
             newVal = Math.max(p.min, Math.min(p.max, newVal));
-            mutatedParams[p.id] = Math.round(newVal * 10000) / 10000;
+            mutatedParams[p.id] = Math.round(newVal);
           }
         });
 
@@ -2692,7 +2763,7 @@ import { SimNode, SimEdge } from '@tula/simulation-engine';
 
 export interface ISimulationEngine {
   getNodeState(nodeId: string): any;
-  step(): { trees: any[] };
+  step(req?: any): { trees: any[], pendingTasks?: any[] };
   executeTrees(trees: any[]): void;
   advanceTime(): void;
 }
@@ -2953,6 +3024,11 @@ export class UpdateGraphDto {
   @IsOptional()
   @IsArray()
   parameters?: any[];
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsArray()
+  abstractions?: any[];
 }
 
 export class CreateCommitDto {
@@ -2976,6 +3052,11 @@ export class CreateCommitDto {
   @IsOptional()
   @IsArray()
   parameters?: any[];
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsArray()
+  abstractions?: any[];
 }
 ```
 
@@ -3024,7 +3105,7 @@ export class GraphsController {
   @ApiOperation({ summary: 'Update graph nodes and edges (Auto-save)' })
   update(@Request() req, @Param('id') id: string, @Body() body: UpdateGraphDto) {
     console.log('UpdateGraphDto body:', JSON.stringify(body, null, 2));
-    return this.graphsService.update(id, req.user.id, body.nodes, body.edges, body.parameters);
+    return this.graphsService.update(id, req.user.id, body.nodes, body.edges, body.parameters, body.abstractions);
   }
 
   @Delete(':id')
@@ -3040,7 +3121,7 @@ export class GraphsController {
     @Param('id') id: string,
     @Body() body: CreateCommitDto,
   ) {
-    return this.graphsService.commitVersion(id, req.user.id, body.message, body.nodes, body.edges, (body as any).parameters);
+    return this.graphsService.commitVersion(id, req.user.id, body.message, body.nodes, body.edges, (body as any).parameters, (body as any).abstractions);
   }
 
   @Get(':id/commits')
@@ -3127,10 +3208,10 @@ export class GraphsService {
     return this.graphRepository.saveGraph(graph);
   }
 
-  async update(id: string, userId: string, nodesData: GraphNodeDto[], edgesData: GraphEdgeDto[], parametersData?: any[]): Promise<Graph> {
+  async update(id: string, userId: string, nodesData: GraphNodeDto[], edgesData: GraphEdgeDto[], parametersData?: any[], abstractionsData?: any[]): Promise<Graph> {
     await this.findOne(id, userId); // verify ownership
 
-    await this.graphRepository.updateGraphElements(id, nodesData, edgesData, parametersData);
+    await this.graphRepository.updateGraphElements(id, nodesData, edgesData, parametersData, abstractionsData);
     
     return this.findOne(id, userId);
   }
@@ -3140,13 +3221,13 @@ export class GraphsService {
     await this.graphRepository.removeGraph(graph);
   }
 
-  async commitVersion(graphId: string, userId: string, message: string, nodesData: GraphNodeDto[], edgesData: GraphEdgeDto[], parametersData?: any[]): Promise<GraphCommitEntity> {
+  async commitVersion(graphId: string, userId: string, message: string, nodesData: GraphNodeDto[], edgesData: GraphEdgeDto[], parametersData?: any[], abstractionsData?: any[]): Promise<GraphCommitEntity> {
     const graph = await this.findOne(graphId, userId); // verify ownership
     
     // Auto-save graph before committing
-    await this.update(graphId, userId, nodesData, edgesData, parametersData);
+    await this.update(graphId, userId, nodesData, edgesData, parametersData, abstractionsData);
 
-    return this.graphRepository.createCommit(graphId, message, nodesData, edgesData, parametersData);
+    return this.graphRepository.createCommit(graphId, message, nodesData, edgesData, parametersData, abstractionsData);
   }
 
   async getHistory(graphId: string, userId: string): Promise<GraphCommitEntity[]> {
@@ -3159,8 +3240,8 @@ export class GraphsService {
     const commit = await this.graphRepository.findCommit(graphId, commitId);
     if (!commit) throw new NotFoundException('Commit not found');
 
-    const { nodes, edges, parameters } = commit.payload;
-    return this.update(graphId, userId, nodes || [], edges || [], parameters);
+    const { nodes, edges, parameters, abstractions } = commit.payload;
+    return this.update(graphId, userId, nodes || [], edges || [], parameters, abstractions);
   }
 }
 ```
@@ -3214,7 +3295,7 @@ export class GraphRepository {
     return this.graphRepo.save(graph);
   }
 
-  async updateGraphElements(id: string, nodesData: GraphNodeDto[], edgesData: GraphEdgeDto[], parametersData?: any[]) {
+  async updateGraphElements(id: string, nodesData: GraphNodeDto[], edgesData: GraphEdgeDto[], parametersData?: any[], abstractionsData?: any[]) {
     // Fetch existing nodes and edges for this graph
     const existingNodes = await this.nodeRepo.find({ where: { graph: { id } } });
     const existingEdges = await this.edgeRepo.find({ where: { graph: { id } } });
@@ -3299,8 +3380,11 @@ export class GraphRepository {
       await this.edgeRepo.save(newDbEdges);
     }
 
-    if (parametersData !== undefined) {
-      await this.graphRepo.update(id, { updatedAt: new Date(), parameters: parametersData });
+    if (parametersData !== undefined || abstractionsData !== undefined) {
+      const updateData: any = { updatedAt: new Date() };
+      if (parametersData !== undefined) updateData.parameters = parametersData;
+      if (abstractionsData !== undefined) updateData.abstractions = abstractionsData;
+      await this.graphRepo.update(id, updateData);
     } else {
       await this.graphRepo.update(id, { updatedAt: new Date() });
     }
@@ -3310,10 +3394,10 @@ export class GraphRepository {
     await this.graphRepo.remove(graph);
   }
 
-  async createCommit(graphId: string, message: string, nodesData: GraphNodeDto[], edgesData: GraphEdgeDto[], parametersData?: any[]): Promise<GraphCommitEntity> {
+  async createCommit(graphId: string, message: string, nodesData: GraphNodeDto[], edgesData: GraphEdgeDto[], parametersData?: any[], abstractionsData?: any[]): Promise<GraphCommitEntity> {
     const commit = this.commitRepo.create({
       message,
-      payload: { nodes: nodesData, edges: edgesData, parameters: parametersData },
+      payload: { nodes: nodesData, edges: edgesData, parameters: parametersData, abstractions: abstractionsData },
       graph: { id: graphId },
     });
     return this.commitRepo.save(commit);
@@ -3776,6 +3860,19 @@ export class SimulationService {
     if (plan.processedTrees > 0) {
       engine.executeTrees(mergedTrees);
 
+      // After executing trees, the state has changed. We MUST re-evaluate root tasks on every micro-step,
+      // because conditions might only be true temporarily (e.g. before a token is consumed).
+      const newRootTasks = engine.peekRootTasks();
+      const existingTaskIds = new Set(plan.pendingTasks?.map(t => `${t.sourceId}->${t.targetId}`) || []);
+      
+      if (!plan.pendingTasks) plan.pendingTasks = [];
+      
+      for (const task of newRootTasks) {
+        if (!existingTaskIds.has(`${task.sourceId}->${task.targetId}`)) {
+          plan.pendingTasks.push(task);
+        }
+      }
+
       // Filter out trees that were aborted during lazy evaluation
       const abortedEdges: string[] = [];
       const removeAbortedTrees = (trees: TransferTreeNode[]): TransferTreeNode[] => {
@@ -3840,7 +3937,7 @@ export class SimulationService {
    */
   run(nodes: SimNode[], edges: SimEdge[], steps = 30, parameters: any[] = []) {
     const engine = new TreeBasedEngine(nodes, edges);
-    const poolNodes = nodes.filter((n) => n.type === "pool" || n.data?.struct === "pool");
+    const poolNodes = nodes.filter((n) => n.type === "pool" || String(n.data?.struct || "").toLowerCase() === "pool");
     const data: Record<string, number | string | boolean | undefined>[] = [];
 
     const getPoolValue = (nodeId: string): number => {
@@ -4231,7 +4328,46 @@ export class VerificationDispatcher {
       // Potentially PRISM or other tools
       // For now, if it requires an executor but isn't NuSMV or SPIN:
       if (dispatchResult.tool.includes('PRISM')) {
-         const execResult = await this.prismExecutor.execute(dispatchResult.code, formulas);
+         // PRISM executes multiple formulas from a props file.
+         // We must normalize pool names/IDs in all formulas to match the transpiled variables.
+         const nameMap = new Map<string, string>();
+         const cleanName = (id: string) => {
+           if (nameMap.has(id)) return nameMap.get(id)!;
+           const node = nodes.find((n) => n.id === id);
+           let rawName = node?.data?.name;
+           if (!rawName || String(rawName).trim() === "") {
+              rawName = node?.data?.label || id;
+           }
+           let name = String(rawName).replace(/[^a-zA-Z0-9_]/g, "_");
+           if (/^[0-9]/.test(name)) {
+             name = "v_" + name;
+           }
+           let finalName = name;
+           let counter = 1;
+           const existingNames = Array.from(nameMap.values());
+           while (existingNames.includes(finalName)) {
+              finalName = `${name}_${counter}`;
+              counter++;
+           }
+           nameMap.set(id, finalName);
+           return finalName;
+         };
+         
+         const pools = nodes.filter((n) => n.type === "poolNode" || n.data?.struct === "pool");
+         const cleanedFormulas = formulas.map(formula => {
+           let cleanFormula = formula;
+           pools.forEach((pool) => {
+             const safeName = cleanName(pool.id);
+             cleanFormula = cleanFormula.split(pool.id).join(safeName);
+             if (pool.data?.name) {
+               const regex = new RegExp(`\\b${pool.data.name}\\b`, "g");
+               cleanFormula = cleanFormula.replace(regex, safeName);
+             }
+           });
+           return cleanFormula;
+         });
+
+         const execResult = await this.prismExecutor.execute(dispatchResult.code, cleanedFormulas);
          if (execResult.isFailure) return Result.fail(execResult.error);
          
          const { satisfied: execSatisfied, message: execMessage, bulkResults: br } = execResult.getValue();
@@ -4811,6 +4947,14 @@ describe('VerifyController (e2e)', () => {
       .expect(401);
   });
 });
+```
+
+
+## packages\backend\temp.props
+
+```props
+success > 0;
+fail > 0;
 ```
 
 
@@ -6665,6 +6809,23 @@ class OperatorNodeCreator implements NodeCreator {
   }
 }
 
+class SpawnerNodeCreator implements NodeCreator {
+  supports(struct: StructType) {
+    return struct === StructType.Spawner;
+  }
+  create(id: string, position: { x: number; y: number }): Node {
+    return {
+      id,
+      position,
+      type: "spawnerNode",
+      data: {
+        label: "0",
+        struct: StructType.Spawner,
+      },
+    };
+  }
+}
+
 class DefaultNodeCreator implements NodeCreator {
   supports(struct: StructType) {
     return true;
@@ -6706,6 +6867,7 @@ export class NodeCreatorRegistry {
     this.creators.push(new EventNodeCreator());
     this.creators.push(new RuleNodeCreator());
     this.creators.push(new OperatorNodeCreator());
+    this.creators.push(new SpawnerNodeCreator());
   }
 
   public static getInstance(): NodeCreatorRegistry {
@@ -7158,7 +7320,11 @@ export const NodeShell: React.FC<NodeShellProps> = ({
     dotColor = allSatisfied ? "bg-emerald-500" : "bg-red-500";
   }
 
-  const activeHighlight = isNextMicroStep ? "ring-4 ring-indigo-500 ring-offset-2 animate-pulse shadow-[0_0_15px_rgba(99,102,241,0.5)] z-50 scale-105" : "";
+  const hoveredTargetId = useStore(s => s.hoveredTriggerTargetId);
+
+  const activeHighlight = isNextMicroStep ? "ring-4 ring-indigo-500 ring-offset-2 animate-pulse shadow-[0_0_15px_rgba(99,102,241,0.5)] z-50 scale-105" 
+                        : (hoveredTargetId === nodeId) ? "ring-4 ring-yellow-400 ring-offset-2 shadow-[0_0_15px_rgba(250,204,21,0.5)] z-50 scale-105 transition-all duration-200" 
+                        : "";
 
   const heatmapStyle: React.CSSProperties = {};
   if (simTraceFreq !== undefined && !isSimulating) {
@@ -7268,13 +7434,13 @@ import { useNodeModel } from "../hooks/use-node-model";
 import { AnyNode } from "../model/node.types";
 import { NodeShell } from "./node-shell";
 import { NodeContent } from "./node-content";
-import { NodeMenu, useContextMenu } from "./node-menu";
 import { useNodeController } from "../hooks/use-node-controller";
 import { NodeToolbars } from "./node-toolbars";
-import { StructType } from '@tula/shared-types';
 import { useStore } from "@/state/store/store";
+import { useReactFlow } from "@xyflow/react";
+import { Target } from "lucide-react";
 import { useNodeEditor } from "@/entities/node/context/node-editor-context";
-
+import { StructType } from "@tula/shared-types";
 interface NodeViewProps {
   node: AnyNode;
   selected: boolean;
@@ -7292,7 +7458,6 @@ export const NodeView: React.FC<NodeViewProps> = ({
 }) => {
   const model = useNodeModel(node, selected);
   const { handleEdit, handleDelete } = useNodeController(node.id, node.type);
-  const menu = useContextMenu();
 
   const editorContext = useNodeEditor();
 
@@ -7306,9 +7471,19 @@ export const NodeView: React.FC<NodeViewProps> = ({
   const triggerEventId = node.data.triggerEvent as string | undefined;
   const targetSourceId = (node.data.targetSourceId as string) || triggerEventId;
   const targetNode = useStore((state) => targetSourceId ? state.nodes.find(n => n.id === targetSourceId) : undefined);
-  
   const endProb = useStore(s => s.endProbabilities?.[node.id]);
   const isSimulating = useStore(s => s.isSimulating);
+  const setHoveredTriggerTargetId = useStore(s => s.setHoveredTriggerTargetId);
+  const { setCenter, getNode } = useReactFlow();
+
+  const handleTargetClick = useCallback((e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!targetSourceId) return;
+    const tNode = getNode(targetSourceId);
+    if (tNode) {
+      setCenter(tNode.position.x + (tNode.measured?.width || 0) / 2, tNode.position.y + (tNode.measured?.height || 0) / 2, { zoom: 1.5, duration: 800 });
+    }
+  }, [targetSourceId, getNode, setCenter]);
 
   const renderExtraInfo = () => {
     const data = node.data;
@@ -7369,7 +7544,18 @@ const showSource = showSourceOverride ?? (struct !== StructType.End && struct !=
   const shouldShowLabel = node.type === 'poolNode' || node.type === 'referenceNode';
 
   return (
-    <div onDoubleClick={handleEdit} onContextMenu={menu.open}>
+    <div onDoubleClick={handleEdit} className="relative">
+      {struct === StructType.Trigger && targetSourceId && (
+        <button
+          className="absolute -top-2 -right-2 z-50 bg-indigo-100 hover:bg-indigo-500 text-indigo-500 hover:text-white border border-indigo-200 rounded-full p-1 cursor-pointer transition-all shadow-sm"
+          onMouseEnter={() => setHoveredTriggerTargetId(targetSourceId)}
+          onMouseLeave={() => setHoveredTriggerTargetId(null)}
+          onClick={handleTargetClick}
+          title="Locate Target"
+        >
+          <Target className="w-3 h-3" />
+        </button>
+      )}
       <NodeShell
         nodeId={node.id}
         struct={struct}
@@ -7385,14 +7571,6 @@ const showSource = showSourceOverride ?? (struct !== StructType.End && struct !=
         </NodeContent>
       </NodeShell>
       <NodeToolbars handleNameChange={handleNameChange} initialName={name} infoFields={infoFields} />
-      <NodeMenu
-        onEdit={handleEdit}
-        onDelete={handleDelete}
-        visible={menu.visible}
-        position={menu.position}
-        menuRef={menu.menuRef}
-        onClose={menu.close}
-        nodeId={node.id}      />
     </div>
   );
 };
@@ -7438,14 +7616,16 @@ export const ReferenceNodeView: React.FC<ReferenceNodeViewProps> = ({ node, sele
 ## packages\frontend\src\entities\node\nodes\components\spec-node-view.tsx
 
 ```tsx
-import React, { useState, useEffect } from "react";
-import { NodeResizer, useStore as useReactFlowStore } from "@xyflow/react";
+import React from "react";
+import { Package, PackageOpen } from "lucide-react";
+import { NodeResizer } from "@xyflow/react";
 import { NodeView } from "./node-view";
-import { useNodeDetails } from "../hooks/use-node-details";
 import { AnyNode } from "../model/node.types";
 import { StructType } from '@tula/shared-types';
 import { useStore } from "@/state/store/store";
 import { useParentBoundingBox } from "../hooks/use-parent-bounding-box";
+import { SpecCodeViewer } from "@/features/abstractions/components/spec-code-viewer";
+
 
 interface SpecNodeViewProps {
   node: AnyNode;
@@ -7453,9 +7633,11 @@ interface SpecNodeViewProps {
 }
 
 export const SpecNodeView: React.FC<SpecNodeViewProps> = ({ node, selected }) => {
-  const { openDetails } = useNodeDetails();
-  const { updateNodeData, getNodes, setNodes } = useStore();
+  const { updateNodesData, getNodes, abstractions } = useStore();
   const struct = node.data.struct as StructType;
+
+  const templateId = node.data?.templateId as string | undefined;
+  const abstraction = templateId ? abstractions.find(a => a.id === templateId) : undefined;
 
   // Determine if this node type can be expanded (has internal nodes)
   const isExpandable = [StructType.Entity, StructType.State, StructType.Event, StructType.Rule].includes(struct);
@@ -7464,46 +7646,49 @@ export const SpecNodeView: React.FC<SpecNodeViewProps> = ({ node, selected }) =>
   const handleExpandCollapse = () => {
     if (!isExpandable) return;
     const newExpanded = !isExpanded;
+    
     const allNodes = getNodes();
-    const updatedNodes = allNodes.map((n) => {
-      if (n.id === node.id) {
-        updateNodeData(n.id, { expanded: newExpanded });
-        return { ...n, data: { ...n.data, expanded: newExpanded } };
-      }
-      // If this is an Entity, hide/show child pools
-      if (struct === StructType.Entity && n.parentId === node.id) {
-        updateNodeData(n.id, { hidden: !newExpanded });
-        return { ...n, data: { ...n.data, hidden: !newExpanded } };
-      }
-      // For State/Event/Rule, we may not have special child hiding logic yet, but we can still toggle a flag.
-      // The NodeView can conditionally show children based on expanded.
-      return n;
-    });
-    //setNodes(updatedNodes);
-    //updateNodeData(node.id, { expanded: newExpanded });
-  };
-
-  const handleEdit = () => {
-    const type = node.type?.replace(/Node$/, "").toLowerCase() || "";
-    openDetails(node.id, type);
-  };
-
-  const handleContextMenu = (e: React.MouseEvent) => {
-    e.preventDefault();
-    if (isExpandable) {
-      const action = window.confirm("Expand/Collapse? OK for Expand/Collapse, Cancel for Edit");
-      if (action) handleExpandCollapse();
-      else handleEdit();
-    } else {
-      handleEdit();
-    }
+    const updates: Array<{ nodeId: string; newData: Record<string, unknown> }> = [
+      { nodeId: node.id, newData: { expanded: newExpanded } }
+    ];
+    
+    const toggleDescendants = (parentId: string, hide: boolean) => {
+      const children = allNodes.filter(n => n.parentId === parentId);
+      children.forEach(c => {
+        updates.push({ nodeId: c.id, newData: { hidden: hide } });
+        
+        // If we are hiding, all descendants are hidden.
+        // If we are showing, we only show descendants if this child is itself expanded.
+        const cExpanded = c.data?.expanded ?? false;
+        const shouldHideDescendants = hide || !cExpanded;
+        toggleDescendants(c.id, shouldHideDescendants);
+      });
+    };
+    
+    toggleDescendants(node.id, !newExpanded);
+    updateNodesData(updates);
   };
 
   // Динамический размер родителя
   useParentBoundingBox(node.id, node.data.expanded ?? false, 20);
 
   return (
-    <div onDoubleClick={handleEdit} onContextMenu={handleContextMenu}>
+    <div className="relative">
+      {isExpandable && (
+        <button
+          className="absolute -top-2 -left-2 z-50 bg-emerald-100 hover:bg-emerald-500 text-emerald-600 hover:text-white border border-emerald-200 rounded-full p-1 cursor-pointer transition-all shadow-sm"
+          onClick={(e) => {
+            e.stopPropagation();
+            handleExpandCollapse();
+          }}
+          title={isExpanded ? "Collapse" : "Expand"}
+        >
+          {isExpanded ? <Package className="w-3 h-3" /> : <PackageOpen className="w-3 h-3" />}
+        </button>
+      )}
+      {selected && abstraction && (
+        <SpecCodeViewer abstraction={abstraction} />
+      )}
       <NodeResizer color="#4A90E2" isVisible={selected} minWidth={40} minHeight={40} />
       <NodeView node={node} selected={selected}>
         {/* Optionally, if we want to render children inside the node when expanded, we could add a custom area */}
@@ -7661,7 +7846,6 @@ export const useNodeDragDrop = () => {
           consumer: StructType.Consumer,
           converter: StructType.Converter,
           gate: StructType.Gate,
-          random: StructType.Random,
           delay: StructType.Delay,
           trigger: StructType.Trigger,
           end: StructType.End,
@@ -7743,20 +7927,32 @@ export const useNodeModel = (node: AnyNode, selected: boolean) => {
 ## packages\frontend\src\entities\node\nodes\hooks\use-parent-bounding-box.ts
 
 ```ts
-// app/features/nodes/hooks/use-parent-bounding-box.ts
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { useReactFlow } from '@xyflow/react';
 import { useStore } from '@/state/store/store';
+import { useShallow } from 'zustand/react/shallow';
 
 export const useParentBoundingBox = (parentId: string, enabled: boolean, padding = 20) => {
-  const { getNodes, updateNodeData } = useStore();
-  const { getNode } = useReactFlow(); // получаем узел с актуальными measured
+  const updateNodeData = useStore((state) => state.updateNodeData);
+  const { getNode } = useReactFlow();
+
+  // Trigger effect when any child of this parent moves or resizes
+  const childrenDeps = useStore(
+    useShallow((state) => 
+      state.nodes
+        .filter((n) => n.parentId === parentId)
+        .map((n) => `${n.id}-${n.position.x}-${n.position.y}-${n.measured?.width}-${n.measured?.height}`)
+        .join(',')
+    )
+  );
 
   useEffect(() => {
     if (!enabled) return;
 
-    const nodes = getNodes();
+    // Use getState().nodes for calculations to avoid unnecessary full-store reactivity
+    const nodes = useStore.getState().nodes;
     const children = nodes.filter((node) => node.parentId === parentId);
+    
     if (children.length === 0) {
       updateNodeData(parentId, { width: 60, height: 60 });
       return;
@@ -7765,7 +7961,6 @@ export const useParentBoundingBox = (parentId: string, enabled: boolean, padding
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
 
     children.forEach((child) => {
-      // Используем getNode из react-flow, чтобы получить актуальные measured
       const rfNode = getNode(child.id);
       const width = rfNode?.measured?.width ?? child.measured?.width ?? 60;
       const height = rfNode?.measured?.height ?? child.measured?.height ?? 60;
@@ -7780,11 +7975,26 @@ export const useParentBoundingBox = (parentId: string, enabled: boolean, padding
 
     if (!isFinite(minX)) return;
 
+    let deltaX = 0;
+    let deltaY = 0;
+
+    if (minX < padding) {
+      deltaX = minX - padding;
+    }
+    if (minY < padding) {
+      deltaY = minY - padding;
+    }
+
+    if (deltaX !== 0 || deltaY !== 0) {
+      useStore.getState().expandParentBounds(parentId, deltaX, deltaY);
+      return;
+    }
+
     const newWidth = Math.max(60, maxX - minX + padding * 2);
     const newHeight = Math.max(60, maxY - minY + padding * 2);
 
     updateNodeData(parentId, { width: newWidth, height: newHeight });
-  }, [enabled, parentId, getNodes, updateNodeData, getNode, padding]);
+  }, [enabled, parentId, childrenDeps, updateNodeData, getNode, padding]);
 };
 ```
 
@@ -8258,6 +8468,9 @@ export interface ReferenceNodeData extends BaseNodeData {
   targetNodeName?: string;
 }
 
+export interface SpawnerNodeData extends BaseNodeData {
+}
+
 // Объединённый тип для всех узлов
 export type AnyNodeData = 
   | SourceNodeData
@@ -8273,7 +8486,8 @@ export type AnyNodeData =
   | EventNodeData
   | RuleNodeData
   | OperatorNodeData
-  | ReferenceNodeData;
+  | ReferenceNodeData
+  | SpawnerNodeData;
 
 export type AnyNode = Node<AnyNodeData>;
 ```
@@ -8338,7 +8552,6 @@ export const nodeTypes = {
   consumerNode: wrapNode(NodeView),
   converterNode: wrapNode(NodeView),
   gateNode: wrapNode(NodeView),
-  randomNode: wrapNode(NodeView),
   delayNode: wrapNode(NodeView),
   triggerNode: wrapNode(NodeView),
   endNode: wrapNode(NodeView),
@@ -8348,6 +8561,7 @@ export const nodeTypes = {
   ruleNode: wrapNode(SpecNodeView),
   operatorNode: wrapNode(NodeView),
   referenceNode: wrapNode(ReferenceNodeView),
+  spawnerNode: wrapNode(NodeView),
 };
 
 // Export the components themselves just in case 
@@ -8616,11 +8830,11 @@ export const AbstractionConcreteConfig: React.FC<AbstractionConcreteConfigProps>
   const abstraction = templateId ? abstractions.find((a) => a.id === templateId) : undefined;
 
   const allNodes = nodes;
-  const siblingEntities = useMemo(() => {
+  const otherEntities = useMemo(() => {
     return allNodes.filter(
-      (n) => n.type === "entityNode" && n.data?.templateId === templateId && n.id !== entityNode.id
+      (n) => n.type === "entityNode" && n.id !== entityNode.id
     );
-  }, [allNodes, templateId, entityNode.id]);
+  }, [allNodes, entityNode.id]);
 
   const children = useMemo(() => {
     return allNodes.filter((n) => n.parentId === entityNode.id);
@@ -8678,10 +8892,13 @@ export const AbstractionConcreteConfig: React.FC<AbstractionConcreteConfigProps>
   ) => {
     const { sourceId, referenceNodeId, expectedStateName } = pending;
 
-    const refNode = children.find(c => c.id === referenceNodeId);
+    const refNode = allNodes.find(c => c.id === referenceNodeId);
     const targetEntityNode = allNodes.find(n => n.id === targetEntityId);
     const stateNode = allNodes.find(n => n.id === targetStateId);
-    if (!refNode) return;
+    if (!refNode) {
+        console.warn("Reference node not found", referenceNodeId);
+        return;
+    }
 
     updateNodeData(referenceNodeId, {
       targetNodeId: targetStateId,
@@ -8708,10 +8925,21 @@ export const AbstractionConcreteConfig: React.FC<AbstractionConcreteConfigProps>
   if (!abstraction) return null;
 
   const eventsToRender = abstraction.events.map(abstractEvent => {
-    const effect = abstractEvent.effects[0];
+    const effect = abstractEvent.effects[0]; // Основной эффект для отображения
     const expectedAbstractionName = abstractEvent.targetAbstractionName;
-    const isTargetScope = effect?.targetStateScope === 'target';
-    const pending = isTargetScope ? pendingRefs.filter(p => p.expectedAbstractionName === expectedAbstractionName && (p.expectedStateName === effect.targetStateName || p.expectedStateName === effect.valueStateName)) : null;
+    
+    // Ищем целевые scopes во ВСЕХ эффектах события
+    const isTargetScope = abstractEvent.effects.some(e => e.targetStateScope === 'target' || e.valueStateScope === 'target');
+    
+    // Собираем все ожидаемые имена состояний из ВСЕХ эффектов
+    const expectedStateNames = new Set<string>();
+    abstractEvent.effects.forEach(e => {
+        if (e.targetStateScope === 'target' && e.targetStateName) expectedStateNames.add(e.targetStateName);
+        if (e.valueStateScope === 'target' && e.valueStateName) expectedStateNames.add(e.valueStateName);
+    });
+
+    const pending = isTargetScope ? pendingRefs.filter(p => p.expectedAbstractionName === expectedAbstractionName && expectedStateNames.has(p.expectedStateName)) : null;
+    
     return {
       abstractEvent,
       effect,
@@ -8783,7 +9011,7 @@ export const AbstractionConcreteConfig: React.FC<AbstractionConcreteConfigProps>
                               <SelectValue placeholder="Select instance" />
                             </SelectTrigger>
                             <SelectContent>
-                              {siblingEntities.map((ent) => (
+                              {otherEntities.map((ent) => (
                                 <SelectItem key={ent.id} value={ent.id}>
                                   {ent.data?.name as string}
                                 </SelectItem>
@@ -8804,7 +9032,7 @@ export const AbstractionConcreteConfig: React.FC<AbstractionConcreteConfigProps>
                 if (!effect) return null;
 
                 if (isTargetScope && pending) {
-                  const targetEntityOptions = siblingEntities.filter(e => 
+                  const targetEntityOptions = otherEntities.filter(e => 
                     e.data?.templateId && 
                     abstractions.find(a => a.id === e.data.templateId)?.name === expectedAbstractionName
                   );
@@ -8895,7 +9123,8 @@ export const AbstractionConcreteConfig: React.FC<AbstractionConcreteConfigProps>
                 else {
                   // Self-событие или уже привязанное
                   let targetDisplayName = selfDisplayName;
-                  const refNode = children.find(c => c.type === "referenceNode" && (c.data as BaseNodeData)?.targetNodeId && ((c.data as BaseNodeData).name as string)?.startsWith('ref_'));
+                  const eventNode = children.find(c => c.type === "eventNode" && c.data?.name === abstractEvent.name);
+                  const refNode = allNodes.find(c => c.type === "referenceNode" && c.parentId === eventNode?.id && (c.data as BaseNodeData)?.targetNodeId && ((c.data as BaseNodeData).name as string)?.startsWith('ref_'));
                   if (refNode && (refNode.data as BaseNodeData)?.targetNodeId) {
                     const poolNode = allNodes.find(n => n.id === (refNode.data as BaseNodeData).targetNodeId);
                     if (poolNode && (poolNode.data as BaseNodeData)?.parentEntityId) {
@@ -9182,10 +9411,12 @@ export const AbstractionForm: React.FC<AbstractionFormProps> = ({
 ```tsx
 "use client";
 
-import { useCallback, useState } from "react";
-import { Plus, Library, Trash2, Copy, Edit, GitBranch } from "lucide-react";
+import { useCallback, useState, useRef } from "react";
+import { Plus, Library, Trash2, Copy, Edit, GitBranch, Upload } from "lucide-react";
 import { useStore } from "@/state/store/store";
 import { useRightSidebar } from '@/shared/ui/right-sidebar-provider';
+import { SpecLexer } from "../services/spec-lexer";
+import { SpecParser } from "../services/spec-parser";
 import {
   SidebarContent,
   SidebarHeader,
@@ -9210,6 +9441,8 @@ import { useLocale } from '@/shared/i18n/locale-context';
 export const AbstractionLibrarySidebar = ({ graphId }: { graphId?: string | null }) => {
   const { t } = useLocale();
   const abstractions = useStore((state) => state.abstractions);
+  const addAbstraction = useStore((state) => state.addAbstraction);
+  const updateAbstraction = useStore((state) => state.updateAbstraction);
   const removeAbstraction = useStore((state) => state.removeAbstraction);
   const duplicateAbstraction = useStore((state) => state.duplicateAbstraction);
   const { open } = useRightSidebar();
@@ -9217,6 +9450,41 @@ export const AbstractionLibrarySidebar = ({ graphId }: { graphId?: string | null
   const [editingId, setEditingId] = useState<string | null>(null);
   const { screenToFlowPosition } = useReactFlow();
   const { instantiateAbstraction } = useAbstractionInstantiation();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      try {
+        const text = event.target?.result as string;
+        const lexer = new SpecLexer(text);
+        const tokens = lexer.tokenize();
+        const parser = new SpecParser(tokens);
+        const parsedAbstractions = parser.parse();
+        
+        parsedAbstractions.forEach(abs => {
+          const existing = abstractions.find(a => a.name === abs.name);
+          if (existing) {
+            updateAbstraction(existing.id, abs);
+          } else {
+            addAbstraction(abs);
+          }
+        });
+        
+        // Reset input
+        if (fileInputRef.current) {
+          fileInputRef.current.value = "";
+        }
+      } catch (err) {
+        console.error("Failed to parse .spec file", err);
+        alert("Failed to parse .spec file. Please check the syntax.");
+      }
+    };
+    reader.readAsText(file);
+  };
 
   const handleDrop = useCallback(
     async (abstractionId: string, screenPosition: { x: number; y: number }) => {
@@ -9251,17 +9519,33 @@ export const AbstractionLibrarySidebar = ({ graphId }: { graphId?: string | null
                 </div>
               </SidebarHeader>
 
-              <div className="p-3">
+              <div className="p-3 flex gap-2">
                 <Button
                   onClick={() => {
                     setEditingId(null);
                     setEditorOpen(true);
                   }}
-                  className="w-full justify-start gap-2 bg-indigo-600 text-white hover:bg-indigo-700 transition-colors"
+                  className="flex-1 justify-center gap-2 bg-indigo-600 text-white hover:bg-indigo-700 transition-colors"
                   size="sm"
                 >
                   <Plus className="h-4 w-4" />
                   {t("newAbs")}
+                </Button>
+                <input
+                  type="file"
+                  accept=".spec"
+                  className="hidden"
+                  ref={fileInputRef}
+                  onChange={handleFileUpload}
+                />
+                <Button
+                  onClick={() => fileInputRef.current?.click()}
+                  variant="outline"
+                  className="flex-none gap-2 border-indigo-200 text-indigo-700 hover:bg-indigo-50"
+                  size="sm"
+                  title="Upload .spec"
+                >
+                  <Upload className="h-4 w-4" />
                 </Button>
               </div>
               <Separator className="opacity-60" />
@@ -9375,7 +9659,7 @@ interface EventConditionEditorProps {
   onChange: (condition: AbstractEventCondition | undefined) => void;
   getStatesForAbstraction: (
     abstractionName?: string,
-    scope?: "self" | "target"
+    scope?: Scope | undefined
   ) => { value: string; name: string; label: string }[];
 }
 
@@ -9390,6 +9674,7 @@ export const EventConditionEditor: React.FC<EventConditionEditorProps> = ({
 }) => {
   const updateCondition = (updates: Partial<AbstractEventCondition>) => {
     const newCondition: AbstractEventCondition = {
+      ...condition,
       entityScope: condition?.entityScope ?? Scope.Self,
       operator: condition?.operator ?? BooleanOperator.MoreOrEqual,
       valueMode: condition?.valueMode ?? ValueMode.Literal,
@@ -9465,10 +9750,12 @@ export const EventConditionEditor: React.FC<EventConditionEditorProps> = ({
                     — Не выбрано —
                   </SelectItem>
                   {getStatesForAbstraction(
-                    condition.entityScope === "target"
-                      ? (effectiveTargetAbstraction ??
-                          currentAbstractionName)
-                      : currentAbstractionName,
+                    condition.entityScope === "board"
+                      ? "Board"
+                      : condition.entityScope === "target"
+                        ? (effectiveTargetAbstraction ??
+                            currentAbstractionName)
+                        : currentAbstractionName,
                     condition.entityScope,
                   ).map((s) => (
                     <SelectItem key={s.value} value={s.value}>
@@ -9561,7 +9848,7 @@ export const EventConditionEditor: React.FC<EventConditionEditorProps> = ({
                         key={"condition-value-" + scope}
                         value={scope}
                       >
-                        {scope === Scope.Self ? "Self" : "Target"}
+                        {scope === Scope.Self ? "Self" : scope === Scope.Target ? "Target" : "Board"}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -9585,11 +9872,13 @@ export const EventConditionEditor: React.FC<EventConditionEditorProps> = ({
                       — Не выбрано —
                     </SelectItem>
                     {getStatesForAbstraction(
-                      condition.valueStateScope === "target"
-                        ? (effectiveTargetAbstraction ??
-                            currentAbstractionName)
-                        : currentAbstractionName,
-                      condition.valueStateScope || "self",
+                      condition.valueStateScope === "board"
+                        ? "Board"
+                        : condition.valueStateScope === "target"
+                          ? (effectiveTargetAbstraction ??
+                              currentAbstractionName)
+                          : currentAbstractionName,
+                      condition.valueStateScope || Scope.Self,
                     ).map((s) => (
                       <SelectItem key={s.value} value={s.value}>
                         {s.label}
@@ -9696,7 +9985,7 @@ export const EventEditor: React.FC<EventEditorProps> = ({
 
   const getStatesForAbstraction = (
     abstractionName?: string,
-    scope?: "self" | "target",
+    scope?: Scope | undefined,
   ) => {
     if (!abstractionName) return [];
     let statesList: AbstractState[] = [];
@@ -9741,9 +10030,55 @@ export const EventEditor: React.FC<EventEditorProps> = ({
     return state?.type ?? null;
   };
 
-  const targetAbstractionValue = event.targetAbstractionName ?? SELF_VALUE;
-  const effectiveTargetAbstraction =
-    targetAbstractionValue === SELF_VALUE ? undefined : targetAbstractionValue;
+  const inferredTarget = React.useMemo(() => {
+    const targetStateRefs: string[] = []; // Can be ID or Name
+    if (event.condition?.entityScope === Scope.Target) {
+      if (event.condition.stateId) targetStateRefs.push(event.condition.stateId);
+      // fallback if the parser only put it in a name field
+      else if ((event.condition as any).stateName) targetStateRefs.push((event.condition as any).stateName);
+    }
+    if (event.condition?.valueMode === ValueMode.State && event.condition.valueStateScope === Scope.Target) {
+      if (event.condition.valueStateId) targetStateRefs.push(event.condition.valueStateId);
+    }
+    event.effects.forEach(eff => {
+      if (eff.targetStateScope === Scope.Target) {
+        if (eff.targetStateId) targetStateRefs.push(eff.targetStateId);
+        else if (eff.targetStateName) targetStateRefs.push(eff.targetStateName);
+      }
+      if (eff.valueMode === ValueMode.State && eff.valueStateScope === Scope.Target) {
+        if (eff.valueStateId) targetStateRefs.push(eff.valueStateId);
+        else if (eff.valueStateName) targetStateRefs.push(eff.valueStateName);
+      }
+    });
+    
+    if (targetStateRefs.length === 0) return null;
+    const counts: Record<string, number> = {};
+    for (const stateRef of targetStateRefs) {
+      for (const abs of abstractions) {
+        if (abs.states.some(s => s.id === stateRef || s.name === stateRef)) {
+          counts[abs.name] = (counts[abs.name] || 0) + 1;
+        }
+      }
+    }
+    let maxAbs = null;
+    let maxCount = 0;
+    for (const [absName, count] of Object.entries(counts)) {
+      if (count > maxCount) {
+        maxCount = count;
+        maxAbs = absName;
+      }
+    }
+    return maxAbs;
+  }, [event, abstractions]);
+
+  const targetAbstractionValue = event.targetAbstractionName ?? inferredTarget ?? SELF_VALUE;
+  const effectiveTargetAbstraction = targetAbstractionValue === SELF_VALUE ? undefined : targetAbstractionValue;
+
+  React.useEffect(() => {
+    if (inferredTarget && !event.targetAbstractionName && event.targetAbstractionName !== inferredTarget) {
+      onChange({ targetAbstractionName: inferredTarget });
+    }
+  }, [inferredTarget, event.targetAbstractionName, onChange]);
 
   const eventTitle = event.name?.trim() ? event.name : "Новое событие";
 
@@ -9851,8 +10186,11 @@ export const EventEditor: React.FC<EventEditorProps> = ({
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value={Scope.Self}>Self</SelectItem>
-                        <SelectItem value={Scope.Target}>Target</SelectItem>
+                        {Object.values(Scope).map((scope) => (
+                          <SelectItem key={scope} value={scope}>
+                            {scope === Scope.Self ? "Self" : scope === Scope.Target ? "Target" : "Board"}
+                          </SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                   </div>
@@ -9932,7 +10270,7 @@ export const EventEditor: React.FC<EventEditorProps> = ({
 ## packages\frontend\src\features\abstractions\components\event-effect-item.tsx
 
 ```tsx
-import React from "react";
+import React, { useMemo } from "react";
 import { Label } from '@/shared/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
 import { Input } from '@/shared/ui/input';
@@ -9954,7 +10292,7 @@ interface EventEffectItemProps {
   removeEffect: (id: string) => void;
   getStatesForAbstraction: (
     abstractionName?: string,
-    scope?: "self" | "target"
+    scope?: Scope | undefined
   ) => { value: string; name: string; label: string }[];
   getStateType: (
     abstractionName: string | undefined,
@@ -9973,19 +10311,37 @@ export const EventEffectItem: React.FC<EventEffectItemProps> = ({
   getStatesForAbstraction,
   getStateType,
 }) => {
-  const statesForAbstraction = getStatesForAbstraction(
-    effect.targetStateScope === "target"
-      ? (effectiveTargetAbstraction ?? currentAbstractionName)
-      : currentAbstractionName,
-    effect.targetStateScope ?? "self"
-  );
+  const statesForAbstraction = useMemo(() => {
+    return getStatesForAbstraction(
+      effect.targetStateScope === "board"
+        ? "Board"
+        : effect.targetStateScope === "target"
+          ? effectiveTargetAbstraction ?? currentAbstractionName
+          : currentAbstractionName,
+      effect.targetStateScope
+    );
+  }, [
+    effect.targetStateScope,
+    effectiveTargetAbstraction,
+    currentAbstractionName,
+    getStatesForAbstraction,
+  ]);
 
-  const statesForValue = getStatesForAbstraction(
-    effect.valueStateScope === "target"
-      ? (effectiveTargetAbstraction ?? currentAbstractionName)
-      : currentAbstractionName,
-    effect.valueStateScope || "self"
-  );
+  const statesForValue = useMemo(() => {
+    return getStatesForAbstraction(
+      effect.valueStateScope === "board"
+        ? "Board"
+        : effect.valueStateScope === "target"
+          ? effectiveTargetAbstraction ?? currentAbstractionName
+          : currentAbstractionName,
+      effect.valueStateScope
+    );
+  }, [
+    effect.valueStateScope,
+    effectiveTargetAbstraction,
+    currentAbstractionName,
+    getStatesForAbstraction,
+  ]);
 
   const stateType = getStateType(
     effectiveTargetAbstraction,
@@ -10010,7 +10366,7 @@ export const EventEffectItem: React.FC<EventEffectItemProps> = ({
             <SelectContent>
               {Object.values(Scope).map((scope) => (
                 <SelectItem key={"target" + scope} value={scope}>
-                  {scope === Scope.Self ? "Self" : "Target"}
+                  {scope === Scope.Self ? "Self" : scope === Scope.Target ? "Target" : "Board"}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -10153,7 +10509,7 @@ export const EventEffectItem: React.FC<EventEffectItemProps> = ({
               <SelectContent className="w-full">
                 {Object.values(Scope).map((scope) => (
                   <SelectItem key={"value" + scope} value={scope}>
-                    {scope === Scope.Self ? "Self" : "Target"}
+                    {scope === Scope.Self ? "Self" : scope === Scope.Target ? "Target" : "Board"}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -10209,7 +10565,7 @@ export const EventEffectItem: React.FC<EventEffectItemProps> = ({
                 <SelectContent>
                   {Object.values(Scope).map((scope) => (
                     <SelectItem key={scope} value={scope}>
-                      {scope === Scope.Self ? "Self" : "Target"}
+                      {scope === Scope.Self ? "Self" : scope === Scope.Target ? "Target" : "Board"}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -10395,6 +10751,38 @@ export const EventList: React.FC<EventListProps> = ({
         ))}
       </CardContent>
     </Card>
+  );
+};
+```
+
+
+## packages\frontend\src\features\abstractions\components\spec-code-viewer.tsx
+
+```tsx
+import React from "react";
+import { EntityAbstraction } from "../types";
+import { generateSpecFromAbstraction } from "../services/spec-generator";
+
+
+interface SpecCodeViewerProps {
+  abstraction: EntityAbstraction;
+}
+
+export const SpecCodeViewer: React.FC<SpecCodeViewerProps> = ({ abstraction }) => {
+  const specCode = React.useMemo(() => generateSpecFromAbstraction(abstraction), [abstraction]);
+
+  return (
+    <div className="absolute top-0 right-full mr-4 w-80 sm:w-96 bg-neutral-900 text-neutral-100 rounded-lg shadow-xl border border-neutral-700 overflow-hidden z-50 flex flex-col text-left">
+      <div className="bg-neutral-800 text-neutral-300 text-xs font-semibold px-3 py-1.5 border-b border-neutral-700 flex justify-between items-center">
+        <span>Spec Format</span>
+        <span className="text-[10px] bg-neutral-700 px-1.5 py-0.5 rounded">{abstraction.name}.spec</span>
+      </div>
+      <div className="max-h-96 p-3 overflow-auto">
+        <pre className="text-[10px] font-mono whitespace-pre leading-relaxed text-left">
+          {specCode}
+        </pre>
+      </div>
+    </div>
   );
 };
 ```
@@ -10626,6 +11014,7 @@ interface CreateEdgeParams {
   edgeSubtype?: string;
   operator?: Operator; // Добавляем оператор для стилизации ребра
   probabilityValue?: number; // Добавили поддержку вероятности
+  [key: string]: any; // Дополнительные параметры
 }
 
 export const createEdge = ({
@@ -10635,6 +11024,7 @@ export const createEdge = ({
   edgeSubtype = "default",
   operator,
   probabilityValue,
+  ...rest
 }: CreateEdgeParams) => {
   return {
     id: nanoid(),
@@ -10655,6 +11045,7 @@ export const createEdge = ({
       positionHandlers: [],
       toBeDeleted: false,
       ...(probabilityValue !== undefined ? { probabilityValue } : {}),
+      ...rest,
     },
   };
 };
@@ -10738,6 +11129,7 @@ export const createSourceNode = (
   entityNodeId: string,
   name: string,
   sourceId: string,
+  distributionType: string = "temporal"
 ) => ({
   id: sourceId,
   type: "sourceNode",
@@ -10752,7 +11144,7 @@ export const createSourceNode = (
     name: name,
     label: name,
     generationRate: 1,
-    distributionType: "temporal",
+    distributionType,
     triggerEvent: "",
   },
 });
@@ -10794,6 +11186,69 @@ export const createConsumerNode = (
   data: {
     struct: StructType.Consumer,
     consumptionAmount: amount,
+  },
+});
+
+export const createEventNode = (
+  entityNodeId: string,
+  name: string,
+  id: string = nanoid(),
+) => ({
+  id,
+  type: "eventNode",
+  position: {
+    x: 200 + Math.random() * 50,
+    y: 150 + Math.random() * 50,
+  },
+  parentId: entityNodeId,
+  extent: "parent" as const,
+  data: {
+    struct: StructType.Event,
+    name,
+    label: name,
+    expanded: true,
+  },
+});
+
+export const createGateNode = (
+  entityNodeId: string,
+  name: string,
+  gateType: string = "deterministic",
+  id: string = nanoid(),
+) => ({
+  id,
+  type: "gateNode",
+  position: {
+    x: 200 + Math.random() * 50,
+    y: 150 + Math.random() * 50,
+  },
+  parentId: entityNodeId,
+  extent: "parent" as const,
+  data: {
+    struct: StructType.Gate,
+    name,
+    label: name,
+    gateType, // 'deterministic' or 'probabilistic'
+  },
+});
+
+export const createSpawnerNode = (
+  entityNodeId: string,
+  name: string = "Spawner",
+  id: string = nanoid(),
+) => ({
+  id,
+  type: "spawnerNode",
+  position: {
+    x: 200 + Math.random() * 50,
+    y: 150 + Math.random() * 50,
+  },
+  parentId: entityNodeId,
+  extent: "parent" as const,
+  data: {
+    struct: StructType.Spawner,
+    name,
+    label: name,
   },
 });
 ```
@@ -10846,7 +11301,11 @@ export const createReferenceNode = ({
   const refNodeId = nanoid();
 
   if (stateScope === "self") {
-    const stateIdCorr = stateId ? stateId : stateNodes.find((n) => n.data.name === stateName)?.data?.abstractStateId;
+    const cleanStateName = stateName?.replace(/^Self\./, '');
+    let stateIdCorr = stateId;
+    if (!stateIdCorr || !stateIdMap[stateIdCorr]) {
+      stateIdCorr = stateNodes.find((n) => n.data.name === cleanStateName)?.data?.abstractStateId;
+    }
     console.log("Creating reference node with self scope:", {
       stateIdMap,
       stateId,
@@ -10854,38 +11313,38 @@ export const createReferenceNode = ({
       stateIdCorr,
     });
     if (!stateIdCorr || !stateIdMap[stateIdCorr]) {
-      return null;
+      console.warn(`Local state ${stateName} not found, falling back to pending reference`);
+      // Fallback to pending reference (acts like target scope)
+    } else {
+      const targetPoolId = stateIdMap[stateIdCorr];
+
+      const targetPoolNode = stateNodes.find(
+        (n) => n.id === targetPoolId,
+      );
+
+      if (targetPoolNode) {
+        return {
+          referenceNode: {
+            id: refNodeId,
+            type: "referenceNode",
+            position: {
+              x: 250 + Math.random() * 50,
+              y: 150 + Math.random() * 50,
+            },
+            parentId: entityNodeId,
+            extent: "parent" as const,
+            data: {
+              targetNodeId: targetPoolId,
+              targetNodeName: targetPoolNode.data.name,
+              label: targetPoolNode.data.label,
+              name: `ref_${stateScope}.${targetPoolNode.data.name}`,
+              pending: false,
+            },
+          } as Node,
+        };
+      }
     }
 
-    const targetPoolId = stateIdMap[stateIdCorr];
-
-    const targetPoolNode = stateNodes.find(
-      (n) => n.id === targetPoolId,
-    );
-
-    if (!targetPoolNode) {
-      return null;
-    }
-
-    return {
-      referenceNode: {
-        id: refNodeId,
-        type: "referenceNode",
-        position: {
-          x: 250 + Math.random() * 50,
-          y: 150 + Math.random() * 50,
-        },
-        parentId: entityNodeId,
-        extent: "parent" as const,
-        data: {
-          targetNodeId: targetPoolId,
-          targetNodeName: targetPoolNode.data.name,
-          label: targetPoolNode.data.label,
-          name: `ref_SELF.${targetPoolNode.data.name}`,
-          pending: false,
-        },
-      } as Node,
-    };
   }
 
   const referenceNode: Node = {
@@ -10946,6 +11405,7 @@ export const useAbstractionInstantiation = () => {
   const addNodes = useStore((state) => state.addNodes);
   const addEdge = useStore((state) => state.addEdge);
   const updateNodeData = useStore((state) => state.updateNodeData);
+  const addParameter = useStore((state) => state.addParameter);
 
   const { screenToFlowPosition } =
     useReactFlow();
@@ -11004,14 +11464,18 @@ export const useAbstractionInstantiation = () => {
             stateNodes,
             stateIdMap,
             builder,
+            abstractions,
+            currentAbstractionName: abstraction.name,
           });
         }
 
         const graph = builder.build();
 
         addNodes(graph.nodes);
-
         graph.edges.forEach(addEdge);
+        if (graph.parameters) {
+          graph.parameters.forEach(addParameter);
+        }
 
         if (
           graph.pendingReferences.length > 0
@@ -11026,6 +11490,7 @@ export const useAbstractionInstantiation = () => {
         abstractions,
         addNodes,
         addEdge,
+        addParameter,
         updateNodeData,
         screenToFlowPosition,
       ],
@@ -11042,48 +11507,72 @@ export const useAbstractionInstantiation = () => {
 
 ```ts
 import { nanoid } from "nanoid/non-secure";
-
-import { createReferenceNode } from "../factories/reference-node.factory";
-import { createSourceNode, createTriggerNode } from "../factories/node-factories";
-import { createEdge } from "../factories/edge.factory";
-
-import { operatorStrategies } from "./event-operator-strategies";
 import { AbstractEvent } from "../types";
-import { StructType } from '@tula/shared-types';
+import { EdgeBlock, EdgeSubtype, Scope, BoundParameter, Operator } from "@tula/shared-types";
 import { GraphInstantiationBuilder } from "./graph-instantiation-builder";
-import { EdgeBlock, EdgeSubtype, Scope } from '@tula/shared-types';
+import {
+  createSourceNode,
+  createTriggerNode,
+  createGateNode,
+  createConsumerNode,
+  createEventNode,
+} from "../factories/node-factories";
+import { createEdge } from "../factories/edge.factory";
+import { createReferenceNode } from "../factories/reference-node.factory";
+import { createSpawnerNode } from "../factories/node-factories";
+import { EntityAbstraction } from "../types";
+
 
 interface BuildEventGraphParams {
   event: AbstractEvent;
   entityNodeId: string;
-  stateNodes: {
-    id: string;
-    type: string;
-    position: {
-      x: number;
-      y: number;
-    };
-    parentId: string;
-    extent: "parent";
-    data: {
-      struct: StructType;
-      name: string;
-      label: string;
-      type: "list" | "int" | "enum";
-      range?: [number, number];
-      enumValues?: string[];
-      listType?: string;
-      maxItems?: number;
-      initialValue: number;
-      value: number;
-      sendAmount?: number;
-      const: boolean;
-      abstractStateId: string;
-      concreteTargetPoolId: null;
-    };
-  }[];
-  stateIdMap?: Record<string, string>;
-  builder?: GraphInstantiationBuilder;
+  stateNodes: any[];
+  stateIdMap: Record<string, string>;
+  builder: GraphInstantiationBuilder;
+  abstractions?: EntityAbstraction[];
+  currentAbstractionName?: string;
+}
+
+/**
+ * Определяет имя абстракции-владельца состояния.
+ * Порядок поиска:
+ * 1. Если scope === "board" → "Board"
+ * 2. Если scope === "target" → event.targetAbstractionName
+ * 3. Если scope === "self" и состояние найдено среди локальных → undefined (обрабатывается как self)
+ * 4. Fallback: ищем по всем абстракциям, кто владеет состоянием с данным id или именем
+ */
+function resolveExpectedAbstraction(
+  stateScope: string,
+  stateId: string | undefined,
+  stateName: string | undefined,
+  eventTargetAbstractionName: string | undefined,
+  stateNodes: any[],
+  abstractions: EntityAbstraction[],
+  currentAbstractionName?: string,
+): string | undefined {
+  if (stateScope === "board") return "Board";
+  if (stateScope === "target") {
+    // If the event explicitly specifies a target abstraction, use it; otherwise fall back to lookup
+    return eventTargetAbstractionName ?? undefined;
+  }
+
+  // scope === "self": check if the state actually belongs to the current abstraction
+  const cleanName = stateName?.replace(/^Self\./, '');
+  const foundLocally = stateNodes.some(
+    (n) => n.data.name === cleanName || n.data.abstractStateId === stateId
+  );
+  if (foundLocally) return currentAbstractionName; // genuinely local
+
+  // State not found locally — find which abstraction owns it by id or name
+  for (const abs of abstractions) {
+    const match = abs.states.some(
+      (s) => s.id === stateId || s.name === stateId || s.name === cleanName
+    );
+    if (match) return abs.name;
+  }
+
+  // Last resort: use event target if set
+  return eventTargetAbstractionName;
 }
 
 export const buildEventGraph = ({
@@ -11092,254 +11581,448 @@ export const buildEventGraph = ({
   stateNodes,
   stateIdMap,
   builder,
+  abstractions = [],
+  currentAbstractionName,
 }: BuildEventGraphParams) => {
-  // Если у события нет эффектов, нам нечего строить
   if (!event.effects || event.effects.length === 0 || !builder) {
     return;
   }
 
-  // 1. Создаем Главный Source Node (стартер всего события)
+  // 1. Создаем Event Node (контейнер)
+  const eventNodeId = nanoid();
+  const eventNode = createEventNode(entityNodeId, event.name, eventNodeId);
+  builder.addNode(eventNode);
+
+  // 2. Создаем Главный Source (стартер события) внутри контейнера
   const mainSourceId = nanoid();
-  const mainSourceNode = createSourceNode(
-    entityNodeId,
-    event.name,
-    mainSourceId
-  );
-
+  const mainSourceNode = createSourceNode(eventNodeId, "Start", mainSourceId, "deterministic");
   builder.addNode(mainSourceNode);
+
+  let currentTriggerSourceId = mainSourceId;
+
+  // Helper to find state name by id
+  const getStateName = (id?: string) => {
+    if (!id) return undefined;
+    for (const a of abstractions ?? []) {
+      const s = a.states.find(st => st.id === id);
+      if (s) return s.name;
+    }
+    return undefined;
+  };
+
+  // 3. Обработка условия события (Requires)
+  let conditionalProps = {};
+  if (event.condition) {
+    let conditionStr = "";
+    const leftParamId = nanoid();
+    const leftParamName = `param_cond_${event.condition.stateId || "left"}`;
+    
+    if (event.condition.stateId) {
+      let condLeftTargetPoolId = event.condition.stateId;
+      if (event.condition.entityScope === 'self' && stateIdMap[event.condition.stateId]) {
+        condLeftTargetPoolId = stateIdMap[event.condition.stateId];
+      } else {
+        // Create a reference node for external scope (or fallback)
+        const condLeftRef = createReferenceNode({
+          entityNodeId: eventNodeId,
+          sourceId: mainSourceId,
+          operator: '+',
+          stateScope: event.condition.entityScope ?? 'target',
+          stateId: event.condition.stateId,
+          stateName: getStateName(event.condition.stateId),
+          expectedAbstractionName: resolveExpectedAbstraction(
+            event.condition.entityScope ?? 'target',
+            event.condition.stateId,
+            undefined,
+            event.targetAbstractionName,
+            stateNodes,
+            abstractions ?? [],
+            currentAbstractionName
+          ),
+          stateNodes,
+          stateIdMap: stateIdMap ?? {}
+        });
+        if (condLeftRef) {
+          builder.addNode(condLeftRef.referenceNode);
+          if (condLeftRef.pendingReference) builder.addPendingReference(condLeftRef.pendingReference);
+          condLeftTargetPoolId = condLeftRef.referenceNode.id;
+        }
+      }
+
+      builder.addParameter({
+        id: leftParamId,
+        name: leftParamName,
+        scope: "local",
+        nodeId: entityNodeId,
+        type: "bound",
+        targetPoolId: condLeftTargetPoolId,
+      });
+    }
+
+    if (event.condition.valueMode === "literal") {
+      conditionStr = `${leftParamName} ${event.condition.operator} ${event.condition.literalValue}`;
+    } else if (event.condition.valueMode === "state" && event.condition.valueStateId) {
+      const rightParamId = nanoid();
+      const rightParamName = `param_cond_val_${event.condition.valueStateId}`;
+
+      let condRightTargetPoolId = event.condition.valueStateId;
+      if (event.condition.valueStateScope === 'self' && stateIdMap[event.condition.valueStateId]) {
+        condRightTargetPoolId = stateIdMap[event.condition.valueStateId];
+      } else {
+        const condRightRef = createReferenceNode({
+          entityNodeId: eventNodeId,
+          sourceId: mainSourceId,
+          operator: '+',
+          stateScope: event.condition.valueStateScope ?? 'target',
+          stateId: event.condition.valueStateId,
+          stateName: getStateName(event.condition.valueStateId),
+          expectedAbstractionName: resolveExpectedAbstraction(
+            event.condition.valueStateScope ?? 'target',
+            event.condition.valueStateId,
+            undefined,
+            event.targetAbstractionName,
+            stateNodes,
+            abstractions ?? [],
+            currentAbstractionName
+          ),
+          stateNodes,
+          stateIdMap: stateIdMap ?? {}
+        });
+        if (condRightRef) {
+          builder.addNode(condRightRef.referenceNode);
+          if (condRightRef.pendingReference) builder.addPendingReference(condRightRef.pendingReference);
+          condRightTargetPoolId = condRightRef.referenceNode.id;
+        }
+      }
+
+      builder.addParameter({
+        id: rightParamId,
+        name: rightParamName,
+        scope: "local",
+        nodeId: entityNodeId, 
+        type: "bound",
+        targetPoolId: condRightTargetPoolId,
+      });
+      conditionStr = `${leftParamName} ${event.condition.operator} ${rightParamName}`;
+    }
+
+    conditionalProps = {
+      edgeSubtype: EdgeSubtype.Conditional,
+      conditionMode: "custom",
+      conditionValue: conditionStr,
+    };
+  }
+
+  // 4. Если есть вероятностные эффекты, нужен Probabilistic Gate
+  const hasProbabilistic = event.effects.some((e) => e.probabilistic);
+  let probGateId: string | null = null;
+  
+  if (hasProbabilistic || event.effects.length > 1) {
+    probGateId = nanoid();
+    const probGate = createGateNode(
+      eventNodeId,
+      "Effects Split",
+      hasProbabilistic ? "probabilistic" : "deterministic",
+      probGateId
+    );
+    builder.addNode(probGate);
+
+    builder.addEdge(
+      createEdge({
+        source: currentTriggerSourceId,
+        target: probGateId,
+        edgeBlock: EdgeBlock.Trigger,
+        edgeSubtype: EdgeSubtype.Default,
+        ...conditionalProps
+      })
+    );
+    currentTriggerSourceId = probGateId;
+    conditionalProps = {}; // Condition applied
+  }
+
+  // 5. Обработка каждого эффекта
   event.effects.forEach((effect, index) => {
-    console.log(`Processing effect ${index + 1} for event "${event.name}":`, { effect });
-    // Уникальный идентификатор триггера для связки Trigger Node -> Effect Source Node
-    const effectTriggerEventName = `${effect.targetStateScope}.${effect.targetStateName} ${effect.operator} ${effect.valueMode === "literal" ? effect.literalValue : `${effect.valueStateScope ?? Scope.Self}.${effect.valueStateName}`}`;
+    let operator = effect.operator || "+";
+    let isSpawn = operator === "add" || operator === "spawn";
+    
+    // Fallback: If operator is '+' but the target state is a List, it should be treated as a spawn
+    if (operator === "+" && effect.targetStateScope === "self") {
+      const cleanStateName = effect.targetStateName?.replace(/^Self\./, '');
+      const stateNode = stateNodes.find(n => n.data.name === cleanStateName);
+      if (stateNode?.data?.listType || stateNode?.data?.type === "list") {
+        isSpawn = true;
+      }
+    }
 
-    //--- Создаем id для всех узлов субграфа
-    const triggerNodeId = nanoid();
+    // For spawn effects, we still create an Effect Source Node for generality
     const effectSourceId = nanoid();
+    const triggerNodeId = nanoid();
+    const triggerNodeName = effect.targetStateName 
+      ? `Trigger: ${effect.targetStateName} ${operator}` 
+      : `Trigger: Effect ${index}`;
 
-    // --- А) Создаем Trigger Node ---
+    // A. Создаем Trigger Node
     const triggerNode = createTriggerNode(
-      entityNodeId,
-      `Trigger: ${effectTriggerEventName}`,
-      effectSourceId,
+      eventNodeId,
+      triggerNodeName,
+      effectSourceId, // Always point to Effect Source Node
       triggerNodeId
     );
     builder.addNode(triggerNode);
 
-    // --- Б) Соединяем Главный Source с Trigger Node ---
-    const triggerEdgeSubtype = effect.probabilistic ? EdgeSubtype.Probabilistic : EdgeSubtype.Default;
+    // B. Проводим ребро от Gate/Main Source к Trigger Node
     builder.addEdge(
       createEdge({
-        source: mainSourceId,
+        source: currentTriggerSourceId,
         target: triggerNodeId,
         edgeBlock: EdgeBlock.Trigger,
-        edgeSubtype: triggerEdgeSubtype,
-        probabilityValue: effect.probabilistic ? effect.probability : undefined,
+        edgeSubtype: effect.probabilistic ? EdgeSubtype.Probabilistic : EdgeSubtype.Default,
+        probabilityValue: effect.probabilistic ? effect.probability : (hasProbabilistic ? 1 : undefined),
+        ...conditionalProps
       })
     );
-
-    // --- В) Создаем Source Node конкретно для этого эффекта ---
     
-    const effectSourceNode = createSourceNode(
-      entityNodeId,
-      effectTriggerEventName,
-      effectSourceId,
-    );
+    if (Object.keys(conditionalProps).length > 0) {
+      conditionalProps = {}; // Clear so it's not applied to subsequent effects
+    }
+
+    // Fallback logic moved up
+
+    // C. Создаем Effect Source Node (для общности - у каждого эффекта есть свой Source)
+    const effectSourceNode = createSourceNode(eventNodeId, `Effect ${index + 1} Source`, effectSourceId, "deterministic");
     builder.addNode(effectSourceNode);
 
-    // --- Г) Строим логику применения эффекта к Reference Node пулов ---
-    const operator = effect.operator ?? "+";
-
+    // D. Создаем Reference Node для целевого пула (Target)
     const targetResult = createReferenceNode({
-      entityNodeId,
-      sourceId: effectSourceId, // ВАЖНО: используем source конкретного эффекта
+      entityNodeId: eventNodeId,
+      sourceId: effectSourceId,
       operator: operator as "+" | "-",
       stateScope: effect.targetStateScope ?? "self",
       stateId: effect.targetStateId,
       stateName: effect.targetStateName,
-      expectedAbstractionName: event.targetAbstractionName,
+      expectedAbstractionName: resolveExpectedAbstraction(
+        effect.targetStateScope ?? "self",
+        effect.targetStateId,
+        effect.targetStateName,
+        event.targetAbstractionName,
+        stateNodes,
+        abstractions ?? [],
+        currentAbstractionName,
+      ),
       stateNodes,
       stateIdMap: stateIdMap ?? {},
     });
 
     if (!targetResult) {
-      return; // Цель не найдена, пропускаем этот эффект
+      console.warn(`Skipping effect ${index} due to null targetResult for scope ${effect.targetStateScope}`, effect);
+      return;
+    }
+    builder.addNode(targetResult.referenceNode);
+    if (targetResult.pendingReference) {
+      builder.addPendingReference(targetResult.pendingReference);
     }
 
-    const {
-      referenceNode: targetReferenceNode,
-      pendingReference: targetPendingReference,
-    } = targetResult;
+    // E. Подготовка параметров ресурсного ребра
+    let resourceEdgeProps: any = {};
+    if (effect.valueMode === "literal") {
+      resourceEdgeProps.value = effect.literalValue?.toString();
+    } else if (effect.valueMode === "state" && effect.valueStateId) {
+      const paramId = nanoid();
+      
+      let valueTargetPoolId = effect.valueStateId;
+      if (effect.valueStateScope === "self") {
+        const cleanValueName = effect.valueStateName?.replace(/^Self\./, '');
+        let corrId = effect.valueStateId;
+        if (!corrId || !stateIdMap[corrId]) {
+          corrId = stateNodes.find(n => n.data.name === cleanValueName)?.data?.abstractStateId;
+        }
+        if (corrId && stateIdMap[corrId]) {
+          valueTargetPoolId = stateIdMap[corrId];
+        }
+      } else {
+        // Для внешних пулов создадим Reference Node, чтобы параметр мог на него ссылаться
+        const valueRefResult = createReferenceNode({
+          entityNodeId: eventNodeId,
+          sourceId: effectSourceId,
+          operator: '+',
+          stateScope: effect.valueStateScope ?? 'target',
+          stateId: effect.valueStateId,
+          stateName: effect.valueStateName,
+          expectedAbstractionName: effect.valueStateScope === "board" ? "Board" : event.targetAbstractionName,
+          stateNodes,
+          stateIdMap: stateIdMap ?? {}
+        });
+        if (valueRefResult) {
+          builder.addNode(valueRefResult.referenceNode);
+          if (valueRefResult.pendingReference) builder.addPendingReference(valueRefResult.pendingReference);
+          valueTargetPoolId = valueRefResult.referenceNode.id;
+        }
+      }
 
-    builder.addNode(targetReferenceNode);
-
-    if (targetPendingReference) {
-      builder.addPendingReference(targetPendingReference);
+      const paramNameStr = effect.valueStateScope === "target" ? `Target_${effect.valueStateName}` : effect.valueStateName;
+      
+      const param: BoundParameter = {
+        id: paramId,
+        name: `param_${paramNameStr?.replace(/\./g, '_') || effect.valueStateId}`,
+        scope: "local",
+        nodeId: entityNodeId, 
+        type: "bound",
+        targetPoolId: valueTargetPoolId,
+      };
+      builder.addParameter(param);
+      
+      resourceEdgeProps.value = param.name; 
     }
 
-    builder.addEdge(
-      createEdge({
-        source: effectSourceId, // ВАЖНО: используем source конкретного эффекта
-        target: targetReferenceNode.id,
-        edgeBlock: operator === "+" ? "resource" : "trigger",
-        operator,
-      })
-    );
+    // F. Построение цепочки эффекта
+    if (operator === "-" || operator === "+") {
+      if (operator === "-") {
+        const actionNodeId = nanoid();
+        const actionNode = createConsumerNode(eventNodeId, 1);
+        actionNode.id = actionNodeId;
+        builder.addNode(actionNode);
 
-    let valueResult = null;
-    if (effect.valueMode === "state") {
-      console.log("Creating value reference node for effect:", { effect });
-      valueResult = createReferenceNode({
-        entityNodeId,
-        sourceId: effectSourceId, // ВАЖНО: используем source конкретного эффекта
-        operator: operator as "+" | "-",
-        stateScope: effect.valueStateScope ?? "self",
-        stateId: effect.valueStateId,
-        stateName: effect.valueStateName,
-        expectedAbstractionName: event.targetAbstractionName,
-        stateNodes,
-        stateIdMap: stateIdMap ?? {},
-      });
+        // Trigger Edge от Effect Source к Reference Node
+        builder.addEdge(
+          createEdge({
+            source: effectSourceId,
+            target: targetResult.referenceNode.id,
+            edgeBlock: EdgeBlock.Trigger,
+          })
+        );
+
+        // Resource Edge от Reference Node к Consumer
+        builder.addEdge(
+          createEdge({
+            source: targetResult.referenceNode.id,
+            target: actionNodeId,
+            edgeBlock: EdgeBlock.Resource,
+            ...resourceEdgeProps,
+          })
+        );
+      } else {
+        // Для += : Effect Source -> Reference Node
+        builder.addEdge(
+          createEdge({
+            source: effectSourceId,
+            target: targetResult.referenceNode.id,
+            edgeBlock: EdgeBlock.Resource,
+            ...resourceEdgeProps,
+          })
+        );
+      }
+    } else if (isSpawn) {
+      // Для add/spawn генерируем узел Spawner
+      const spawnerId = nanoid();
+      const spawnerNode = createSpawnerNode(eventNodeId, "Spawner", spawnerId);
+      builder.addNode(spawnerNode);
+
+      // Trigger Edge: Effect Source -> Spawner
+      builder.addEdge(
+        createEdge({
+          source: effectSourceId,
+          target: spawnerId,
+          edgeBlock: EdgeBlock.Trigger,
+        })
+      );
+
+      // Resource Edge: Value -> Spawner (если передаем ID абстракции из пула Hand)
+      if (resourceEdgeProps.value) {
+        const paramName = resourceEdgeProps.value;
+        const boundParam = builder.getParameters().find((p): p is BoundParameter => p.name === paramName && p.type === "bound");
+        if (boundParam && boundParam.targetPoolId) {
+          builder.addEdge(
+            createEdge({
+              source: boundParam.targetPoolId,
+              target: spawnerId, // Resource edge goes to Spawner
+              edgeBlock: EdgeBlock.Resource,
+              value: 1
+            })
+          );
+        }
+      }
+
+      // Spawner -> Board (Target)
+      builder.addEdge(
+        createEdge({
+          source: spawnerId, // Spawner produces the resource
+          target: targetResult.referenceNode.id,
+          edgeBlock: EdgeBlock.Resource,
+          value: 1
+        })
+      );
     }
-
-    const strategy = operatorStrategies[operator as "+" | "-"];
-
-    strategy({
-      effect,
-      entityNodeId,
-      sourceNode: effectSourceNode, // ВАЖНО: передаем source конкретного эффекта для модификаторов
-      sourceId: effectSourceId,
-      targetReferenceNode,
-      valueResult,
-      builder,
-    });
   });
 };
 ```
 
 
-## packages\frontend\src\features\abstractions\services\event-operator-strategies.ts
+## packages\frontend\src\features\abstractions\services\build-hidden-abstraction.ts
 
 ```ts
-import { createEdge } from "../factories/edge.factory";
-import { createConsumerNode } from "../factories/node-factories";
-import { Node } from "@xyflow/react";
-import { AbstractEventEffect } from "../types";
-import { CreateReferenceNodeResult } from "../types/instantiation.types";
+import { nanoid } from "nanoid/non-secure";
+import { EntityAbstraction } from "../types";
 import { GraphInstantiationBuilder } from "./graph-instantiation-builder";
+import {
+  createEntityNode,
+  createStateIdMap,
+  createStateNodes,
+} from "../factories/node-factories";
+import { buildEventGraph } from "./build-event-graph";
 
-interface PositiveEffectParams {
-  effect: AbstractEventEffect;
-  sourceNode: Node<{ generationRate?: number; [key: string]: unknown }>;
-  sourceId: string;
-  valueResult: CreateReferenceNodeResult | null;
-  builder: GraphInstantiationBuilder;
-}
+export const buildHiddenAbstraction = (
+  abstractionId: string,
+  abstractions: EntityAbstraction[],
+  ownerId?: string,
+) => {
+  const abstraction = abstractions.find((a) => a.id === abstractionId);
+  if (!abstraction) return null;
 
-interface NegativeEffectParams {
-  effect: AbstractEventEffect;
-  entityNodeId: string;
-  targetReferenceNode: Node;
-  valueResult: CreateReferenceNodeResult | null;
-  builder: GraphInstantiationBuilder;
-}
+  const builder = new GraphInstantiationBuilder();
+  const entityNodeId = nanoid();
 
-const handlePositiveEffect = ({
-  effect,
-  sourceNode,
-  sourceId,
-  valueResult,
-  builder,
-}: PositiveEffectParams) => {
-  if (effect.literalValue) {
-    sourceNode.data.generationRate =
-      effect.literalValue;
-
-    return;
-  }
-
-  if (!valueResult) {
-    return;
-  }
-
-  const {
-    referenceNode,
-    pendingReference,
-  } = valueResult;
-
-  builder.addNode(referenceNode);
-
-  if (pendingReference) {
-    builder.addPendingReference(
-      pendingReference,
-    );
-  }
-
-  builder.addEdge(
-    createEdge({
-      source: referenceNode.id,
-      target: sourceId,
-      edgeBlock: "resource",
-      edgeSubtype: "modifier",
-    }),
-  );
-};
-
-const handleNegativeEffect = ({
-  effect,
-  entityNodeId,
-  targetReferenceNode,
-  valueResult,
-  builder,
-}: NegativeEffectParams) => {
-  const consumerNode = createConsumerNode(
+  const entityNode = createEntityNode(
+    abstraction,
     entityNodeId,
-    effect.literalValue ?? 1,
+    { x: 0, y: 0 }
   );
+  
+  // Make entity hidden, and assign ownerId if provided
+  (entityNode as any).hidden = true;
+  if (ownerId) {
+    (entityNode.data as any).ownerId = ownerId;
+  }
+  
+  const stateNodes = createStateNodes(abstraction, entityNodeId);
+  const stateIdMap = createStateIdMap(abstraction, stateNodes);
 
-  builder.addNode(consumerNode);
+  builder.addNode(entityNode);
+  builder.addNodes(stateNodes.map(n => ({ ...n, hidden: true })));
 
-  builder.addEdge(
-    createEdge({
-      source: targetReferenceNode.id,
-      target: consumerNode.id,
-      edgeBlock: "resource",
-    }),
-  );
-
-  if (effect.literalValue) {
-    return;
+  for (const event of abstraction.events) {
+    buildEventGraph({
+      event,
+      entityNodeId,
+      stateNodes,
+      stateIdMap,
+      builder,
+      abstractions,
+      currentAbstractionName: abstraction.name,
+    });
   }
 
-  if (!valueResult) {
-    return;
-  }
-
-  const {
-    referenceNode,
-    pendingReference,
-  } = valueResult;
-
-  builder.addNode(referenceNode);
-
-  if (pendingReference) {
-    builder.addPendingReference(
-      pendingReference,
-    );
-  }
-
-  builder.addEdge(
-    createEdge({
-      source: referenceNode.id,
-      target: consumerNode.id,
-      edgeBlock: "resource",
-      edgeSubtype: "modifier",
-    }),
-  );
-};
-
-export const operatorStrategies = {
-  "+": handlePositiveEffect,
-  "-": handleNegativeEffect,
+  const graph = builder.build();
+  
+  // Mark all nodes generated by builder as hidden
+  const hiddenNodes = graph.nodes.map(n => ({ ...n, hidden: true }));
+  
+  return {
+    nodes: hiddenNodes,
+    edges: graph.edges,
+    parameters: graph.parameters,
+    pendingReferences: graph.pendingReferences,
+    entityNodeId,
+  };
 };
 ```
 
@@ -11349,11 +12032,13 @@ export const operatorStrategies = {
 ```ts
 import { Edge, Node } from "@xyflow/react";
 import { PendingReference } from "../types/instantiation.types";
+import { Parameter } from "@tula/shared-types";
 
 export class GraphInstantiationBuilder {
   private nodes: Node[] = [];
   private edges: Edge[] = [];
   private pendingReferences: PendingReference[] = [];
+  private parameters: Parameter[] = [];
 
   addNode(node: Node) {
     this.nodes.push(node);
@@ -11367,6 +12052,14 @@ export class GraphInstantiationBuilder {
     this.edges.push(edge);
   }
 
+  addParameter(param: Parameter) {
+    this.parameters.push(param);
+  }
+
+  getParameters(): Parameter[] {
+    return this.parameters;
+  }
+
   addPendingReference(ref: PendingReference) {
     this.pendingReferences.push(ref);
   }
@@ -11376,7 +12069,696 @@ export class GraphInstantiationBuilder {
       nodes: this.nodes,
       edges: this.edges,
       pendingReferences: this.pendingReferences,
+      parameters: this.parameters,
     };
+  }
+}
+```
+
+
+## packages\frontend\src\features\abstractions\services\spec-generator.ts
+
+```ts
+import { EntityAbstraction, AbstractState, AbstractEvent } from '../types';
+import { AbstractStateType, BooleanOperator, Operator, Scope, ValueMode } from '@tula/shared-types';
+
+export function generateSpecFromAbstraction(abstraction: EntityAbstraction): string {
+  let spec = `Entity ${abstraction.name} {\n`;
+
+  if (abstraction.states.length > 0) {
+    spec += `  State {\n`;
+    for (const state of abstraction.states) {
+      spec += `    ${state.name}: `;
+      if (state.type === AbstractStateType.Int) {
+        if (state.range) {
+          spec += `Int[${state.range[0]}, ${state.range[1]}]\n`;
+        } else {
+          spec += `Int\n`;
+        }
+      } else if (state.type === AbstractStateType.Enum && state.enumValues) {
+        spec += `Enum(${state.enumValues.join(', ')})\n`;
+      } else if (state.type === AbstractStateType.List && state.listType) {
+        spec += `List<${state.listType}>\n`;
+      } else {
+        spec += `Int\n`; // fallback
+      }
+    }
+    spec += `  }\n`;
+  }
+
+  for (const event of abstraction.events) {
+    spec += `  Event ${event.name} {\n`;
+    if (event.targetAbstractionName) {
+      spec += `    Target: ${event.targetAbstractionName}\n`;
+    }
+    
+    if (event.condition) {
+      const scope = event.condition.entityScope === Scope.Target ? 'Target' : 'Self';
+      const opMap: Record<string, string> = {
+        [BooleanOperator.Equal]: '==',
+        [BooleanOperator.NotEqual]: '!=',
+        [BooleanOperator.Less]: '<',
+        [BooleanOperator.LessOrEqual]: '<=',
+        [BooleanOperator.More]: '>',
+        [BooleanOperator.MoreOrEqual]: '>='
+      };
+      const op = opMap[event.condition.operator] || '==';
+      
+      let rhs = '';
+      if (event.condition.valueMode === ValueMode.Literal) {
+        rhs = String(event.condition.literalValue);
+      } else {
+        const rhsScope = event.condition.valueStateScope === Scope.Target ? 'Target' : 'Self';
+        rhs = `${rhsScope}.${event.condition.valueStateId}`;
+      }
+      spec += `    Requires: ${scope}.${event.condition.stateId} ${op} ${rhs}\n`;
+    }
+
+    let effectIndex = 1;
+    for (const effect of event.effects) {
+      const targetScope = effect.targetStateScope === Scope.Target ? 'Target' : 'Self';
+      
+      const opMap: Record<string, string> = {
+        [Operator.Plus]: '+=',
+        [Operator.Minus]: '-=',
+        [Operator.Set]: '=',
+      };
+      const op = opMap[effect.operator] || '=';
+      
+      let rhs = '';
+      if (effect.valueMode === ValueMode.Literal) {
+        rhs = String(effect.literalValue);
+      } else {
+        const rhsScope = effect.valueStateScope === Scope.Target ? 'Target' : 'Self';
+        rhs = `${rhsScope}.${effect.valueStateName || effect.valueStateId}`;
+      }
+
+      const expression = `${targetScope}.${effect.targetStateName || effect.targetStateId} ${op} ${rhs}`;
+      
+      if (effect.probabilistic) {
+        spec += `    Effect ${effectIndex}: P[${expression}] = ${effect.probability ?? 1.0}\n`;
+      } else {
+        spec += `    Effect ${effectIndex}: ${expression}\n`;
+      }
+      
+      effectIndex++;
+    }
+    
+    spec += `  }\n`;
+  }
+
+  spec += `}`;
+  return spec;
+}
+```
+
+
+## packages\frontend\src\features\abstractions\services\spec-lexer.ts
+
+```ts
+export enum TokenType {
+  Keyword,
+  Identifier,
+  Number,
+  Symbol,
+  EOF
+}
+
+export interface Token {
+  type: TokenType;
+  value: string;
+  line: number;
+  column: number;
+}
+
+const KEYWORDS = new Set([
+  'Entity', 'State', 'Event', 'Rule',
+  'Requires', 'Effect', 'Target', 'When',
+  'Enum', 'Int', 'List'
+]);
+
+const SYMBOLS = [
+  '+=', '-=', '*=', '/=', '>=', '<=', '==', '!=', '->',
+  '{', '}', '(', ')', '[', ']', ':', '.', '=', '>', '<', '∧', '∨', ',', '+', '-', '*', '/'
+];
+
+export class SpecLexer {
+  private input: string;
+  private position: number = 0;
+  private line: number = 1;
+  private column: number = 1;
+
+  constructor(input: string) {
+    this.input = input;
+  }
+
+  public tokenize(): Token[] {
+    const tokens: Token[] = [];
+    let token = this.nextToken();
+    while (token.type !== TokenType.EOF) {
+      tokens.push(token);
+      token = this.nextToken();
+    }
+    tokens.push(token); // Push EOF
+    return tokens;
+  }
+
+  private nextToken(): Token {
+    this.skipWhitespace();
+
+    if (this.position >= this.input.length) {
+      return this.createToken(TokenType.EOF, '');
+    }
+
+    const char = this.input[this.position];
+
+    // Numbers
+    if (/[0-9]/.test(char)) {
+      return this.readNumber();
+    }
+
+    // Identifiers and Keywords
+    if (/[A-Za-z_]/.test(char)) {
+      return this.readIdentifier();
+    }
+
+    // Symbols (multi-char first)
+    for (const sym of SYMBOLS) {
+      if (this.input.startsWith(sym, this.position)) {
+        const token = this.createToken(TokenType.Symbol, sym);
+        this.advance(sym.length);
+        return token;
+      }
+    }
+
+    throw new Error(`Unexpected character '${char}' at line ${this.line}, column ${this.column}`);
+  }
+
+  private readNumber(): Token {
+    const startCol = this.column;
+    let value = '';
+    while (this.position < this.input.length && /[0-9\.]/.test(this.input[this.position])) {
+      value += this.input[this.position];
+      this.advance(1);
+    }
+    return { type: TokenType.Number, value, line: this.line, column: startCol };
+  }
+
+  private readIdentifier(): Token {
+    const startCol = this.column;
+    let value = '';
+    while (this.position < this.input.length && /[A-Za-z0-9_]/.test(this.input[this.position])) {
+      value += this.input[this.position];
+      this.advance(1);
+    }
+
+    const type = KEYWORDS.has(value) ? TokenType.Keyword : TokenType.Identifier;
+    return { type, value, line: this.line, column: startCol };
+  }
+
+  private skipWhitespace(): void {
+    while (this.position < this.input.length) {
+      const char = this.input[this.position];
+      if (char === ' ' || char === '\t' || char === '\r') {
+        this.advance(1);
+      } else if (char === '\n') {
+        this.position++;
+        this.line++;
+        this.column = 1;
+      } else if (char === '/' && this.input[this.position + 1] === '/') {
+        // Skip comment line
+        while (this.position < this.input.length && this.input[this.position] !== '\n') {
+          this.advance(1);
+        }
+      } else {
+        break;
+      }
+    }
+  }
+
+  private advance(count: number): void {
+    this.position += count;
+    this.column += count;
+  }
+
+  private createToken(type: TokenType, value: string): Token {
+    return { type, value, line: this.line, column: this.column };
+  }
+}
+```
+
+
+## packages\frontend\src\features\abstractions\services\spec-parser.ts
+
+```ts
+import { nanoid } from 'nanoid/non-secure';
+import { AbstractState, AbstractEvent, AbstractEventEffect, AbstractEventCondition, EntityAbstraction } from '../types';
+import { SpecLexer, Token, TokenType } from './spec-lexer';
+import { AbstractStateType, BooleanOperator, Operator, Scope, ValueMode } from '@tula/shared-types';
+
+export class SpecParser {
+  private tokens: Token[];
+  private position: number = 0;
+
+  constructor(tokens: Token[]) {
+    this.tokens = tokens;
+  }
+
+  public parse(): EntityAbstraction[] {
+    const abstractions: EntityAbstraction[] = [];
+    while (!this.isAtEnd()) {
+      const token = this.peek();
+      if (token.type === TokenType.Keyword && token.value === 'Entity') {
+        abstractions.push(this.parseEntity());
+      } else if (token.type === TokenType.Keyword && token.value === 'Rule') {
+        // Skip rule for now or parse it into a global rules entity
+        this.parseRule(abstractions);
+      } else {
+        this.advance(); // Skip unexpected top-level tokens
+      }
+    }
+    this.postProcess(abstractions);
+    return abstractions;
+  }
+
+  private postProcess(abstractions: EntityAbstraction[]) {
+    for (const abs of abstractions) {
+      for (const ev of abs.events) {
+        // Find implicit target abstraction if not explicitly set
+        if (!ev.targetAbstractionName) {
+          const targetRefs: string[] = [];
+          if (ev.condition?.entityScope === Scope.Target && ev.condition.stateId) {
+            targetRefs.push(ev.condition.stateId);
+          }
+          if (ev.condition?.valueMode === ValueMode.State && ev.condition.valueStateScope === Scope.Target && ev.condition.valueStateId) {
+            targetRefs.push(ev.condition.valueStateId);
+          }
+          ev.effects.forEach(eff => {
+            if (eff.targetStateScope === Scope.Target && eff.targetStateId) targetRefs.push(eff.targetStateId);
+            if (eff.valueMode === ValueMode.State && eff.valueStateScope === Scope.Target && eff.valueStateId) targetRefs.push(eff.valueStateId);
+          });
+          
+          for (const ref of targetRefs) {
+            const foundAbs = abstractions.find(a => a.states.some(s => s.name === ref || s.id === ref));
+            if (foundAbs) {
+              ev.targetAbstractionName = foundAbs.name;
+              break;
+            }
+          }
+        }
+
+        // Helper to resolve state name to ID
+        const resolveState = (stateNameOrId: string | undefined, scope: Scope) => {
+          if (!stateNameOrId) return stateNameOrId;
+          let targetAbs = abs;
+          if (scope === Scope.Target && ev.targetAbstractionName) {
+            targetAbs = abstractions.find(a => a.name === ev.targetAbstractionName) || abs;
+          } else if (scope === Scope.Target) {
+            targetAbs = abstractions.find(a => a.states.some(s => s.name === stateNameOrId)) || abs;
+          }
+          const state = targetAbs.states.find(s => s.name === stateNameOrId || s.id === stateNameOrId);
+          return state ? state.id : stateNameOrId;
+        };
+
+        // Resolve condition state IDs
+        if (ev.condition) {
+          ev.condition.stateId = resolveState(ev.condition.stateId, ev.condition.entityScope ?? Scope.Self);
+          if (ev.condition.valueMode === ValueMode.State) {
+            ev.condition.valueStateId = resolveState(ev.condition.valueStateId, ev.condition.valueStateScope ?? Scope.Self);
+          }
+        }
+
+        // Resolve effect state IDs
+        for (const eff of ev.effects) {
+          eff.targetStateId = resolveState(eff.targetStateId, eff.targetStateScope ?? Scope.Self);
+          if (eff.valueMode === ValueMode.State) {
+            eff.valueStateId = resolveState(eff.valueStateId, eff.valueStateScope ?? Scope.Self);
+          }
+        }
+      }
+    }
+  }
+
+  private parseEntity(): EntityAbstraction {
+    this.consume(TokenType.Keyword, 'Entity');
+    const name = this.consume(TokenType.Identifier).value;
+    this.consume(TokenType.Symbol, '{');
+
+    const states: AbstractState[] = [];
+    const events: AbstractEvent[] = [];
+
+    while (!this.check(TokenType.Symbol, '}')) {
+      const token = this.peek();
+      if (token.type === TokenType.Keyword && token.value === 'State') {
+        states.push(...this.parseStateBlock());
+      } else if (token.type === TokenType.Keyword && token.value === 'Event') {
+        events.push(this.parseEventBlock());
+      } else {
+        this.advance(); // Fallback
+      }
+    }
+
+    this.consume(TokenType.Symbol, '}');
+
+    return {
+      id: nanoid(),
+      name,
+      description: `Parsed from .spec`,
+      states,
+      events,
+      createdAt: Date.now(),
+      updatedAt: Date.now()
+    };
+  }
+
+  private parseStateBlock(): AbstractState[] {
+    this.consume(TokenType.Keyword, 'State');
+    this.consume(TokenType.Symbol, '{');
+    const states: AbstractState[] = [];
+
+    while (!this.check(TokenType.Symbol, '}')) {
+      const name = this.consume(TokenType.Identifier).value;
+      this.consume(TokenType.Symbol, ':');
+      
+      const typeStr = this.consume(TokenType.Keyword).value;
+      
+      let type: AbstractStateType = AbstractStateType.Int;
+      let range: [number, number] | undefined;
+      let enumValues: string[] | undefined;
+      let listType: string | undefined;
+
+      if (typeStr === 'Int') {
+        type = AbstractStateType.Int;
+        if (this.match(TokenType.Symbol, '[')) {
+          const min = parseFloat(this.consume(TokenType.Number).value);
+          this.consume(TokenType.Symbol, ',');
+          const max = parseFloat(this.consume(TokenType.Number).value);
+          this.consume(TokenType.Symbol, ']');
+          range = [min, max];
+        }
+      } else if (typeStr === 'Enum') {
+        type = AbstractStateType.Enum;
+        enumValues = [];
+        this.consume(TokenType.Symbol, '(');
+        while (!this.check(TokenType.Symbol, ')')) {
+          enumValues.push(this.consume(TokenType.Identifier).value);
+          if (this.match(TokenType.Symbol, ',')) {
+            continue;
+          }
+        }
+        this.consume(TokenType.Symbol, ')');
+      } else if (typeStr === 'List') {
+        type = AbstractStateType.List;
+        this.consume(TokenType.Symbol, '<');
+        listType = this.consume(TokenType.Identifier).value;
+        this.consume(TokenType.Symbol, '>');
+      }
+
+      states.push({
+        id: nanoid(),
+        name,
+        type,
+        range,
+        enumValues,
+        listType,
+        initialValue: range ? range[0] : 0,
+      });
+    }
+    this.consume(TokenType.Symbol, '}');
+    return states;
+  }
+
+  private parseEventBlock(): AbstractEvent {
+    this.consume(TokenType.Keyword, 'Event');
+    const name = this.consume(TokenType.Identifier).value;
+    this.consume(TokenType.Symbol, '{');
+
+    let condition: AbstractEventCondition | undefined;
+    const effects: AbstractEventEffect[] = [];
+    let targetAbstractionName: string | undefined;
+
+    while (!this.check(TokenType.Symbol, '}')) {
+      const token = this.peek();
+      if (token.type === TokenType.Keyword && token.value === 'Target') {
+        this.advance();
+        this.consume(TokenType.Symbol, ':');
+        targetAbstractionName = this.consume(TokenType.Identifier).value;
+      } else if (token.type === TokenType.Keyword && token.value === 'Requires') {
+        this.advance();
+        this.consume(TokenType.Symbol, ':');
+        condition = this.parseCondition();
+      } else if (token.type === TokenType.Keyword && token.value === 'Effect') {
+        this.advance();
+        if (this.peek().type === TokenType.Number) {
+          this.advance(); // consume optional number (e.g. 1, 2)
+        }
+        this.consume(TokenType.Symbol, ':');
+
+        const nextToken = this.peek();
+        if (nextToken.type === TokenType.Identifier && nextToken.value === 'P') {
+          this.advance(); // consume 'P'
+          this.consume(TokenType.Symbol, '[');
+          const effect = this.parseEffect(true);
+          this.consume(TokenType.Symbol, ']');
+          this.consume(TokenType.Symbol, '=');
+          const prob = parseFloat(this.consume(TokenType.Number).value);
+          effect.probabilistic = true;
+          effect.probability = prob;
+          effects.push(effect);
+        } else {
+          effects.push(this.parseEffect(false));
+        }
+      } else if (token.type === TokenType.Identifier && token.value === 'P') {
+        // Fallback for old probabilistic syntax without 'Effect N:'
+        this.advance();
+        this.consume(TokenType.Symbol, '[');
+        const effect = this.parseEffect(true);
+        this.consume(TokenType.Symbol, ']');
+        this.consume(TokenType.Symbol, '=');
+        const prob = parseFloat(this.consume(TokenType.Number).value);
+        effect.probabilistic = true;
+        effect.probability = prob;
+        effects.push(effect);
+      } else {
+        this.advance();
+      }
+    }
+    this.consume(TokenType.Symbol, '}');
+
+    return {
+      id: nanoid(),
+      name,
+      targetAbstractionName,
+      condition,
+      effects,
+    };
+  }
+
+  private parseCondition(): AbstractEventCondition {
+    // Basic parser for "Self.Mana >= 1" or "Target.Health < 5"
+    let entityScope = Scope.Self;
+    let stateName = this.consume(TokenType.Identifier).value;
+    
+    if (stateName === 'Self' || stateName === 'Target') {
+      entityScope = stateName === 'Target' ? Scope.Target : Scope.Self;
+      this.consume(TokenType.Symbol, '.');
+      stateName = this.consume(TokenType.Identifier).value;
+    } else if (stateName === 'Player') { // treat Player as external target abstraction
+      entityScope = Scope.Target;
+      this.consume(TokenType.Symbol, '.');
+      stateName = this.consume(TokenType.Identifier).value;
+    }
+
+    const opToken = this.advance();
+    let operator = BooleanOperator.Equal;
+    if (opToken.value === '>=') operator = BooleanOperator.MoreOrEqual;
+    else if (opToken.value === '<=') operator = BooleanOperator.LessOrEqual;
+    else if (opToken.value === '>') operator = BooleanOperator.More;
+    else if (opToken.value === '<') operator = BooleanOperator.Less;
+    else if (opToken.value === '==') operator = BooleanOperator.Equal;
+    else if (opToken.value === '!=') operator = BooleanOperator.NotEqual;
+
+    const valToken = this.peek();
+    let valueMode = ValueMode.Literal;
+    let literalValue = 0;
+    let valueStateScope = Scope.Self;
+    let valueStateName = '';
+
+    if (valToken.type === TokenType.Number) {
+      literalValue = parseFloat(this.advance().value);
+    } else {
+      valueMode = ValueMode.State;
+      let refName = this.consumeIdentifier();
+      if (refName === 'Self' || refName === 'Target') {
+        valueStateScope = refName === 'Target' ? Scope.Target : Scope.Self;
+        this.consume(TokenType.Symbol, '.');
+        valueStateName = this.consumeIdentifier();
+      } else {
+        valueStateName = refName;
+      }
+    }
+
+    return {
+      entityScope,
+      // For conditions stateId is supposed to be resolved later, we pass the name indirectly or resolve in graph builder
+      // we'll patch the AST later or use stateId as the name to be resolved
+      stateId: stateName, 
+      operator,
+      valueMode,
+      literalValue,
+      valueStateScope,
+      // valueStateId will hold the name for now
+      valueStateId: valueStateName,
+    };
+  }
+
+  private consumeIdentifier(): string {
+    const token = this.peek();
+    if (token.type === TokenType.Identifier || token.type === TokenType.Keyword) {
+      this.advance();
+      return token.value;
+    }
+    throw new Error(`Expected Identifier at line ${token.line}, but got ${TokenType[token.type]} (${token.value})`);
+  }
+
+  private parseEffect(isProbabilistic: boolean = false): AbstractEventEffect {
+    // E.g. Target.Health -= Self.Attack
+    // or Player.Mana = Min(...)
+    
+    let targetStateScope = Scope.Self;
+    let targetStateName = this.consumeIdentifier();
+
+    if (targetStateName === 'Self' || targetStateName === 'Target') {
+      targetStateScope = targetStateName === 'Target' ? Scope.Target : Scope.Self;
+      this.consume(TokenType.Symbol, '.');
+      targetStateName = this.consumeIdentifier();
+    } else if (targetStateName === 'Player') {
+      // Player is an external (target) abstraction, not self
+      targetStateScope = Scope.Target;
+      this.consume(TokenType.Symbol, '.');
+      targetStateName = this.consumeIdentifier();
+    } else if (targetStateName === 'Board' || targetStateName === 'Hand') {
+       targetStateScope = Scope.Self;
+       // Skip until we see an operator or closing bracket or another keyword
+       while(!this.isAtEnd()) {
+         const p = this.peek();
+         if (p.type === TokenType.Keyword || p.value === ']' || p.value === '}' || p.value === 'P') {
+           break;
+         }
+         this.advance();
+       }
+       return {
+         id: nanoid(),
+         targetStateScope,
+         targetStateName,
+         targetStateId: targetStateName,
+         operator: Operator.Set,
+         valueMode: ValueMode.Literal,
+         literalValue: 1
+       };
+    }
+
+    const opToken = this.advance();
+    let operator = Operator.Set;
+    if (opToken.value === '-=') operator = Operator.Minus;
+    else if (opToken.value === '+=') operator = Operator.Plus;
+    else if (opToken.value === '*=') operator = Operator.Set; // unsupported natively, fallback
+    else if (opToken.value === '=') operator = Operator.Set;
+
+    // RHS
+    const valToken = this.peek();
+    let valueMode = ValueMode.Literal;
+    let literalValue = 0;
+    let valueStateScope = Scope.Self;
+    let valueStateName = '';
+
+    if (valToken.type === TokenType.Number) {
+      literalValue = parseFloat(this.advance().value);
+    } else if (valToken.value === 'Min' || valToken.value === 'Max' || valToken.value === 'Rand') {
+      // Very basic function skip
+      this.advance();
+      this.consume(TokenType.Symbol, '(');
+      // skip until )
+      while(!this.check(TokenType.Symbol, ')')) this.advance();
+      this.consume(TokenType.Symbol, ')');
+      literalValue = 1; // placeholder
+    } else {
+      valueMode = ValueMode.State;
+      let refName = this.consumeIdentifier();
+      if (refName === 'Self' || refName === 'Target') {
+        valueStateScope = refName === 'Target' ? Scope.Target : Scope.Self;
+        this.consume(TokenType.Symbol, '.');
+        valueStateName = this.consumeIdentifier();
+      } else if (refName === 'Player') {
+        valueStateScope = Scope.Self;
+        this.consume(TokenType.Symbol, '.');
+        valueStateName = this.consumeIdentifier();
+      } else {
+        valueStateName = refName;
+      }
+    }
+
+    return {
+      id: nanoid(),
+      targetStateScope,
+      targetStateName,
+      targetStateId: targetStateName, // temporarily storing name in ID for late binding
+      operator,
+      valueMode,
+      literalValue,
+      valueStateScope,
+      valueStateName,
+      valueStateId: valueStateName,
+    };
+  }
+
+  private parseRule(abstractions: EntityAbstraction[]) {
+    this.consume(TokenType.Keyword, 'Rule');
+    const name = this.consume(TokenType.Identifier).value;
+    this.consume(TokenType.Symbol, '{');
+    // Just skip rules blocks for now
+    let openBrackets = 1;
+    while(openBrackets > 0 && !this.isAtEnd()) {
+      const t = this.advance();
+      if (t.value === '{') openBrackets++;
+      if (t.value === '}') openBrackets--;
+    }
+  }
+
+  private match(type: TokenType, value?: string): boolean {
+    if (this.check(type, value)) {
+      this.advance();
+      return true;
+    }
+    return false;
+  }
+
+  private check(type: TokenType, value?: string): boolean {
+    if (this.isAtEnd()) return false;
+    const token = this.peek();
+    if (token.type !== type) return false;
+    if (value !== undefined && token.value !== value) return false;
+    return true;
+  }
+
+  private consume(type: TokenType, value?: string): Token {
+    if (this.check(type, value)) {
+      return this.advance();
+    }
+    throw new Error(`Expected ${type} ${value ? `'${value}'` : ''} at line ${this.peek().line}`);
+  }
+
+  private peek(): Token {
+    return this.tokens[this.position];
+  }
+
+  private advance(): Token {
+    if (!this.isAtEnd()) this.position++;
+    return this.tokens[this.position - 1];
+  }
+
+  private isAtEnd(): boolean {
+    return this.peek().type === TokenType.EOF;
   }
 }
 ```
@@ -12961,6 +14343,7 @@ export const useGraphIO = () => {
       nodes: state.nodes,
       edges: state.edges,
       parameters: state.parameters,
+      abstractions: state.abstractions,
     };
 
     const jsonString = JSON.stringify(graphData, null, 2);
@@ -12985,10 +14368,20 @@ export const useGraphIO = () => {
 
         if (Array.isArray(data.nodes) && Array.isArray(data.edges)) {
           const state = useStore.getState();
-          state.setNodes(data.nodes);
+          const sortedNodes = [...data.nodes].sort((a: any, b: any) => {
+            if (!a.parentId && b.parentId) return -1;
+            if (a.parentId && !b.parentId) return 1;
+            if (a.parentId === b.id) return 1;
+            if (b.parentId === a.id) return -1;
+            return 0;
+          });
+          state.setNodes(sortedNodes);
           state.setEdges(data.edges);
           if (Array.isArray(data.parameters)) {
             state.setParameters(data.parameters);
+          }
+          if (Array.isArray(data.abstractions)) {
+            state.setAbstractions(data.abstractions);
           }
         } else {
           console.error("Invalid graph format: missing nodes or edges array");
@@ -13178,11 +14571,42 @@ export function useNodeDetailsPanel() {
 
   const handleChange = useCallback(
     (key: string, value: unknown) => {
-      if (nodeId) {
+      if (!nodeId || !node) return;
+
+      if (key.includes(".")) {
+        const parts = key.split(".");
+        const topKey = parts[0];
+        
+        const cloneAndSet = (obj: any, path: string[], val: any): any => {
+          if (path.length === 0) return val;
+          const currentKey = path[0];
+          const nextPath = path.slice(1);
+          
+          let cloned;
+          if (Array.isArray(obj)) {
+            cloned = [...obj];
+          } else if (typeof obj === 'object' && obj !== null) {
+            cloned = { ...obj };
+          } else {
+            cloned = isNaN(Number(currentKey)) ? {} : [];
+          }
+          
+          cloned[currentKey as keyof typeof cloned] = cloneAndSet(
+            obj?.[currentKey as keyof typeof obj], 
+            nextPath, 
+            val
+          );
+          
+          return cloned;
+        };
+
+        const updatedTopLevel = cloneAndSet(node.data[topKey], parts.slice(1), value);
+        updateNodeData(nodeId, { [topKey]: updatedTopLevel });
+      } else {
         updateNodeData(nodeId, { [key]: value });
       }
     },
-    [nodeId, updateNodeData]
+    [nodeId, node, updateNodeData]
   );
 
   return {
@@ -14083,17 +15507,9 @@ export const gateSchema: NodeFormSchema = {
       props: {
         options: [
           { value: "probabilistic", label: "Probabilistic" },
-          { value: "conditional", label: "Conditional" },
           { value: "deterministic", label: "Deterministic" },
         ],
       },
-    },
-    {
-      key: "condition",
-      label: "Condition",
-      type: "textarea",
-      conditional: (d) => d.gateType === "conditional",
-      defaultValue: "",
     },
   ],
 };
@@ -14707,6 +16123,7 @@ import { io, Socket } from "socket.io-client";
 import { edgeAnimationBus } from "@/features/edges/edge-animation-bus";
 import { TreeAnimator } from "@tula/simulation-engine";
 import { StepResult, TransferTreeNode } from "@tula/shared-types";
+import { buildHiddenAbstraction } from "@/features/abstractions/services/build-hidden-abstraction";
 
 const ANIMATION_DURATION = 1000;
 
@@ -14751,7 +16168,11 @@ export function useSimulation() {
 
   const getSocket = useCallback((): Socket => {
     if (!socketRef.current) {
-      const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:3001";
+      let defaultBackendUrl = "http://localhost:5000";
+      if (typeof window !== "undefined") {
+        defaultBackendUrl = `${window.location.protocol}//${window.location.hostname}:5000`;
+      }
+      const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || defaultBackendUrl;
       socketRef.current = io(`${backendUrl}/simulation`, {
         autoConnect: false,
         transports: ["websocket"],
@@ -14762,6 +16183,8 @@ export function useSimulation() {
 
   useEffect(() => {
     return () => {
+      runningRef.current = false;
+      setIsRunning(false);
       if (socketRef.current) {
         socketRef.current.disconnect();
         socketRef.current = null;
@@ -14892,6 +16315,8 @@ export function useSimulation() {
           },
 
           withdrawUnit: async (tree: TransferTreeNode) => {
+            if (tree.isTrigger) return; // Do not visually withdraw for triggers
+            
             // Decrement source node value visually
             const node = useStore.getState().nodes.find((n) => n.id === tree.sourceId);
             if (node && (node.type === "poolNode" || node.data?.struct === "pool")) {
@@ -14903,6 +16328,8 @@ export function useSimulation() {
           },
 
           depositUnit: async (tree: TransferTreeNode) => {
+            if (tree.isTrigger) return; // Do not visually deposit for triggers
+            
             // Increment target node value visually
             const node = useStore.getState().nodes.find((n) => n.id === tree.targetId);
             if (node && (node.type === "poolNode" || node.data?.struct === "pool")) {
@@ -15035,19 +16462,48 @@ export function useSimulation() {
     animatingRef.current = false;
     useStore.getState().setResolvedEdgeValues({});
     
-    const { nodes, updateNodesData } = useStore.getState();
-    const updates = nodes
+    const { nodes, edges, parameters, updateNodesData, setNodes, setEdges, setParameters, abstractions } = useStore.getState();
+    
+    const nonHiddenNodes = nodes.filter((n) => !n.data?.isHiddenInstance);
+    const nonHiddenNodeIds = new Set(nonHiddenNodes.map((n) => n.id));
+    const nonHiddenEdges = edges.filter((e) => nonHiddenNodeIds.has(e.source) && nonHiddenNodeIds.has(e.target));
+    const nonHiddenParameters = parameters.filter((p) => !(p as any).isHiddenInstance);
+
+    const finalNodes = [...nonHiddenNodes];
+    const finalEdges = [...nonHiddenEdges];
+    const finalParameters = [...nonHiddenParameters];
+    
+    const updates = finalNodes
       .map((node) => {
         const isPool = node.type === "poolNode" || node.data?.struct === "pool";
         const isDelay = node.type === "delayNode" || node.data?.struct === "delay";
         if (isPool) {
           const initial = Number(node.data?.initialValue) || 0;
+          let items: string[] | undefined = undefined;
+
+          if (node.data?.type === "list" && node.data?.listType && initial > 0) {
+            const listType = String(node.data.listType);
+            items = [];
+            for (let i = 0; i < initial; i++) {
+              const hiddenAbst = buildHiddenAbstraction(listType, abstractions);
+              if (hiddenAbst) {
+                items.push(hiddenAbst.entityNodeId);
+                hiddenAbst.nodes.forEach((n) => { n.data.isHiddenInstance = true; });
+                hiddenAbst.parameters?.forEach((p) => { (p as any).isHiddenInstance = true; });
+                finalNodes.push(...hiddenAbst.nodes);
+                finalEdges.push(...hiddenAbst.edges);
+                if (hiddenAbst.parameters) finalParameters.push(...hiddenAbst.parameters);
+              }
+            }
+          }
+
           return {
             nodeId: node.id,
             newData: {
               value: initial,
               label: String(initial),
               visualValue: undefined,
+              items: items,
             },
           };
         }
@@ -15065,7 +16521,13 @@ export function useSimulation() {
       })
       .filter((u): u is Exclude<typeof u, null> => u !== null);
 
-    updateNodesData(updates);
+    setNodes(finalNodes);
+    setEdges(finalEdges);
+    setParameters(finalParameters);
+    
+    setTimeout(() => {
+      useStore.getState().updateNodesData(updates);
+    }, 0);
   }, [stop]);
 
   return {
@@ -15084,10 +16546,8 @@ export function useSimulation() {
 
 ```ts
 // adapters/edge-dom.adapter.ts
-export const getEdgePathElement = (edgeId: string): SVGPathElement | null => {
-  return document.querySelector(
-    `.react-flow__edge[data-id="${edgeId}"] path`
-  );
+export const getEdgePathElements = (edgeId: string): SVGPathElement[] => {
+  return Array.from(document.querySelectorAll(`.react-flow__edge[data-id="${edgeId}"] .react-flow__edge-path`)) as SVGPathElement[];
 };
 
 export const getFlowElement = () => document.querySelector('.react-flow');
@@ -15211,12 +16671,7 @@ export const nodeConfig: Record<string, {
     color: "#fffbeb",
     icon: ArrowLeftRight,
   },
-  random: {
-    struct: StructType.Random,
-    style: "bg-pink-100 text-pink-800 hover:bg-pink-200 border border-pink-300 rounded-md shadow-sm",
-    color: "#fce7f3",
-    icon: Dices,
-  },
+
   delay: {
     struct: StructType.Delay,
     style: "bg-indigo-100 text-indigo-800 hover:bg-indigo-200 border border-indigo-300 rounded-md shadow-sm",
@@ -15264,6 +16719,12 @@ export const nodeConfig: Record<string, {
     style: "bg-rose-100 text-rose-800 hover:bg-rose-200 border border-rose-300 rounded-md shadow-sm",
     color: "#ffe4e6",
     icon: Sigma,
+  },
+  spawner: {
+    struct: StructType.Spawner,
+    style: "bg-fuchsia-100 text-fuchsia-800 hover:bg-fuchsia-200 border border-fuchsia-300 rounded-md shadow-sm",
+    color: "#fae8ff",
+    icon: Zap,
   },
 };
 
@@ -15386,6 +16847,7 @@ export const translations = {
   en: {
     eraser: "Eraser",
     select: "Select",
+    pan: "Pan",
     toggleCanvasMode: "Toggle canvas interaction mode",
     executeStep: "Execute simulation step",
     startContinuous: "Start continuous simulation",
@@ -15476,6 +16938,7 @@ export const translations = {
   ru: {
     eraser: "Ластик",
     select: "Выбор",
+    pan: "Прокрутка",
     toggleCanvasMode: "Переключить режим холста",
     executeStep: "Выполнить шаг симуляции",
     startContinuous: "Запустить непрерывную симуляцию",
@@ -19611,7 +21074,8 @@ function Tabs({
       data-slot="tabs"
       data-orientation={orientation}
       className={cn(
-        "group/tabs flex gap-2 data-horizontal:flex-col",
+        "group/tabs flex gap-2",
+        orientation === "horizontal" ? "flex-col" : "flex-row",
         className
       )}
       {...props}
@@ -20141,6 +21605,7 @@ export interface AbstractionSlice {
   updateAbstraction: (id: string, updates: Partial<EntityAbstraction>) => void;
   removeAbstraction: (id: string) => void;
   duplicateAbstraction: (id: string) => void;
+  setAbstractions: (abstractions: EntityAbstraction[]) => void;
 }
 
 export const createAbstractionSlice: StateCreator<AbstractionSlice> = (set, get) => ({
@@ -20196,6 +21661,10 @@ export const createAbstractionSlice: StateCreator<AbstractionSlice> = (set, get)
       abstractions: [...state.abstractions, copy],
     }));
   },
+
+  setAbstractions: (abstractions) => {
+    set({ abstractions });
+  },
 });
 ```
 
@@ -20217,6 +21686,9 @@ export interface CanvasSlice {
 
   setSimulationScreenToFlowPosition: (fn: ScreenToFlowPosition | null) => void;
   setSimulationAddNode: (fn: ((struct: StructType, pos: XYPosition) => void) | null) => void;
+
+  hoveredTriggerTargetId: string | null;
+  setHoveredTriggerTargetId: (id: string | null) => void;
 }
 
 export const createCanvasSlice: StateCreator<CanvasSlice> = (set) => ({
@@ -20225,6 +21697,9 @@ export const createCanvasSlice: StateCreator<CanvasSlice> = (set) => ({
 
   setSimulationScreenToFlowPosition: (fn) => set({ simulationScreenToFlowPosition: fn }),
   setSimulationAddNode: (fn) => set({ simulationAddNode: fn }),
+
+  hoveredTriggerTargetId: null,
+  setHoveredTriggerTargetId: (id) => set({ hoveredTriggerTargetId: id }),
 });
 ```
 
@@ -20452,6 +21927,7 @@ export interface NodeSlice {
   setTurnLimit: (val: number) => void;
   pendingTasks: any[];
   setPendingTasks: (tasks: any[]) => void;
+  expandParentBounds: (parentId: string, deltaX: number, deltaY: number) => void;
 }
 
 export const createNodeSlice: StateCreator<NodeSlice> = (set, get, api) => ({
@@ -20489,6 +21965,63 @@ export const createNodeSlice: StateCreator<NodeSlice> = (set, get, api) => ({
       const positionChanged = changes.some(c => c.type === 'position' && c.position);
       
       if (positionChanged) {
+        // Collision Resolution (AABB physics)
+        const draggingIds = new Set(
+          changes.filter(c => c.type === 'position' && (c as any).dragging).map(c => (c as any).id)
+        );
+
+        if (draggingIds.size > 0) {
+           let resolved = false;
+           let iterations = 0;
+           const maxIterations = 5; // prevent infinite loops
+
+           while (!resolved && iterations < maxIterations) {
+             resolved = true;
+             iterations++;
+
+             for (let i = 0; i < newNodes.length; i++) {
+               const nodeA = newNodes[i];
+               for (let j = 0; j < newNodes.length; j++) {
+                 if (i === j) continue;
+                 const nodeB = newNodes[j];
+
+                 // Only resolve collisions between nodes on the same hierarchical level
+                 if (nodeA.parentId !== nodeB.parentId) continue;
+
+                 const wA = nodeA.measured?.width ?? Number(nodeA.data?.width ?? 60);
+                 const hA = nodeA.measured?.height ?? Number(nodeA.data?.height ?? 60);
+                 const wB = nodeB.measured?.width ?? Number(nodeB.data?.width ?? 60);
+                 const hB = nodeB.measured?.height ?? Number(nodeB.data?.height ?? 60);
+
+                 const boxA = { l: nodeA.position.x, t: nodeA.position.y, r: nodeA.position.x + wA, b: nodeA.position.y + hA };
+                 const boxB = { l: nodeB.position.x, t: nodeB.position.y, r: nodeB.position.x + wB, b: nodeB.position.y + hB };
+
+                 const overlapX = Math.min(boxA.r, boxB.r) - Math.max(boxA.l, boxB.l);
+                 const overlapY = Math.min(boxA.b, boxB.b) - Math.max(boxA.t, boxB.t);
+
+                 if (overlapX > 0 && overlapY > 0) {
+                   resolved = false;
+                   if (overlapX < overlapY) {
+                     const dir = boxB.l < boxA.l ? -1 : 1;
+                     if (!draggingIds.has(nodeB.id)) {
+                       newNodes[j] = { ...nodeB, position: { ...nodeB.position, x: nodeB.position.x + overlapX * dir } };
+                     } else if (!draggingIds.has(nodeA.id)) {
+                       newNodes[i] = { ...nodeA, position: { ...nodeA.position, x: nodeA.position.x - overlapX * dir } };
+                     }
+                   } else {
+                     const dir = boxB.t < boxA.t ? -1 : 1;
+                     if (!draggingIds.has(nodeB.id)) {
+                       newNodes[j] = { ...nodeB, position: { ...nodeB.position, y: nodeB.position.y + overlapY * dir } };
+                     } else if (!draggingIds.has(nodeA.id)) {
+                       newNodes[i] = { ...nodeA, position: { ...nodeA.position, y: nodeA.position.y - overlapY * dir } };
+                     }
+                   }
+                 }
+               }
+             }
+           }
+        }
+
         const newEdges = recalculateEdgesOptimalHandles(newNodes, state.edges);
         if (newEdges !== state.edges) {
           return { nodes: newNodes, edges: newEdges };
@@ -20497,6 +22030,33 @@ export const createNodeSlice: StateCreator<NodeSlice> = (set, get, api) => ({
 
       return { nodes: newNodes };
     }),
+
+  expandParentBounds: (parentId, deltaX, deltaY) => {
+    set((state) => {
+      const newNodes = state.nodes.map(node => {
+        if (node.id === parentId) {
+          return {
+            ...node,
+            position: {
+              x: node.position.x + deltaX,
+              y: node.position.y + deltaY
+            }
+          };
+        }
+        if (node.parentId === parentId) {
+          return {
+            ...node,
+            position: {
+              x: node.position.x - deltaX,
+              y: node.position.y - deltaY
+            }
+          };
+        }
+        return node;
+      });
+      return { nodes: newNodes, edges: recalculateEdgesOptimalHandles(newNodes, state.edges) };
+    });
+  },
 
   deleteNode: (id) => {
     set((state) => ({
@@ -20527,8 +22087,15 @@ export const createNodeSlice: StateCreator<NodeSlice> = (set, get, api) => ({
             break;
           }
         }
+        
+        let nodeLevelUpdates: any = {};
+        if (syncedData.isHiddenInstance === false && node.hidden !== false) {
+          nodeLevelUpdates.hidden = false;
+          hasChanges = true;
+        }
+
         if (!hasChanges) return node;
-        return { ...node, data: { ...node.data, ...syncedData } };
+        return { ...node, ...nodeLevelUpdates, data: { ...node.data, ...syncedData } };
       }),
     }));
   },
@@ -20549,9 +22116,16 @@ export const createNodeSlice: StateCreator<NodeSlice> = (set, get, api) => ({
             break;
           }
         }
+        
+        let nodeLevelUpdates: any = {};
+        if (syncedData.isHiddenInstance === false && node.hidden !== false) {
+          nodeLevelUpdates.hidden = false;
+          hasChanges = true;
+        }
+
         if (!hasChanges) return node;
         changed = true;
-        return { ...node, data: { ...node.data, ...syncedData } };
+        return { ...node, ...nodeLevelUpdates, data: { ...node.data, ...syncedData } };
       });
       return changed ? { nodes: newNodes } : {};
     });
@@ -21711,19 +23285,19 @@ export const AnalyticsSidebar: React.FC = () => {
         nodeId: pool.id,
         name,
         type: 'reachability',
-        formula: `P>=1.0 [ F ${name} > 0 ]`
+        formula: `P>=1.0 [ F ${pool.id} > 0 ]`
       });
       generatedFormulas.push({
         nodeId: pool.id,
         name,
         type: 'depletion',
-        formula: `P>=1.0 [ F ${name} = 0 ]`
+        formula: `P>=1.0 [ F ${pool.id} = 0 ]`
       });
       generatedFormulas.push({
         nodeId: pool.id,
         name,
         type: 'overflow',
-        formula: `P>=1.0 [ F ${name} >= ${maxCap} ]`
+        formula: `P>=1.0 [ F ${pool.id} >= ${maxCap} ]`
       });
     });
 
@@ -22417,20 +23991,13 @@ export function Eraser() {
   const {
     width,
     height,
-    trailPoints,
-    isDrawing,
+    trailPointsRef,
+    isDrawingRef,
     handlePointerDown,
     handlePointerMove,
     handlePointerUp,
     resetTrail,
   } = useEraser();
-
-  const trailPointsRef = useRef(trailPoints);
-  const isDrawingRef = useRef(isDrawing);
-  useEffect(() => {
-    trailPointsRef.current = trailPoints;
-    isDrawingRef.current = isDrawing;
-  }, [trailPoints, isDrawing]);
 
   const { startAnimation } = useEraserRenderer(
     canvasRef,
@@ -22620,7 +24187,7 @@ export const ParametersPanel = () => {
   // To allow binding, we need to list all available pools
   const nodes = useStore((state) => state.nodes);
   const pools = nodes.filter(
-    (n) => (n.type === "poolNode" || (n.data as any)?.struct === "pool") && !n.data?.hidden
+    (n) => (n.type === "poolNode" || (n.data as any)?.struct === "pool" || n.type === "referenceNode") && !n.data?.hidden
   );
 
   const [openDropdowns, setOpenDropdowns] = useState(0);
@@ -22869,7 +24436,6 @@ export function Toolbar() {
       "consumer",
       "converter",
       "gate",
-      "random",
       "delay",
       "trigger",
       "end",
@@ -22985,14 +24551,14 @@ import {
 import { useLocale } from '@/shared/i18n/locale-context';
 
 interface UnifiedCanvasHudProps {
-  isEraserActive: boolean;
-  setIsEraserActive: (active: boolean) => void;
+  canvasMode: 'pan' | 'select' | 'eraser';
+  setCanvasMode: (mode: 'pan' | 'select' | 'eraser') => void;
   className?: string;
 }
 
 export const UnifiedCanvasHud = ({
-  isEraserActive,
-  setIsEraserActive,
+  canvasMode,
+  setCanvasMode,
   className,
 }: UnifiedCanvasHudProps) => {
   const { start, stop, step, reset, isRunning, isAnimating } = useSimulation();
@@ -23076,7 +24642,7 @@ export const UnifiedCanvasHud = ({
                 <Button
                   variant="ghost"
                   size="icon"
-                  onClick={() => applyLayout("LR")}
+                  onClick={() => applyLayout()}
                   className="h-8 w-8 rounded-full hover:bg-indigo-50 hover:text-indigo-600"
                 >
                   <Wand2 className="h-4 w-4" />
@@ -23090,26 +24656,34 @@ export const UnifiedCanvasHud = ({
             {/* Canvas Mode Toggle */}
             <Tooltip>
               <TooltipTrigger asChild>
-                <div className="flex items-center gap-2 ml-1">
-                  <Switch
-                    id="hud-canvas-mode"
-                    checked={isEraserActive}
-                    onCheckedChange={setIsEraserActive}
-                    className="data-[state=checked]:bg-red-500"
-                  />
-                  <Label htmlFor="hud-canvas-mode" className="flex items-center gap-1.5 cursor-pointer text-xs font-semibold text-neutral-700 select-none">
-                    {isEraserActive ? (
-                      <>
-                        <Eraser className="h-3.5 w-3.5 text-red-500 animate-pulse" />
-                        <span>{t("eraser")}</span>
-                      </>
-                    ) : (
-                      <>
-                        <MousePointerClick className="h-3.5 w-3.5 text-indigo-600" />
-                        <span>{t("select")}</span>
-                      </>
-                    )}
-                  </Label>
+                <div className="flex items-center gap-1 ml-2 bg-neutral-100 p-1 rounded-md">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className={cn("h-7 px-2 text-xs", canvasMode === 'pan' ? "bg-white shadow-sm text-indigo-700" : "text-neutral-500 hover:text-neutral-700")}
+                    onClick={() => setCanvasMode('pan')}
+                  >
+                    <MousePointerClick className="h-3.5 w-3.5 mr-1" />
+                    {t("pan")}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className={cn("h-7 px-2 text-xs", canvasMode === 'select' ? "bg-white shadow-sm text-amber-700" : "text-neutral-500 hover:text-neutral-700")}
+                    onClick={() => setCanvasMode('select')}
+                  >
+                    <div className="border border-dashed border-current h-3.5 w-3.5 mr-1 rounded-[2px]" />
+                    {t("select")}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className={cn("h-7 px-2 text-xs", canvasMode === 'eraser' ? "bg-white shadow-sm text-red-600 animate-pulse" : "text-neutral-500 hover:text-neutral-700")}
+                    onClick={() => setCanvasMode('eraser')}
+                  >
+                    <Eraser className="h-3.5 w-3.5 mr-1" />
+                    {t("eraser")}
+                  </Button>
                 </div>
               </TooltipTrigger>
               <TooltipContent side="bottom" className="text-xs">
@@ -23504,7 +25078,7 @@ export const VcsSidebar = ({ graphId }: { graphId?: string | null }) => {
 ```ts
 import { ErasableNode, ErasableEdge } from "@/shared/types/xyflow";
 import { polylineIntersectsRectangle, pathsIntersect } from "@/shared/utils/utils";
-import { getEdgePathElement } from "@/infrastructure/adapters/dom.adapter";
+import { getEdgePathElements } from "@/infrastructure/adapters/dom.adapter";
 
 type PathPoints = ([number, number] | [number, number, number])[];
 
@@ -23545,19 +25119,22 @@ export const useEraserIntersections = (
     });
   };
 
-  const collectEdgeIntersectionData = async (): Promise<IntersectionData[]> => {
+  const collectEdgeIntersectionData = (): IntersectionData[] => {
     const data: IntersectionData[] = [];
     for (const edge of edges) {
-      const path = getEdgePathElement(edge.id);
-      if (!path) continue;
-      const length = path.getTotalLength();
-      const steps = length / Math.max(10, length / sampleDistance);
-      const points: [number, number][] = [];
-      for (let i = 0; i <= length + steps; i += steps) {
-        const point = path.getPointAtLength(i);
-        points.push([point.x, point.y]);
+      const paths = getEdgePathElements(edge.id);
+      if (!paths || paths.length === 0) continue;
+      
+      const allPoints: [number, number][] = [];
+      for (const path of paths) {
+        const length = path.getTotalLength();
+        const steps = length / Math.max(10, length / sampleDistance);
+        for (let i = 0; i <= length + steps; i += steps) {
+          const point = path.getPointAtLength(Math.min(i, length));
+          allPoints.push([point.x, point.y]);
+        }
       }
-      data.push({ id: edge.id, type: edge.type, points });
+      data.push({ id: edge.id, type: edge.type, points: allPoints });
     }
     return data;
   };
@@ -23629,7 +25206,7 @@ export const useEraserIntersections = (
 ## packages\frontend\src\widgets\graph-canvas\hooks\eraser\use-eraser-renderer.ts
 
 ```ts
-import { useEffect, useRef, MutableRefObject } from "react";
+import { useEffect, useRef, MutableRefObject, useCallback } from "react";
 import getStroke from "perfect-freehand";
 
 type TimestampedPoint = {
@@ -23638,13 +25215,13 @@ type TimestampedPoint = {
 };
 
 const pathOptions = {
-  size: 10,
-  thinning: 0.5,
+  size: 24,
+  thinning: 0,
   smoothing: 0.5,
   streamline: 0.5,
   easing: (t: number) => t,
-  start: { taper: true },
-  end: { taper: 0 },
+  start: { taper: false, cap: true },
+  end: { taper: false, cap: true },
 };
 
 export const useEraserRenderer = (
@@ -23666,8 +25243,9 @@ export const useEraserRenderer = (
   }, [width, height, canvasRef]);
 
   const removeOldPoints = () => {
-    const now = Date.now();
-    trailPointsRef.current = trailPointsRef.current.filter((tp) => tp.timestamp > now - 100);
+    if (trailPointsRef.current.length > 40) {
+      trailPointsRef.current = trailPointsRef.current.slice(-40);
+    }
   };
 
   const drawTrail = () => {
@@ -23696,22 +25274,20 @@ export const useEraserRenderer = (
   const animate = () => {
     removeOldPoints();
     drawTrail();
-    if (isDrawingRef.current || trailPointsRef.current.length > 0) {
-      animationFrame.current = requestAnimationFrame(animate);
-    }
+    animationFrame.current = requestAnimationFrame(animate);
   };
 
-  const startAnimation = () => {
+  const startAnimation = useCallback(() => {
     if (animationFrame.current) cancelAnimationFrame(animationFrame.current);
     animate();
-  };
+  }, []);
 
-  const stopAnimation = () => {
+  const stopAnimation = useCallback(() => {
     if (animationFrame.current) {
       cancelAnimationFrame(animationFrame.current);
       animationFrame.current = 0;
     }
-  };
+  }, []);
 
   useEffect(() => {
     return () => stopAnimation();
@@ -23732,6 +25308,7 @@ import { useEraserIntersections, type IntersectionData } from "./use-eraser-inte
 
 type TimestampedPoint = {
   point: [number, number];
+  clientPoint: [number, number];
   timestamp: number;
 };
 
@@ -23759,42 +25336,46 @@ export const useEraser = () => {
   const isDrawing = useRef(false);
   const nodeIntersectionData = useRef<IntersectionData[]>([]);
   const edgeIntersectionData = useRef<IntersectionData[]>([]);
+  
+  const markedNodesRef = useRef<Set<string>>(new Set());
+  const markedEdgesRef = useRef<Set<string>>(new Set());
 
-  const updateDeletedFlags = useCallback(
-    (nodesToDeleteIds: Set<string>, edgesToDeleteIds: Set<string>) => {
-      setNodes((prev: ErasableNode[]) =>
-        prev.map((node) =>
-          nodesToDeleteIds.has(node.id)
-            ? { ...node, data: { ...node.data, toBeDeleted: true } }
-            : node,
-        ),
-      );
-      setEdges((prev: ErasableEdge[]) =>
-        prev.map((edge) =>
-          edgesToDeleteIds.has(edge.id)
-            ? { ...edge, data: { ...edge.data, toBeDeleted: true } }
-            : edge,
-        ),
-      );
-    },
-    [setNodes, setEdges],
-  );
+  const updateDeletedFlags = useCallback(() => {
+    setNodes((prev: ErasableNode[]) =>
+      prev.map((node) => ({
+        ...node,
+        data: { ...node.data, toBeDeleted: markedNodesRef.current.has(node.id) }
+      }))
+    );
+    setEdges((prev: ErasableEdge[]) =>
+      prev.map((edge) => ({
+        ...edge,
+        data: { ...edge.data, toBeDeleted: markedEdgesRef.current.has(edge.id) }
+      }))
+    );
+  }, [setNodes, setEdges]);
 
   const performDeletion = useCallback(() => {
-    const nodesToDelete = nodes.filter((node) => node.data.toBeDeleted);
-    const edgesToDelete = edges.filter((edge) => edge.data?.toBeDeleted);
+    const nodesToDelete = nodes.filter((node) => markedNodesRef.current.has(node.id));
+    const edgesToDelete = edges.filter((edge) => markedEdgesRef.current.has(edge.id));
     if (nodesToDelete.length || edgesToDelete.length) {
       deleteElements({ nodes: nodesToDelete, edges: edgesToDelete });
     }
   }, [nodes, edges, deleteElements]);
 
   const handlePointerDown = useCallback(
-    async (e: React.PointerEvent<HTMLCanvasElement>) => {
+    (e: React.PointerEvent<HTMLCanvasElement>) => {
       (e.target as HTMLCanvasElement).setPointerCapture(e.pointerId);
       isDrawing.current = true;
-      trailPoints.current = [{ point: [e.pageX, e.pageY], timestamp: Date.now() }];
+      markedNodesRef.current.clear();
+      markedEdgesRef.current.clear();
+      trailPoints.current = [{ 
+        point: [e.nativeEvent.offsetX, e.nativeEvent.offsetY], 
+        clientPoint: [e.clientX, e.clientY],
+        timestamp: Date.now() 
+      }];
       nodeIntersectionData.current = collectNodeIntersectionData();
-      edgeIntersectionData.current = await collectEdgeIntersectionData();
+      edgeIntersectionData.current = collectEdgeIntersectionData();
     },
     [collectNodeIntersectionData, collectEdgeIntersectionData],
   );
@@ -23802,23 +25383,60 @@ export const useEraser = () => {
   const handlePointerMove = useCallback(
     (e: React.PointerEvent) => {
       if (e.buttons !== 1) return;
-      trailPoints.current.push({ point: [e.pageX, e.pageY], timestamp: Date.now() });
-      const points = trailPoints.current.map((tp) => tp.point);
-      if (points.length < 2) return;
+      
+      const offsetX = e.nativeEvent.offsetX;
+      const offsetY = e.nativeEvent.offsetY;
+      
+      const lastPoint = trailPoints.current[trailPoints.current.length - 1];
+      if (lastPoint) {
+        const dx = offsetX - lastPoint.point[0];
+        const dy = offsetY - lastPoint.point[1];
+        if (dx * dx + dy * dy < 16) {
+          return;
+        }
+      }
 
-      const flowPoints = points.map(([x, y]) => {
-        const flowPos = screenToFlowPosition({ x, y });
+      trailPoints.current.push({ 
+        point: [offsetX, offsetY], 
+        clientPoint: [e.clientX, e.clientY],
+        timestamp: Date.now() 
+      });
+      
+      if (trailPoints.current.length < 2) return;
+
+      const flowPoints = trailPoints.current.map((tp) => {
+        const flowPos = screenToFlowPosition({ x: tp.clientPoint[0], y: tp.clientPoint[1] });
         return [flowPos.x, flowPos.y] as [number, number];
       });
 
-      const intersectingNodes = findIntersectingNodes(flowPoints, nodeIntersectionData.current);
+      const intersectingNodes = e.shiftKey 
+        ? new Set<string>() 
+        : findIntersectingNodes(flowPoints, nodeIntersectionData.current);
+      
       const intersectingEdges = findIntersectingEdges(
         flowPoints,
         edgeIntersectionData.current,
         intersectingNodes,
         edges,
       );
-      updateDeletedFlags(intersectingNodes, intersectingEdges);
+      
+      let changed = false;
+      for (const id of intersectingNodes) {
+        if (!markedNodesRef.current.has(id)) {
+          markedNodesRef.current.add(id);
+          changed = true;
+        }
+      }
+      for (const id of intersectingEdges) {
+        if (!markedEdgesRef.current.has(id)) {
+          markedEdgesRef.current.add(id);
+          changed = true;
+        }
+      }
+      
+      if (changed) {
+        updateDeletedFlags();
+      }
     },
     [screenToFlowPosition, findIntersectingNodes, findIntersectingEdges, edges, updateDeletedFlags],
   );
@@ -23836,15 +25454,20 @@ export const useEraser = () => {
   return {
     width,
     height,
-    trailPoints: trailPoints.current,
-    isDrawing: isDrawing.current,
+    trailPointsRef: trailPoints,
+    isDrawingRef: isDrawing,
     handlePointerDown,
     handlePointerMove,
     handlePointerUp,
-    resetTrail: () => {
+    resetTrail: useCallback(() => {
       trailPoints.current = [];
       isDrawing.current = false;
-    },
+      if (markedNodesRef.current.size > 0 || markedEdgesRef.current.size > 0) {
+        markedNodesRef.current.clear();
+        markedEdgesRef.current.clear();
+        updateDeletedFlags();
+      }
+    }, [updateDeletedFlags]),
   };
 };
 ```
@@ -23854,7 +25477,6 @@ export const useEraser = () => {
 
 ```ts
 import { useCallback } from "react";
-import dagre from "dagre";
 import { useStore } from "@/state/store/store";
 
 export const useAutoLayout = () => {
@@ -23862,59 +25484,78 @@ export const useAutoLayout = () => {
   const edges = useStore((state) => state.edges);
   const updateNodes = useStore((state) => state.updateNodes);
 
-  const applyLayout = useCallback((direction: "TB" | "LR" = "LR") => {
-    const dagreGraph = new dagre.graphlib.Graph();
-    dagreGraph.setDefaultEdgeLabel(() => ({}));
-
-    // Configure the layout algorithm
-    dagreGraph.setGraph({ 
-      rankdir: direction,
-      nodesep: 50,
-      edgesep: 10,
-      ranksep: 100,
-    });
-
-    // We only layout top-level nodes (no parentId)
-    const topLevelNodes = nodes.filter(n => !n.parentId);
-
-    // Add nodes to dagre
-    topLevelNodes.forEach((node) => {
-      // Assuming a default width and height if not provided. React flow node width/height is usually dynamic, 
-      // but we can approximate it (150x80) for layouting purposes.
-      dagreGraph.setNode(node.id, { 
-        width: node.width ?? 180, 
-        height: node.height ?? 80 
+  const applyLayout = useCallback(async () => {
+    // Helper to build hierarchy
+    const buildHierarchy = (parentId: string | undefined): any[] => {
+      const children = nodes.filter(n => n.parentId === parentId && n.type !== 'group');
+      return children.map(node => {
+        const nodeChildren = buildHierarchy(node.id);
+        const hasChildren = nodeChildren.length > 0;
+        return {
+          id: node.id,
+          width: node.width ?? 180,
+          height: node.height ?? (hasChildren ? 200 : 80),
+          children: hasChildren ? nodeChildren : undefined,
+          layoutOptions: hasChildren ? {
+            'elk.padding': '[top=40,left=20,bottom=20,right=20]',
+            'elk.algorithm': 'layered',
+            'elk.direction': 'RIGHT',
+          } : undefined
+        };
       });
-    });
+    };
 
-    // Add edges to dagre (only between top-level nodes)
-    const topLevelNodeIds = new Set(topLevelNodes.map(n => n.id));
-    edges.forEach((edge) => {
-      if (topLevelNodeIds.has(edge.source) && topLevelNodeIds.has(edge.target)) {
-        dagreGraph.setEdge(edge.source, edge.target);
-      }
-    });
+    const elkChildren = buildHierarchy(undefined);
 
-    // Calculate layout
-    dagre.layout(dagreGraph);
+    const elkEdges = edges.map(e => ({
+      id: e.id,
+      sources: [e.source],
+      targets: [e.target]
+    }));
 
-    // Extract new positions
-    const updates = topLevelNodes.map((node) => {
-      const nodeWithPosition = dagreGraph.node(node.id);
+    const graph = {
+      id: "root",
+      layoutOptions: { 
+        'elk.algorithm': 'layered',
+        'elk.direction': 'RIGHT',
+        'elk.edgeRouting': 'POLYLINE',
+        'elk.layered.crossingMinimization.strategy': 'LAYER_SWEEP',
+        'elk.spacing.nodeNode': '60',
+        'elk.layered.spacing.nodeNodeBetweenLayers': '120',
+        'elk.padding': '[top=50,left=50,bottom=50,right=50]'
+      },
+      children: elkChildren,
+      edges: elkEdges
+    };
+
+    try {
+      const ELK = (await import('elkjs/lib/elk.bundled.js')).default;
+      const elk = new ELK();
+      const layout = await elk.layout(graph);
+
+      const updates: any[] = [];
       
-      // Dagre returns the center point of the node. 
-      // React Flow expects the top-left coordinate.
-      return {
-        id: node.id,
-        position: {
-          x: nodeWithPosition.x - (node.width ?? 180) / 2,
-          y: nodeWithPosition.y - (node.height ?? 80) / 2,
+      const extractPositions = (element: any) => {
+        if (element.id !== "root") {
+          updates.push({
+            id: element.id,
+            position: { x: element.x || 0, y: element.y || 0 },
+            ...(element.width && element.height ? { 
+              style: { width: element.width, height: element.height }
+            } : {})
+          });
+        }
+        if (element.children) {
+          element.children.forEach(extractPositions);
         }
       };
-    });
 
-    // Update nodes in Zustand store
-    updateNodes(updates);
+      extractPositions(layout);
+
+      updateNodes(updates);
+    } catch (err) {
+      console.error("ELK layout failed", err);
+    }
   }, [nodes, edges, updateNodes]);
 
   return { applyLayout };
@@ -23951,6 +25592,8 @@ export function useGraphSync(graphId?: string | null) {
           const mappedNodes = data.nodes?.map((n: any) => ({
             id: n.nodeId,
             type: n.type,
+            parentId: n.data?.__parentId,
+            extent: n.data?.__extent,
             data: n.data || {},
             position: n.data?.position || { x: 0, y: 0 }
           })) || [];
@@ -23962,10 +25605,20 @@ export function useGraphSync(graphId?: string | null) {
             data: e.data || {}
           })) || [];
 
-          setNodes(mappedNodes);
+          const sortedNodes = mappedNodes.sort((a: any, b: any) => {
+            if (!a.parentId && b.parentId) return -1;
+            if (a.parentId && !b.parentId) return 1;
+            if (a.parentId === b.id) return 1;
+            if (b.parentId === a.id) return -1;
+            return 0;
+          });
+          setNodes(sortedNodes);
           setEdges(mappedEdges);
           if (Array.isArray(data.parameters)) {
             setParameters(data.parameters);
+          }
+          if (Array.isArray(data.abstractions)) {
+            useStore.getState().setAbstractions(data.abstractions);
           }
         }
       } catch (e) {
@@ -23982,12 +25635,22 @@ export function useGraphSync(graphId?: string | null) {
     const timeout = setTimeout(async () => {
       setSaveStatus('saving');
       try {
-        const mappedNodes = nodes.map(n => ({ id: n.id, type: n.type, data: { ...n.data, position: n.position } }));
+        const mappedNodes = nodes.map(n => ({ 
+          id: n.id, 
+          type: n.type, 
+          data: { 
+            ...n.data, 
+            position: n.position,
+            __parentId: n.parentId,
+            __extent: n.extent
+          } 
+        }));
         const mappedEdges = edges.map(e => ({ id: e.id, source: e.source, target: e.target, data: e.data }));
+        const abstractions = useStore.getState().abstractions;
         const res = await authenticatedFetch(`/api/graphs/${graphId}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ nodes: mappedNodes, edges: mappedEdges, parameters })
+          body: JSON.stringify({ nodes: mappedNodes, edges: mappedEdges, parameters, abstractions })
         });
         if (res.ok) {
           setSaveStatus('saved');
@@ -24066,6 +25729,7 @@ import {
   ReactFlowProvider,
   XYPosition,
   ConnectionMode,
+  SelectionMode,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 
@@ -24117,7 +25781,8 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
 
   const { addNode } = useNodeActions();
 
-  const [isEraserActive, setIsEraserActive] = useState(false);
+  const [canvasMode, setCanvasMode] = useState<'pan' | 'select' | 'eraser'>('pan');
+  const isEraserActive = canvasMode === 'eraser';
 
   const { screenToFlowPosition } = useReactFlow();
 
@@ -24140,6 +25805,7 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
 
   const topKPaths = useStore(s => s.topKPaths);
   const isSimulating = useStore(s => s.isSimulating);
+  const hoveredTargetId = useStore(s => s.hoveredTriggerTargetId);
 
   const displayedEdges = useMemo(() => {
     if (isSimulating || !topKPaths || topKPaths.length === 0) {
@@ -24218,11 +25884,13 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
                     <div className="flex items-center gap-3">
                       <div className={cn(
                         "hidden sm:inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold border transition-colors duration-300",
-                        isEraserActive
+                        canvasMode === 'eraser'
                           ? "bg-red-50 text-red-700 border-red-200/60"
+                          : canvasMode === 'select'
+                          ? "bg-amber-50 text-amber-700 border-amber-200/60"
                           : "bg-indigo-50 text-indigo-700 border-indigo-200/60"
                       )}>
-                        {isEraserActive ? "Eraser Mode" : "Selection Mode"}
+                        {canvasMode === 'eraser' ? "Eraser Mode (Hold Shift for edges only)" : canvasMode === 'select' ? "Selection Mode" : "Pan Mode"}
                       </div>
                       <RightSidebarTrigger />
                     </div>
@@ -24242,6 +25910,9 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
                         defaultEdgeOptions={defaultEdgeOptions}
                         onNodeDoubleClick={handleNodeDoubleClick}
                         onDragOver={(event) => event.preventDefault()}
+                        panOnDrag={canvasMode !== 'select'}
+                        selectionOnDrag={canvasMode === 'select'}
+                        selectionMode={SelectionMode.Partial}
                       >
                         <Background
                           color="white"
@@ -24255,6 +25926,7 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
                           maskStrokeColor="#cbd5e1"
                           maskStrokeWidth={2}
                           nodeColor={nodeColor}
+                          nodeClassName={(n) => n.id === hoveredTargetId ? '!fill-yellow-400 !stroke-yellow-500 animate-pulse' : ''}
                           nodeStrokeWidth={3}
                           zoomable
                           pannable
@@ -24273,8 +25945,8 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
 
                         {isEraserActive && <Eraser />}
                         <UnifiedCanvasHud
-                          isEraserActive={isEraserActive}
-                          setIsEraserActive={setIsEraserActive}
+                          canvasMode={canvasMode}
+                          setCanvasMode={setCanvasMode}
                         />
                       </ReactFlow>
                     </div>
@@ -24835,7 +26507,8 @@ export enum ValueMode {
 
 export enum Scope {
   Self = 'self',
-  Target = 'target'
+  Target = 'target',
+  Board = 'board'
 }
 
 export enum Operator {
@@ -24848,6 +26521,7 @@ export enum Operator {
   PopLast = 'popLast',
   RemoveAt = 'removeAt',
   Peek = 'peek',
+  Spawn = 'spawn',
 }
 
 export enum BooleanOperator {
@@ -24879,7 +26553,7 @@ export enum AbstractStateType {
 
 export enum GateType {
   Probabilistic = 'probabilistic',
-  Conditional = 'conditional'
+  Deterministic = 'deterministic'
 }
 
 export enum DistributionType {
@@ -24901,7 +26575,6 @@ export enum StructType {
   Consumer = "Consumer",
   Converter = "Converter",
   Gate = "Gate",
-  Random = "Random",
   Delay = "Delay",
   Trigger = "Trigger",
   End = "End",
@@ -24910,6 +26583,7 @@ export enum StructType {
   Event = "Event",
   Rule = "Rule",
   Operator = "Operator",
+  Spawner = "Spawner",
 }
 
 export enum EdgesTypes {
@@ -24974,7 +26648,6 @@ export const NodePriority: Record<string, number> = {
   Pool: 2,
   Converter: 2,
   Gate: 2,
-  Random: 2,
   Delay: 2,
   Trigger: 2,
   End: 2,
@@ -25160,6 +26833,7 @@ export interface PendingTransferTask {
   ancestry: string[];
   path: string;
   parentTreeId?: string;
+  bufferEntryId?: string;
 }
 
 export interface SimulationStepRequest {
@@ -25206,7 +26880,19 @@ export function clampInt(value: number): number {
 }
 
 export function getNodeType(node: SimNode | undefined): string {
-  return String(node?.type ?? "").replace(/Node$/, "").toLowerCase();
+  if (!node) return "";
+  let t = String(node.type ?? "").replace(/Node$/, "").toLowerCase();
+  
+  if (t === "int" || t === "float" || t === "custom") {
+     const struct = String(node.data?.struct ?? "").toLowerCase();
+     if (struct) return struct;
+  }
+  
+  if (t === "" && node.data?.struct) {
+     return String(node.data.struct).toLowerCase();
+  }
+
+  return t;
 }
 
 export const isTriggerEdge = (edge: SimEdge): boolean => edge.data?.edgeBlock === EdgeBlock.Trigger;
@@ -25246,7 +26932,12 @@ export function resolveEdgeValue(
   if (isSourceNodeEditable && edge.data?.value !== undefined) {
     let val: number | undefined;
     if (typeof edge.data.value === 'string') {
-      val = resolveParam ? resolveParam(edge.data.value) : parseFloat(edge.data.value);
+      const parsed = parseFloat(edge.data.value);
+      if (!Number.isNaN(parsed) && edge.data.value.trim() !== '' && isFinite(parsed) && !isNaN(Number(edge.data.value))) {
+        val = parsed;
+      } else {
+        val = resolveParam ? resolveParam(edge.data.value) : undefined;
+      }
     } else if (typeof edge.data.value === 'number') {
       val = edge.data.value;
     }
@@ -25287,6 +26978,8 @@ import { NodeBehaviorEngineContext } from "../../tree/strategies/node-behavior.i
 import { resolveParameterValue } from "./parameter-resolver";
 import { Parameter } from "@tula/shared-types";
 
+const compiledExpressionsCache: Record<string, { compiled: any; words: string[]; mathExpr: string }> = {};
+
 /**
  * Checks whether the condition on the edge is satisfied for the given value.
  */
@@ -25296,6 +26989,7 @@ export function evaluateEdgeCondition(
   poolType: string,
   context?: NodeBehaviorEngineContext | {
     getNodeState: (id: string) => NodeState | undefined;
+    getNode?: (id: string) => any;
     getNodesByName: (name: string) => Array<{ id: string; state: NodeState | undefined }>;
     parameters?: Parameter[];
   }
@@ -25309,6 +27003,16 @@ export function evaluateEdgeCondition(
   
   // Helper to get pool value for bound parameters
   const getPoolVal = (poolId: string) => {
+    if (context && 'getNode' in context && context.getNode) {
+      const node = context.getNode(poolId);
+      if (node && (node.type === "referenceNode" || (node.data as any)?.type === "referenceNode")) {
+        const targetId = node.data?.targetNodeId;
+        if (targetId && typeof targetId === "string") {
+          const state = context.getNodeState(targetId);
+          return state && state.type === 'pool' ? state.value : 0;
+        }
+      }
+    }
     const state = context?.getNodeState(poolId);
     return state && state.type === 'pool' ? state.value : 0;
   };
@@ -25318,61 +27022,66 @@ export function evaluateEdgeCondition(
 
   // If complex expression (has && or variables), parse it
   if (conditionVal.includes('&&') || /[a-zA-Z_]/.test(conditionVal) && paramVal === undefined) {
-    const expressions = conditionVal.split('&&').map(s => s.trim()).filter(Boolean);
-
-    for (const expr of expressions) {
-      // Regex matches: [Variable Name] [Operator] [Value]
-      const match = expr.match(/^([a-zA-Z0-9_]+)\s*(==|!=|<=|>=|<|>)\s*(.+)$/);
-      if (!match) {
-        console.warn(`Condition Parser: Invalid expression format: "${expr}"`);
-        return false;
-      }
-
-      const [, varName, op, targetStr] = match;
-      let targetNum = parseFloat(targetStr);
+    try {
+      const scope: Record<string, number> = {};
       
-      // Also try resolving targetStr as a parameter
-      const targetParam = resolveParameterValue(targetStr.trim(), parameters, getPoolVal);
-      if (targetParam !== undefined) targetNum = targetParam;
-
-      let varValue: number | string | undefined;
-
-      // Try resolving as a parameter first
-      varValue = resolveParameterValue(varName, parameters, getPoolVal);
-
-      // Check if variable is a node name and resolve it via context
-      if (varValue === undefined && context && 'getNodesByName' in context) {
-        const nodes = context.getNodesByName(varName);
-        if (nodes.length > 0) {
-          const state = nodes[0].state;
-          if (state?.type === 'pool') {
-            varValue = state.value;
-          }
-        }
+      // Populate scope with parameters
+      for (const p of parameters) {
+         const pVal = resolveParameterValue(p.id, parameters, getPoolVal);
+         if (pVal !== undefined) scope[p.name] = pVal;
       }
 
-      // Fallback
-      if (varValue === undefined) {
-         varValue = value;
+      let cached = compiledExpressionsCache[conditionVal];
+      if (!cached) {
+         const words = conditionVal.match(/[a-zA-Z_][a-zA-Z0-9_]*/g) || [];
+         const filteredWords = Array.from(new Set(words.filter(w => !['and', 'or', 'true', 'false', 'mod', 'not', 'in'].includes(w))));
+         
+         let jsExpr = conditionVal
+            .replace(/\band\b/gi, '&&')
+            .replace(/\bor\b/gi, '||')
+            .replace(/\bmod\b/gi, '%')
+            .replace(/\bnot\b/gi, '!');
+            
+         for (const w of filteredWords) {
+             const regex = new RegExp(`\\b${w}\\b`, 'g');
+             jsExpr = jsExpr.replace(regex, `scope["${w}"]`);
+         }
+            
+         const compiledFn = new Function('scope', `return !!(${jsExpr});`);
+         
+         cached = {
+             compiled: compiledFn,
+             words: filteredWords,
+             mathExpr: jsExpr
+         };
+         compiledExpressionsCache[conditionVal] = cached;
       }
 
-      const numValue = typeof varValue === 'number' ? varValue : parseFloat(String(varValue));
-      
-      if (isNaN(numValue) || isNaN(targetNum)) return false;
-
-      let exprResult = false;
-      switch (op) {
-        case '==': exprResult = numValue === targetNum; break;
-        case '!=': exprResult = numValue !== targetNum; break;
-        case '<':  exprResult = numValue < targetNum; break;
-        case '<=': exprResult = numValue <= targetNum; break;
-        case '>':  exprResult = numValue > targetNum; break;
-        case '>=': exprResult = numValue >= targetNum; break;
+      for (const word of cached.words) {
+         if (scope[word] === undefined) {
+            let found = false;
+            if (context && 'getNodesByName' in context) {
+               const nodes = context.getNodesByName(word);
+               if (nodes.length > 0) {
+                 const state = nodes[0].state;
+                 if (state?.type === 'pool') {
+                   scope[word] = state.value;
+                   found = true;
+                 }
+               }
+            }
+            if (!found) {
+               scope[word] = typeof value === 'number' ? value : parseFloat(String(value)) || 0;
+            }
+         }
       }
 
-      if (!exprResult) return false;
+      const result = cached.compiled(scope);
+      return Boolean(result);
+    } catch (err) {
+      console.warn(`Condition Parser: Invalid expression or evaluation failed: "${conditionVal}", error: ${err}`);
+      return false;
     }
-    return true; // All expressions passed
   }
 
   // Legacy behavior (Simple condition from operator dropdown)
@@ -25531,6 +27240,7 @@ export class SimTraceAnalyzer {
     
     // Identify End nodes
     const endNodes = this.nodes.filter(n => getNodeType(n) === 'end');
+    const edgeMap = new Map(this.edges.map(e => [e.id, e]));
     
     const checkpoints = [10, 50, 100, 500, 1000, 5000].filter(c => c <= N);
     if (!checkpoints.includes(N)) checkpoints.push(N);
@@ -25566,7 +27276,7 @@ export class SimTraceAnalyzer {
           runEdges.add(node.edgeId);
           frequencies[node.edgeId] = (frequencies[node.edgeId] || 0) + 1;
 
-          const edge = this.edges.find(e => e.id === node.edgeId);
+          const edge = edgeMap.get(node.edgeId);
           if (edge) {
             runNodes.add(edge.source);
             runNodes.add(edge.target);
@@ -25693,6 +27403,7 @@ import { PoolBehaviorStrategy } from "./pool.behavior";
 import { DelayBehaviorStrategy } from "./delay.behavior";
 import { ConsumerBehaviorStrategy } from "./consumer.behavior";
 import { EndBehaviorStrategy } from "./end.behavior";
+import { spawnerBehavior } from "./spawner.behavior";
 
 export class NodeBehaviorRegistry {
   private static instance: NodeBehaviorRegistry;
@@ -25703,6 +27414,7 @@ export class NodeBehaviorRegistry {
     this.behaviors.set("delay", new DelayBehaviorStrategy());
     this.behaviors.set("consumer", new ConsumerBehaviorStrategy());
     this.behaviors.set("end", new EndBehaviorStrategy());
+    this.behaviors.set("spawner", spawnerBehavior);
   }
 
   public static getInstance(): NodeBehaviorRegistry {
@@ -25989,6 +27701,49 @@ export class PoolBehaviorStrategy implements NodeBehaviorStrategy {
 ```
 
 
+## packages\simulation-engine\src\tree\strategies\spawner.behavior.ts
+
+```ts
+import { NodeBehaviorEngineContext, NodeBehaviorStrategy } from "./node-behavior.interface";
+import { Scope } from "@tula/shared-types";
+
+export const spawnerBehavior: NodeBehaviorStrategy = {
+  deposit(context, nodeId, amount, depositContext) {
+    if (!depositContext?.sourceNodeId) return;
+    
+    // The source node (e.g. Hand pool) where the items are stored
+    const sourceNode = context.getNode(depositContext.sourceNodeId);
+    if (!sourceNode || !sourceNode.data) return;
+
+    if (sourceNode.data.type === "list" && Array.isArray(sourceNode.data.items)) {
+      const availableItems = sourceNode.data.items;
+      const amountToSpawn = Math.min(amount, availableItems.length);
+      
+      // Withdraw items from the list
+      const itemsToSpawn = availableItems.splice(0, amountToSpawn);
+      
+      // Update the source node's data items to reflect the removal
+      context.commitNodePatch(sourceNode.id, { items: availableItems });
+
+      // Find these items in the graph and update their properties to become visible
+      for (const itemId of itemsToSpawn) {
+        const itemNode = context.getNode(itemId);
+        if (itemNode) {
+          const ownerId = sourceNode.data.ownerId; 
+          
+          context.commitNodePatch(itemId, {
+            isHiddenInstance: false, // Make it visible
+            scope: Scope.Board,
+            ownerId: ownerId ?? undefined
+          });
+        }
+      }
+    }
+  }
+};
+```
+
+
 ## packages\simulation-engine\src\tree\tree-builder.service.ts
 
 ```ts
@@ -26033,6 +27788,24 @@ function getRandom(ctx: EngineTreeBuildContext): number {
   return ctx.random ? ctx.random() : DEFAULT_RANDOM();
 }
 
+function getNodesByNameCached(ctx: EngineTreeBuildContext, name: string): Array<{ id: string; state: NodeState | undefined }> {
+  if (!ctx.nodesByNameMap) {
+    ctx.nodesByNameMap = new Map();
+    for (const n of ctx.graph.nodes.values()) {
+      const nName = n.data?.name;
+      if (typeof nName === 'string') {
+        let arr = ctx.nodesByNameMap.get(nName);
+        if (!arr) {
+          arr = [];
+          ctx.nodesByNameMap.set(nName, arr);
+        }
+        arr.push({ id: n.id, state: ctx.nodeStates.get(n.id) });
+      }
+    }
+  }
+  return ctx.nodesByNameMap.get(name) || [];
+}
+
 function getPoolStateValue(
   node: SimNode,
   state: NodeState | undefined,
@@ -26054,14 +27827,22 @@ function resolveEdge(edge: SimEdge, ctx: EngineTreeBuildContext): number {
   if (ctx.parameters) {
     const getPoolValue = (id: string) => {
       const node = ctx.graph.nodes.get(id);
-      return node ? getPoolStateValue(node, ctx.nodeStates.get(id)) : 0;
+      if (!node) return 0;
+      if (node.type === "referenceNode" || (node.data as any)?.type === "referenceNode") {
+        const targetId = node.data?.targetNodeId;
+        if (targetId && typeof targetId === "string") {
+          const actualNode = ctx.graph.nodes.get(targetId);
+          return actualNode ? getPoolStateValue(actualNode, ctx.nodeStates.get(targetId)) : 0;
+        }
+      }
+      return getPoolStateValue(node, ctx.nodeStates.get(id));
     };
     resolveParam = (paramName: string) => resolveParameterValue(paramName, ctx.parameters!, getPoolValue);
   }
   return resolveEdgeValue(
     edge,
-    Array.from(ctx.graph.edges.values()),
-    Array.from(ctx.graph.nodes.values()),
+    ctx.allEdges || Array.from(ctx.graph.edges.values()),
+    ctx.allNodes || Array.from(ctx.graph.nodes.values()),
     new Set(),
     new Map(),
     resolveParam
@@ -26153,7 +27934,15 @@ function getEdgeWeight(edge: SimEdge, ctx: EngineTreeBuildContext): number {
   if (typeof explicit === 'string' && ctx.parameters) {
     const getPoolValue = (id: string) => {
       const node = ctx.graph.nodes.get(id);
-      return node ? getPoolStateValue(node, ctx.nodeStates.get(id)) : 0;
+      if (!node) return 0;
+      if (node.type === "referenceNode" || (node.data as any)?.type === "referenceNode") {
+        const targetId = node.data?.targetNodeId;
+        if (targetId && typeof targetId === "string") {
+          const actualNode = ctx.graph.nodes.get(targetId);
+          return actualNode ? getPoolStateValue(actualNode, ctx.nodeStates.get(targetId)) : 0;
+        }
+      }
+      return getPoolStateValue(node, ctx.nodeStates.get(id));
     };
     const val = resolveParameterValue(explicit, ctx.parameters, getPoolValue);
     if (val !== undefined && val > 0) return val;
@@ -26190,11 +27979,26 @@ function splitProportionally(
     return result;
   }
   let allocated = 0;
-  targets.forEach(t => {
-    const share = Math.floor((amount * t.desired) / totalDesired);
-    result.set(t.edge.id, share);
-    allocated += share;
-  });
+  if (totalDesired === Infinity) {
+    const infTargets = targets.filter(t => t.desired === Infinity);
+    if (infTargets.length > 0) {
+      const splitAmount = Math.floor(amount / infTargets.length);
+      targets.forEach(t => {
+        if (t.desired === Infinity) {
+          result.set(t.edge.id, splitAmount);
+          allocated += splitAmount;
+        } else {
+          result.set(t.edge.id, 0);
+        }
+      });
+    }
+  } else {
+    targets.forEach(t => {
+      const share = Math.floor((amount * t.desired) / totalDesired);
+      result.set(t.edge.id, share);
+      allocated += share;
+    });
+  }
   let remainder = amount - allocated;
   if (remainder > 0 && targets.length > 0) {
     const sorted = [...targets].sort((a, b) => b.desired - a.desired);
@@ -26260,8 +28064,11 @@ function getConverterOutgoingAmountForEdge(
 ): number {
   const inVal = resolveEdge(incomingEdge, ctx);
   const outVal = resolveEdge(outgoingEdge, ctx);
-  const ratio = inVal > 0 ? (outVal / inVal) : outVal;
-  return clampInt(incomingAmount * ratio);
+  
+  if (inVal <= 0) return 0;
+  
+  const activations = Math.floor(incomingAmount / inVal);
+  return clampInt(activations * outVal);
 }
 
 function buildOutgoingAllocations(
@@ -26281,10 +28088,8 @@ function buildOutgoingAllocations(
 
   const contextWrapper = {
     getNodeState: (id: string) => ctx.nodeStates.get(id),
-    getNodesByName: (name: string) => {
-      const nodes = Array.from(ctx.graph.nodes.values()).filter(n => n.data?.name === name);
-      return nodes.map(n => ({ id: n.id, state: ctx.nodeStates.get(n.id) }));
-    },
+    getNode: (id: string) => ctx.graph.nodes.get(id),
+    getNodesByName: (name: string) => getNodesByNameCached(ctx, name),
     parameters: ctx.parameters,
   };
 
@@ -26384,8 +28189,8 @@ function buildOutgoingAllocations(
       (a, b) => getEdgeWeight(b, ctx) - getEdgeWeight(a, ctx)
     );
     let remainingAmount = amount;
-    const allEdges = Array.from(ctx.graph.edges.values());
-    const allNodes = Array.from(ctx.graph.nodes.values());
+    const allEdges = ctx.allEdges || Array.from(ctx.graph.edges.values());
+    const allNodes = ctx.allNodes || Array.from(ctx.graph.nodes.values());
     const isGate = getNodeType(sourceNode) === "gate";
 
     if (isGate) {
@@ -26460,9 +28265,14 @@ function buildOutgoingAllocations(
   }
 
   if (getNodeType(sourceNode) === "pool") {
-    const edgeDesired = nonModifierEdges.map(edge => resolveEdge(edge, ctx));
+    const edgeDesired = nonModifierEdges.map(edge => {
+      if (edge.data?.value === "all") return Infinity;
+      return resolveEdge(edge, ctx);
+    });
     const targets = nonModifierEdges.map((edge, idx) => ({ edge, desired: edgeDesired[idx] }));
-    const allocated = splitProportionally(amount, targets);
+    const totalDesired = targets.reduce((sum, t) => sum + t.desired, 0);
+    const actualAmount = Math.min(amount, totalDesired);
+    const allocated = splitProportionally(actualAmount, targets);
 
     nonModifierEdges.forEach((edge) => {
       const share = allocated.get(edge.id) ?? 0;
@@ -26487,6 +28297,13 @@ function buildOutgoingAllocations(
 
   return allocations;
 }
+
+function getReadyDelayCount(state: NodeState | undefined): number {
+  if (!state || state.type !== "delay") return 0;
+  return state.buffer.filter(
+    (entry) => entry.remainingSteps <= 0 && entry.amount > 0,
+  ).length;
+}
 export function generateTasksFromNode(
   sourceNode: SimNode,
   amount: number,
@@ -26497,12 +28314,20 @@ export function generateTasksFromNode(
   depth: number,
   parentTreeId?: string,
 ): PendingTransferTask[] {
+  let finalAmount = amount;
+  if (getNodeType(sourceNode) === "pool") {
+    const srcState = ctx.nodeStates.get(sourceNode.id);
+    if (srcState && srcState.type === "pool") {
+      finalAmount = Math.min(amount, srcState.value);
+    }
+  }
+
   const outgoingEdges = getOutgoingEdges(ctx, sourceNode.id);
   if (outgoingEdges.length === 0) return [];
 
   const allocations = buildOutgoingAllocations(
     sourceNode,
-    amount,
+    finalAmount,
     ctx,
     outgoingEdges,
   );
@@ -26552,7 +28377,10 @@ export function generateTasksFromSource(
   depth: number,
   parentTreeId?: string,
 ): PendingTransferTask[] {
-  const outgoingEdges = getOutgoingEdges(ctx, node.id).filter(e => !isModifierEdge(e));
+  let outgoingEdges = getOutgoingEdges(ctx, node.id).filter(e => !isModifierEdge(e));
+  if (depth === 0 && getNodeType(node) === "pool") {
+    outgoingEdges = outgoingEdges.filter(e => !(isConditionalEdge(e) && !isTriggerEdge(e)));
+  }
   if (outgoingEdges.length === 0) return [];
 
   const triggerEdges = outgoingEdges.filter(e => {
@@ -26564,10 +28392,10 @@ export function generateTasksFromSource(
   const tasks: PendingTransferTask[] = [];
   if (getNodeType(node) === "pool") {
     if (depth === 0) {
-      const allEdges = Array.from(ctx.graph.edges.values());
+      const allEdges = ctx.allEdges || Array.from(ctx.graph.edges.values());
       let isAutomatic = true;
       for (const edge of allEdges) {
-        if (edge.target === node.id && !isModifierEdge(edge) && !isConditionalEdge(edge)) {
+        if (edge.target === node.id && isTriggerEdge(edge)) {
           isAutomatic = false;
           break;
         }
@@ -26576,6 +28404,23 @@ export function generateTasksFromSource(
         return tasks;
       }
     }
+  }
+
+  if (getNodeType(node) === "delay" && depth === 0) {
+    const state = ctx.nodeStates.get(node.id);
+    if (state && state.type === "delay") {
+      const readyBuffer = state.buffer.filter(b => b.remainingSteps <= 0 && b.amount > 0);
+      for (const entry of readyBuffer) {
+        if (entry.amount > 0) {
+          const entryTasks = generateTasksFromNode(node, entry.amount, priority, ctx, ancestry, path, depth, parentTreeId);
+          for (const t of entryTasks) {
+            t.bufferEntryId = entry.id;
+          }
+          tasks.push(...entryTasks);
+        }
+      }
+    }
+    return tasks;
   }
 
   const resourceEdges = outgoingEdges.filter(e => !isTriggerEdge(e));
@@ -26595,8 +28440,8 @@ export function generateTasksFromSource(
 export function generateRootTasks(
   ctx: EngineTreeBuildContext,
 ): PendingTransferTask[] {
-  const allNodes = Array.from(ctx.graph.nodes.values());
-  const allEdges = Array.from(ctx.graph.edges.values());
+  const allNodes = ctx.allNodes || Array.from(ctx.graph.nodes.values());
+  const allEdges = ctx.allEdges || Array.from(ctx.graph.edges.values());
   
   const tasks: PendingTransferTask[] = [];
 
@@ -26604,15 +28449,102 @@ export function generateRootTasks(
   const allPools = allNodes.filter(n => getNodeType(n) === "pool");
   const contextWrapper = {
     getNodeState: (id: string) => ctx.nodeStates.get(id),
-    getNodesByName: (name: string) => {
-      return Array.from(ctx.graph.nodes.values())
-        .filter((n) => n.data?.name === name)
-        .map((n) => ({ id: n.id, state: ctx.nodeStates.get(n.id) }));
-    },
+    getNode: (id: string) => ctx.graph.nodes.get(id),
+    getNodesByName: (name: string) => getNodesByNameCached(ctx, name),
     parameters: ctx.parameters,
   };
 
+  // PHASE 1: Top priority to conditional edges from pools
   for (const pool of allPools) {
+    const s = ctx.nodeStates.get(pool.id);
+    const poolValue = s && s.type === "pool" ? s.value : (typeof pool.data?.value === "number" ? pool.data.value : 0);
+    
+    if (poolValue > 0) {
+      const outgoingCondEdges = allEdges.filter(e => e.source === pool.id && isConditionalEdge(e) && !isTriggerEdge(e) && !isModifierEdge(e));
+      if (outgoingCondEdges.length > 0) {
+        const condDesired = outgoingCondEdges.map(edge => {
+            if (edge.data?.value === "all") return Infinity;
+            return resolveEdge(edge, ctx);
+        });
+        
+        const validCondEdges: SimEdge[] = [];
+        const validCondDesired: number[] = [];
+        outgoingCondEdges.forEach((edge, idx) => {
+            if (evaluateEdgeCondition(edge, poolValue, "pool", contextWrapper)) {
+                validCondEdges.push(edge);
+                validCondDesired.push(condDesired[idx]);
+            } else {
+                if (ctx.missedEdges) ctx.missedEdges.push(edge.id);
+            }
+        });
+        
+        if (validCondEdges.length > 0) {
+            const targets = validCondEdges.map((edge, idx) => ({ edge, desired: validCondDesired[idx] }));
+            const totalDesired = targets.reduce((sum, t) => sum + t.desired, 0);
+            const actualAmount = Math.min(poolValue, totalDesired);
+            const allocated = splitProportionally(actualAmount, targets);
+            
+            validCondEdges.forEach((edge) => {
+                const share = allocated.get(edge.id) ?? 0;
+                if (share > 0) {
+                    const targetNode = ctx.graph.nodes.get(edge.target);
+                    if (targetNode) {
+                        tasks.push({
+                            sourceId: pool.id,
+                            targetId: targetNode.id,
+                            edgeId: edge.id,
+                            amount: share,
+                            priority: -1 as TreeNodePriority,
+                            skipWithdraw: false,
+                            isTrigger: false,
+                            depth: 0,
+                            ancestry: [pool.id],
+                            path: `cond_root:${pool.id}`,
+                        });
+                    }
+                }
+            });
+        }
+      }
+    }
+  }
+
+  const unconditionalIncomingByNode = new Map<string, number>();
+  for (const edge of allEdges) {
+    if (isTriggerEdge(edge)) {
+      unconditionalIncomingByNode.set(edge.target, (unconditionalIncomingByNode.get(edge.target) ?? 0) + 1);
+    }
+  }
+
+    const roots = allNodes.filter((node) => {
+    const type = getNodeType(node);
+    if (type === "source" && node.data?.distributionType !== "deterministic") return true;
+    if (type !== "pool" && type !== "source" && type !== "delay") return false;
+    
+    if ((unconditionalIncomingByNode.get(node.id) ?? 0) > 0) return false;
+    
+    const state = ctx.nodeStates.get(node.id);
+    
+    if (type === "delay") {
+      return getReadyDelayCount(state) > 0;
+    }
+    
+    const value = state && state.type === "pool" ? state.value : (typeof node.data?.value === "number" ? node.data.value : 0);
+    
+    if (type === "pool") {
+      return value > 0;
+    }
+
+    const outgoing = allEdges.filter(e => e.source === node.id && !isModifierEdge(e));
+    const totalDesired = outgoing.reduce((sum, e) => sum + (isTriggerEdge(e) ? 1 : resolveEdge(e, ctx)), 0);
+    return (totalDesired > 0 && value > 0);
+  });
+  
+  const rootIds = new Set(roots.map(r => r.id));
+
+  for (const pool of allPools) {
+    if (rootIds.has(pool.id)) continue; // Roots generate their own triggers via generateTasksFromSource
+
     const s = ctx.nodeStates.get(pool.id);
     const poolVal = s && s.type === "pool" ? s.value : (typeof pool.data?.value === "number" ? pool.data.value : 0);
     const triggerEdges = allEdges.filter(e => e.source === pool.id && isTriggerEdge(e));
@@ -26652,32 +28584,6 @@ export function generateRootTasks(
     }
   }
 
-  const unconditionalIncomingByNode = new Map<string, number>();
-  for (const edge of allEdges) {
-    if (!isModifierEdge(edge) && !isConditionalEdge(edge)) {
-      unconditionalIncomingByNode.set(edge.target, (unconditionalIncomingByNode.get(edge.target) ?? 0) + 1);
-    }
-  }
-
-  const roots = allNodes.filter((node) => {
-    const type = getNodeType(node);
-    if (type === "source" && node.data?.distributionType !== "deterministic") return true;
-    if (type !== "pool" && type !== "source") return false;
-    
-    if ((unconditionalIncomingByNode.get(node.id) ?? 0) > 0) return false;
-    
-    const state = ctx.nodeStates.get(node.id);
-    const value = state && state.type === "pool" ? state.value : (typeof node.data?.value === "number" ? node.data.value : 0);
-    
-    if (type === "pool") {
-      return value > 0;
-    }
-
-    const outgoing = allEdges.filter(e => e.source === node.id && !isModifierEdge(e));
-    const totalDesired = outgoing.reduce((sum, e) => sum + (isTriggerEdge(e) ? 1 : resolveEdge(e, ctx)), 0);
-    return (totalDesired > 0 && value > 0);
-  });
-  
   for (const root of roots) {
     tasks.push(...generateTasksFromSource(root, 0 as TreeNodePriority, ctx, [root.id], `root:${root.id}`, 0));
   }
@@ -26692,6 +28598,35 @@ export function processWaveTask(
   const edge = ctx.graph.edges.get(task.edgeId);
   
   if (!sourceNode || !targetNode || !edge) return { treeNode: null, nextTasks: [] };
+
+  if (isConditionalEdge(edge)) {
+    const srcState = ctx.nodeStates.get(sourceNode.id);
+    const srcValue = srcState && srcState.type === "pool" ? srcState.value : (typeof sourceNode.data?.value === "number" ? sourceNode.data.value : 0);
+    const contextWrapper = {
+      getNodeState: (id: string) => ctx.nodeStates.get(id),
+      getNode: (id: string) => ctx.graph.nodes.get(id),
+      getNodesByName: (name: string) => getNodesByNameCached(ctx, name),
+      parameters: ctx.parameters,
+    };
+    if (!evaluateEdgeCondition(edge, srcValue, getNodeType(sourceNode), contextWrapper)) {
+      if (ctx.missedEdges) ctx.missedEdges.push(edge.id);
+      return { treeNode: null, nextTasks: [] };
+    }
+  }
+
+  // Mutate cloned nodeStates so subsequent tasks in the same wave see the updated state
+  if (!task.isTrigger) {
+    if (!task.skipWithdraw) {
+      const srcState = ctx.nodeStates.get(task.sourceId);
+      if (srcState && srcState.type === "pool") {
+        srcState.value = Math.max(0, srcState.value - task.amount);
+      }
+    }
+    const tgtState = ctx.nodeStates.get(task.targetId);
+    if (tgtState && tgtState.type === "pool") {
+      tgtState.value += task.amount;
+    }
+  }
   
   const targetType = getNodeType(targetNode);
   const treeNode: TransferTreeNode = {
@@ -26709,6 +28644,7 @@ export function processWaveTask(
     edgeBlock: String(edge.data?.edgeBlock ?? EdgeBlock.Resource),
     edgeSubtype: String(edge.data?.edgeSubtype ?? EdgeSubtype.Default),
     path: task.path,
+    bufferEntryId: task.bufferEntryId,
     conditionOperator: typeof edge.data?.conditionOperator === "string" ? edge.data.conditionOperator : undefined,
     conditionValue: typeof edge.data?.conditionValue === "string" ? edge.data.conditionValue : undefined,
     conditionMode: typeof edge.data?.conditionMode === "string" ? edge.data.conditionMode : undefined,
@@ -26987,6 +28923,7 @@ export class TreeBasedEngine {
   private nodeStates = new Map<string, NodeState>();
   private time = 0;
   private pendingEvents: TreeCommitEvent[] = [];
+  private sourcesGeneratedThisTick = new Set<string>();
   private commitStore?: TreeStoreCommitCallback;
   private random: () => number;
   private prevNodesMap: Map<string, SimNode> = new Map(); // keep previous nodes
@@ -27130,12 +29067,31 @@ updateGraph(nodes: SimNode[], edges: SimEdge[]): void {
     return state && state.type === "delay" ? state : undefined;
   }
 
+  private _nodesByNameMap?: Map<string, Array<{ id: string; state: NodeState | undefined }>>;
+
   private getBehaviorContext(): NodeBehaviorEngineContext {
     return {
       getNode: (id) => this.getNode(id),
-      getNodesByName: (name: string) => Array.from(this.graph.nodes.values())
-          .filter((n: any) => String(n.data?.name) === name)
-          .map((n: any) => ({ id: n.id, state: this.getNodeState(n.id) })),
+      getNodesByName: (name: string) => {
+          if (!this._nodesByNameMap) {
+             this._nodesByNameMap = new Map();
+             for (const n of this.graph.nodes.values()) {
+                const nName = String(n.data?.name);
+                let arr = this._nodesByNameMap.get(nName);
+                if (!arr) {
+                   arr = [];
+                   this._nodesByNameMap.set(nName, arr);
+                }
+                arr.push({ id: n.id, state: this.getNodeState(n.id) });
+             }
+          }
+          // The state object reference might not change, but its properties do, so we can cache the array!
+          // Wait! The array contains `{ id, state }`.
+          // `this.getNodeState(n.id)` returns a reference to the state. The state object mutates in place for pools!
+          // So caching `{ id, state }` is perfectly fine as long as `nodeStates` map doesn't replace the state object,
+          // which it doesn't! `pool.value` is updated in place.
+          return this._nodesByNameMap.get(name) || [];
+      },
       getNodeState: (id) => this.getNodeState(id),
       setNodeState: (id, state) => this.setNodeState(id, state),
       commitNodePatch: (id, data) => this.commitNodePatch(id, data),
@@ -27155,15 +29111,29 @@ updateGraph(nodes: SimNode[], edges: SimEdge[]): void {
     
     let pendingTasks = request?.pendingTasks ? [...request.pendingTasks] : [];
     
+    const clonedNodeStates = new Map<string, NodeState>();
+    for (const [id, state] of this.nodeStates.entries()) {
+      if (state.type === "pool") {
+        clonedNodeStates.set(id, { ...state });
+      } else if (state.type === "delay") {
+        clonedNodeStates.set(id, { type: "delay", buffer: state.buffer.map(b => ({ ...b })) });
+      } else {
+        clonedNodeStates.set(id, { ...state });
+      }
+    }
+
     const ctx: EngineTreeBuildContext = {
       graph: this.graph,
-      nodeStates: this.nodeStates,
+      nodeStates: clonedNodeStates,
       time: this.time,
       random: this.random,
       commitStore: this.commitStore,
       missedEdges,
       gateWaveSelections: new Map(),
+      sourcesGeneratedThisTick: this.sourcesGeneratedThisTick,
       parameters: request?.parameters || [],
+      allNodes: Array.from(this.graph.nodes.values()),
+      allEdges: Array.from(this.graph.edges.values()),
     };
 
     if (pendingTasks.length === 0) {
@@ -27175,13 +29145,15 @@ updateGraph(nodes: SimNode[], edges: SimEdge[]): void {
     // from the previous micro-step (e.g., SIG_ACQUIRE_A becoming > 0)
     const rootTasks = this.builder.generateRootTasks(ctx);
     
-    // Merge: pending tasks first, then any new root tasks that aren't duplicates
-    const pendingSourceIds = new Set(pendingTasks.map(t => t.sourceId));
-    for (const rt of rootTasks) {
-      if (!pendingSourceIds.has(rt.sourceId)) {
-        pendingTasks.push(rt);
+    // Merge: root tasks first, so their conditions are evaluated before tokens are consumed by pending tasks
+    const allTasks = [...rootTasks];
+    const rootTaskKeys = new Set(rootTasks.map(t => `${t.sourceId}->${t.targetId}`));
+    for (const pt of pendingTasks) {
+      if (!rootTaskKeys.has(`${pt.sourceId}->${pt.targetId}`)) {
+        allTasks.push(pt);
       }
     }
+    pendingTasks = allTasks;
 
     const allTrees = new Map<string, TransferTreeNode>();
     const rootTrees: TransferTreeNode[] = [];
@@ -27232,6 +29204,7 @@ consumeEvents(): TreeCommitEvent[] {
 
   advanceTime(): void {
     this.time += 1;
+    this.sourcesGeneratedThisTick.clear();
 
     for (const node of this.graph.nodes.values()) {
       const state = this.nodeStates.get(node.id);
@@ -27279,6 +29252,7 @@ consumeEvents(): TreeCommitEvent[] {
       random: this.random,
       commitStore: this.commitStore,
       gateWaveSelections: new Map(),
+      parameters: this.parameters,
     };
     return this.builder.generateRootTasks(ctx);
   }
@@ -27407,7 +29381,7 @@ export class TreeExecutorService {
     // Re-evaluating it here causes race conditions with other root tasks that might have mutated the state
 
 
-    if (!tree.skipWithdraw) {
+    if (!tree.skipWithdraw && !tree.isTrigger) {
       this.withdrawUnit(context, tree.sourceId, tree.amount, tree.bufferEntryId);
     }
 
@@ -27529,6 +29503,10 @@ import { TreeBuildContext as SharedTreeBuildContext } from "@tula/shared-types";
 export interface EngineTreeBuildContext extends Omit<SharedTreeBuildContext, 'graph'> {
   graph: SimGraph;
   gateWaveSelections?: Map<string, string>;
+  sourcesGeneratedThisTick?: Set<string>;
+  nodesByNameMap?: Map<string, any[]>;
+  allNodes?: any[];
+  allEdges?: any[];
 }
 ```
 
@@ -27838,14 +29816,28 @@ import { resolveEdgeValue } from '@tula/simulation-engine';
  * Focuses on PCTL/CSL probabilistic properties verification.
  */
 export function transpileToPRISM(nodes: Node[], edges: Edge[], formula?: string): string {
+  const nameMap = new Map<string, string>();
+
   const cleanName = (id: string) => {
+    if (nameMap.has(id)) return nameMap.get(id)!;
     const node = nodes.find((n) => n.id === id);
-    const rawName = node?.data?.name || node?.data?.label || id;
+    let rawName = node?.data?.name;
+    if (!rawName || String(rawName).trim() === "") {
+       rawName = node?.data?.label || id;
+    }
     let name = String(rawName).replace(/[^a-zA-Z0-9_]/g, "_");
     if (/^[0-9]/.test(name)) {
       name = "v_" + name;
     }
-    return name;
+    let finalName = name;
+    let counter = 1;
+    const existingNames = Array.from(nameMap.values());
+    while (existingNames.includes(finalName)) {
+       finalName = `${name}_${counter}`;
+       counter++;
+    }
+    nameMap.set(id, finalName);
+    return finalName;
   };
 
   const pools = nodes.filter((n) => n.type === "poolNode" || n.data?.struct === "pool");
@@ -27877,8 +29869,8 @@ export function transpileToPRISM(nodes: Node[], edges: Edge[], formula?: string)
   const probEvents = events.filter(isProb);
   const probItems = [...probEdges, ...probEvents];
 
-  if (probItems.length > 5) {
-    throw new Error("Ограничение: не более 5 вероятностных рёбер/событий для синхронной верификации PRISM (во избежание комбинаторного взрыва).");
+  if (probItems.length > 12) {
+    throw new Error("Ограничение: не более 12 вероятностных рёбер/событий для синхронной верификации PRISM (во избежание комбинаторного взрыва).");
   }
 
   let code = `// PRISM model auto-generated by Tula (Synchronous)\n\ndtmc\n\nmodule game\n\n`;
@@ -28024,16 +30016,21 @@ export function transpileToPRISM(nodes: Node[], edges: Edge[], formula?: string)
 
   code += `  [] true -> \n${branches.join(" +\n")};\n\nendmodule\n\n`;
 
-  // 3. Append formula comment
+  // 4. Append property
   if (formula) {
-    let cleanFormula = formula.replace(/["']/g, '');
+    let cleanFormula = formula;
+    // Normalize pool names and IDs in formula
     pools.forEach((pool) => {
+      const safeName = cleanName(pool.id);
+      // Replace ID if it was used
+      cleanFormula = cleanFormula.split(pool.id).join(safeName);
+      // Replace name if it was used
       if (pool.data?.name) {
         const regex = new RegExp(`\\b${pool.data.name}\\b`, "g");
-        cleanFormula = cleanFormula.replace(regex, cleanName(pool.id));
+        cleanFormula = cleanFormula.replace(regex, safeName);
       }
     });
-    code += `// PRISM PCTL Property:\n// ${cleanFormula}\n`;
+    code += `\n// Property to verify\n// ${cleanFormula}\n`;
   }
 
   return code;
@@ -28052,14 +30049,28 @@ import { resolveEdgeValue } from '@tula/simulation-engine';
  * Focuses on safety verification (LTL).
  */
 export function transpileToPromela(nodes: Node[], edges: Edge[], formula?: string): string {
+  const nameMap = new Map<string, string>();
+
   const cleanName = (id: string) => {
+    if (nameMap.has(id)) return nameMap.get(id)!;
     const node = nodes.find((n) => n.id === id);
-    const rawName = node?.data?.name || node?.data?.label || id;
+    let rawName = node?.data?.name;
+    if (!rawName || String(rawName).trim() === "") {
+       rawName = node?.data?.label || id;
+    }
     let name = String(rawName).replace(/[^a-zA-Z0-9_]/g, "_");
     if (/^[0-9]/.test(name)) {
       name = "v_" + name;
     }
-    return name;
+    let finalName = name;
+    let counter = 1;
+    const existingNames = Array.from(nameMap.values());
+    while (existingNames.includes(finalName)) {
+       finalName = `${name}_${counter}`;
+       counter++;
+    }
+    nameMap.set(id, finalName);
+    return finalName;
   };
 
   const pools = nodes.filter((n) => n.type === "poolNode" || n.data?.struct === "pool");
@@ -28200,14 +30211,28 @@ import { resolveEdgeValue } from '@tula/simulation-engine';
  * Focuses on CTL properties verification.
  */
 export function transpileToSMV(nodes: Node[], edges: Edge[], formula?: string): string {
+  const nameMap = new Map<string, string>();
+
   const cleanName = (id: string) => {
+    if (nameMap.has(id)) return nameMap.get(id)!;
     const node = nodes.find((n) => n.id === id);
-    const rawName = node?.data?.name || node?.data?.label || id;
+    let rawName = node?.data?.name;
+    if (!rawName || String(rawName).trim() === "") {
+       rawName = node?.data?.label || id;
+    }
     let name = String(rawName).replace(/[^a-zA-Z0-9_]/g, "_");
     if (/^[0-9]/.test(name)) {
       name = "v_" + name;
     }
-    return name;
+    let finalName = name;
+    let counter = 1;
+    const existingNames = Array.from(nameMap.values());
+    while (existingNames.includes(finalName)) {
+       finalName = `${name}_${counter}`;
+       counter++;
+    }
+    nameMap.set(id, finalName);
+    return finalName;
   };
 
   const pools = nodes.filter((n) => n.type === "poolNode" || n.data?.struct === "pool");
@@ -28332,14 +30357,28 @@ import { resolveEdgeValue } from '@tula/simulation-engine';
  * Focuses on TCTL temporal property verification.
  */
 export function transpileToXMLNTA(nodes: Node[], edges: Edge[], formula?: string): string {
+  const nameMap = new Map<string, string>();
+
   const cleanName = (id: string) => {
+    if (nameMap.has(id)) return nameMap.get(id)!;
     const node = nodes.find((n) => n.id === id);
-    const rawName = node?.data?.name || node?.data?.label || id;
+    let rawName = node?.data?.name;
+    if (!rawName || String(rawName).trim() === "") {
+       rawName = node?.data?.label || id;
+    }
     let name = String(rawName).replace(/[^a-zA-Z0-9_]/g, "_");
     if (/^[0-9]/.test(name)) {
       name = "v_" + name;
     }
-    return name;
+    let finalName = name;
+    let counter = 1;
+    const existingNames = Array.from(nameMap.values());
+    while (existingNames.includes(finalName)) {
+       finalName = `${name}_${counter}`;
+       counter++;
+    }
+    nameMap.set(id, finalName);
+    return finalName;
   };
 
   const pools = nodes.filter((n) => n.type === "poolNode" || n.data?.struct === "pool");
@@ -28516,6 +30555,442 @@ export class VerificationRegistry {
 ```
 
 
+## packages\verification-engine\temp2.props
+
+```props
+P>=1.0 [ F fail > 0 ];
+P>=1.0 [ F fail = 0 ];
+P>=1.0 [ F fail >= 100 ];
+P>=1.0 [ F success > 0 ];
+P>=1.0 [ F success = 0 ];
+P>=1.0 [ F success >= 100 ];
+P>=1.0 [ F Token > 0 ];
+P>=1.0 [ F Token = 0 ];
+P>=1.0 [ F Token >= 100 ];
+P>=1.0 [ F fall > 0 ];
+P>=1.0 [ F fall = 0 ];
+P>=1.0 [ F fall >= 100 ];
+```
+
+
+## scratch\test-consumer.ts
+
+```ts
+import { TreeBasedEngine } from "d:/VTTrofimchuk/other/tula-updated/packages/simulation-engine/src/tree/tree-engine";
+
+const nodes = [
+  { id: "source1", type: "sourceNode", data: { generationRate: 6, struct: "source", distributionType: "temporal" } },
+  { id: "pool1", type: "poolNode", data: { value: 0, struct: "pool" } },
+  { id: "consumer1", type: "consumerNode", data: { struct: "consumer" } }
+];
+
+const edges = [
+  { id: "edge1", source: "source1", target: "pool1", data: { value: 5 } },
+  { id: "edge2", source: "pool1", target: "consumer1", data: { value: 1 } }
+];
+
+const engine = new TreeBasedEngine(nodes as any, edges as any);
+const plan = engine.step();
+console.log(JSON.stringify(plan.trees, null, 2));
+```
+
+
+## scratch\test-error.ts
+
+```ts
+import { TreeBasedEngine } from "d:/VTTrofimchuk/other/tula-updated/packages/simulation-engine/src/tree/tree-engine";
+
+function printSteps(e1: number, e2: number) {
+  const nodes = [
+    { id: "source1", type: "sourceNode", data: { generationRate: 6, struct: "source", distributionType: "temporal" } },
+    { id: "pool1", type: "poolNode", data: { value: 0, struct: "pool" } },
+    { id: "consumer1", type: "consumerNode", data: { struct: "consumer" } }
+  ];
+
+  const edges = [
+    { id: "edge1", source: "source1", target: "pool1", data: { value: e1 } },
+    { id: "edge2", source: "pool1", target: "consumer1", data: { value: e2 } }
+  ];
+
+  const engine = new TreeBasedEngine(nodes as any, edges as any);
+  console.log(`\n--- ${e1} and ${e2} ---`);
+  let poolVal = 0;
+  for (let s = 1; s <= 10; s++) {
+    let pending: any[] = [];
+    do {
+      const stepResult = engine.step({ mode: 'micro', pendingTasks: pending } as any);
+      engine.executeTrees(stepResult.trees);
+      pending = stepResult.pendingTasks || [];
+    } while (pending.length > 0);
+    
+    engine.advanceTime();
+    poolVal = (engine.getNodeState("pool1") as any).value;
+    console.log(`Step ${s}: poolVal = ${poolVal}`);
+  }
+}
+
+printSteps(5, 1);
+printSteps(6, 1);
+```
+
+
+## scratch\test-exact.ts
+
+```ts
+import { FitnessEvaluator } from "d:/VTTrofimchuk/other/tula-updated/packages/backend/src/modules/balance/domain/services/fitness-evaluator";
+import { GeneticOptimizer } from "d:/VTTrofimchuk/other/tula-updated/packages/backend/src/modules/balance/domain/services/genetic-optimizer";
+
+class MockEngine {
+  constructor(public nodes: any[], public edges: any[]) {}
+  state: any = { "pool1": { type: "pool", value: 1 } };
+  
+  getNodeState(id: string) {
+    return this.state[id];
+  }
+  
+  step() {
+    const e1 = Math.round(this.edges.find((e: any) => e.id === "edge1").data.value);
+    const e2 = Math.round(this.edges.find((e: any) => e.id === "edge2").data.value);
+    this.state["pool1"].value += (e1 - e2);
+    return { trees: [] };
+  }
+  
+  executeTrees() {}
+  advanceTime() {}
+}
+
+class DummyFactory {
+  create(nodes: any[], edges: any[]) {
+    return new MockEngine(nodes, edges);
+  }
+}
+
+const factory = new DummyFactory();
+const evaluator = new FitnessEvaluator(factory as any);
+const optimizer = new GeneticOptimizer(evaluator);
+
+const nodes = [
+  { id: "source1", type: "sourceNode", data: { generationRate: 1 } },
+  { id: "pool1", type: "poolNode", data: { value: 1 } },
+  { id: "consumer1", type: "consumerNode", data: {} }
+];
+
+const edges = [
+  { id: "edge1", source: "source1", target: "pool1", data: { value: 5 } },
+  { id: "edge2", source: "pool1", target: "consumer1", data: { value: 1 } }
+];
+
+const parameters: any[] = [
+  { id: "edge1", type: "edge", min: 1, max: 20 },
+  { id: "edge2", type: "edge", min: 1, max: 20 }
+];
+
+const targets: any[] = [
+  { nodeId: "pool1", targetValue: 50, step: 10, weight: 1 }
+];
+
+(async () => {
+  for (let i = 0; i < 10; i++) {
+    const res = await optimizer.runEvolution({
+      nodes, edges, parameters, targets, steps: 30, generations: 20, popSize: 12, offspringSize: 24
+    });
+    console.log(`RUN ${i}:`, res.bestParams, "FITNESS:", res.fitness);
+  }
+})();
+```
+
+
+## scratch\test-optimizer-unfixed.ts
+
+```ts
+import { FitnessEvaluator } from "d:/VTTrofimchuk/other/tula-updated/packages/backend/src/modules/balance/domain/services/fitness-evaluator";
+import { GeneticOptimizer } from "d:/VTTrofimchuk/other/tula-updated/packages/backend/src/modules/balance/domain/services/genetic-optimizer";
+
+class MockEngine {
+  constructor(public nodes: any[], public edges: any[]) {}
+  state: any = { "pool1": { type: "pool", value: 1 } };
+  
+  getNodeState(id: string) {
+    return this.state[id];
+  }
+  
+  step() {
+    const e1 = Math.floor(this.edges.find((e: any) => e.id === "edge1").data.value);
+    const e2 = Math.floor(this.edges.find((e: any) => e.id === "edge2").data.value);
+    // pool = pool + e1 - e2
+    this.state["pool1"].value += (e1 - e2);
+    return { trees: [] };
+  }
+  
+  executeTrees() {}
+  advanceTime() {}
+}
+
+class DummyFactory {
+  create(nodes: any[], edges: any[]) {
+    return new MockEngine(nodes, edges);
+  }
+}
+
+const factory = new DummyFactory();
+const evaluator = new FitnessEvaluator(factory as any);
+const optimizer = new GeneticOptimizer(evaluator);
+
+const nodes = [
+  { id: "source1", type: "sourceNode", data: { generationRate: 1 } },
+  { id: "pool1", type: "poolNode", data: { value: 1 } },
+  { id: "consumer1", type: "consumerNode", data: {} }
+];
+
+const edges = [
+  { id: "edge1", source: "source1", target: "pool1", data: { value: 5 } },
+  { id: "edge2", source: "pool1", target: "consumer1", data: { value: 1 } }
+];
+
+const parameters: any[] = [
+  { id: "edge1", type: "edge", min: 1, max: 20 },
+  { id: "edge2", type: "edge", min: 1, max: 20 }
+];
+
+const targets: any[] = [
+  { nodeId: "pool1", targetValue: 50, step: 10, weight: 1 }
+];
+
+optimizer.runEvolution({
+  nodes, edges, parameters, targets, steps: 30, generations: 50, popSize: 20, offspringSize: 40
+}).then(res => {
+  console.log("BEST PARAMS:", res.bestParams);
+  console.log("FITNESS:", res.fitness);
+});
+```
+
+
+## scratch\test-optimizer.ts
+
+```ts
+import { FitnessEvaluator } from "d:/VTTrofimchuk/other/tula-updated/packages/backend/src/modules/balance/domain/services/fitness-evaluator";
+import { GeneticOptimizer } from "d:/VTTrofimchuk/other/tula-updated/packages/backend/src/modules/balance/domain/services/genetic-optimizer";
+
+class MockEngine {
+  constructor(public nodes: any[], public edges: any[]) {}
+  state: any = { "pool1": { type: "pool", value: 1 } };
+  
+  getNodeState(id: string) {
+    return this.state[id];
+  }
+  
+  step() {
+    const e1 = this.edges.find((e: any) => e.id === "edge1").data.value;
+    const e2 = this.edges.find((e: any) => e.id === "edge2").data.value;
+    // pool = pool + e1 - e2
+    this.state["pool1"].value += (e1 - e2);
+    return { trees: [] };
+  }
+  
+  executeTrees() {}
+  advanceTime() {}
+}
+
+class DummyFactory {
+  create(nodes: any[], edges: any[]) {
+    return new MockEngine(nodes, edges);
+  }
+}
+
+const factory = new DummyFactory();
+const evaluator = new FitnessEvaluator(factory as any);
+const optimizer = new GeneticOptimizer(evaluator);
+
+const nodes = [
+  { id: "source1", type: "sourceNode", data: { generationRate: 1 } },
+  { id: "pool1", type: "poolNode", data: { value: 1 } },
+  { id: "consumer1", type: "consumerNode", data: {} }
+];
+
+const edges = [
+  { id: "edge1", source: "source1", target: "pool1", data: { value: 5 } },
+  { id: "edge2", source: "pool1", target: "consumer1", data: { value: 1 } }
+];
+
+const parameters: any[] = [
+  { id: "edge1", type: "edge", min: 1, max: 20 },
+  { id: "edge2", type: "edge", min: 1, max: 20 }
+];
+
+const targets: any[] = [
+  { nodeId: "pool1", targetValue: 50, step: 10, weight: 1 }
+];
+
+optimizer.runEvolution({
+  nodes, edges, parameters, targets, steps: 30, generations: 50, popSize: 20, offspringSize: 40
+}).then(res => {
+  console.log("BEST PARAMS:", res.bestParams);
+  console.log("FITNESS:", res.fitness);
+});
+```
+
+
+## scratch\test-real2.ts
+
+```ts
+import { FitnessEvaluator } from "d:/VTTrofimchuk/other/tula-updated/packages/backend/src/modules/balance/domain/services/fitness-evaluator";
+import { GeneticOptimizer } from "d:/VTTrofimchuk/other/tula-updated/packages/backend/src/modules/balance/domain/services/genetic-optimizer";
+import { TreeEngine } from "../../packages/simulation-engine/src/tree/tree-engine";
+
+class DummyFactory {
+  create(nodes: any[], edges: any[]) {
+    return new TreeEngine({ nodes, edges } as any);
+  }
+}
+
+const factory = new DummyFactory();
+const evaluator = new FitnessEvaluator(factory as any);
+const optimizer = new GeneticOptimizer(evaluator);
+
+const nodes = [
+  { id: "source1", type: "sourceNode", data: { generationRate: 1, struct: "source" } },
+  { id: "pool1", type: "poolNode", data: { value: 1, struct: "pool" } },
+  { id: "consumer1", type: "consumerNode", data: { struct: "consumer" } }
+];
+
+const edges = [
+  { id: "edge1", source: "source1", target: "pool1", data: { value: 5 } },
+  { id: "edge2", source: "pool1", target: "consumer1", data: { value: 1 } }
+];
+
+const parameters: any[] = [
+  { id: "edge1", type: "edge", min: 1, max: 20 },
+  { id: "edge2", type: "edge", min: 1, max: 20 }
+];
+
+const targets: any[] = [
+  { nodeId: "pool1", targetValue: 50, step: 10, weight: 1 }
+];
+
+optimizer.runEvolution({
+  nodes, edges, parameters, targets, steps: 30, generations: 50, popSize: 20, offspringSize: 40
+}).then(res => {
+  console.log("BEST PARAMS:", res.bestParams);
+  console.log("FITNESS:", res.fitness);
+});
+```
+
+
+## scratch\test-real3.ts
+
+```ts
+import { TreeBasedEngine } from "d:/VTTrofimchuk/other/tula-updated/packages/simulation-engine/src/tree/tree-engine";
+
+const nodes = [
+  { id: "source1", type: "sourceNode", data: { generationRate: 6, struct: "source", distributionType: "temporal" } },
+  { id: "pool1", type: "poolNode", data: { value: 0, struct: "pool" } }
+];
+
+const edges = [
+  { id: "edge1", source: "source1", target: "pool1", data: { value: 6 } }
+];
+
+const engine = new TreeBasedEngine(nodes as any, edges as any);
+const plan = engine.step({ nodes: nodes as any, edges: edges as any, mode: 'micro' });
+engine.executeTrees(plan.trees);
+
+let pending = plan.pendingTasks || [];
+let microSteps = 1;
+while (pending.length > 0 && microSteps < 20) {
+  const stepResult = engine.step({ nodes: nodes as any, edges: edges as any, mode: 'micro', pendingTasks: pending });
+  engine.executeTrees(stepResult.trees);
+  pending = stepResult.pendingTasks || [];
+  microSteps++;
+}
+
+const state: any = engine.getNodeState("pool1");
+console.log("Pool value after 1 tick (20 microsteps):", state.value);
+console.log("Microsteps run:", microSteps);
+```
+
+
+## scratch\test-real4.ts
+
+```ts
+import { TreeBasedEngine } from "d:/VTTrofimchuk/other/tula-updated/packages/simulation-engine/src/tree/tree-engine";
+
+const nodes = [
+  { id: "source1", type: "sourceNode", data: { generationRate: 6, struct: "source", distributionType: "temporal" } },
+  { id: "pool1", type: "poolNode", data: { value: 0, struct: "pool" } },
+  { id: "consumer1", type: "consumerNode", data: { struct: "consumer" } }
+];
+
+const edges = [
+  { id: "edge1", source: "source1", target: "pool1", data: { value: 6 } },
+  { id: "edge2", source: "pool1", target: "consumer1", data: { value: 1 } }
+];
+
+const engine = new TreeBasedEngine(nodes as any, edges as any);
+const plan = engine.step({ nodes: nodes as any, edges: edges as any, mode: 'micro' });
+engine.executeTrees(plan.trees);
+
+let pending = plan.pendingTasks || [];
+let microSteps = 1;
+while (pending.length > 0 && microSteps < 20) {
+  const stepResult = engine.step({ nodes: nodes as any, edges: edges as any, mode: 'micro', pendingTasks: pending });
+  engine.executeTrees(stepResult.trees);
+  pending = stepResult.pendingTasks || [];
+  microSteps++;
+}
+
+const state: any = engine.getNodeState("pool1");
+console.log("Pool value after 1 tick:", state.value);
+console.log("Microsteps run:", microSteps);
+```
+
+
+## scratch\test-ui.ts
+
+```ts
+import { TreeBasedEngine } from "d:/VTTrofimchuk/other/tula-updated/packages/simulation-engine/src/tree/tree-engine";
+
+let nodes: any = [
+  { id: "source1", type: "sourceNode", data: { generationRate: 6, struct: "source", distributionType: "temporal", startTurn: 0, interval: 1 } },
+  { id: "pool1", type: "poolNode", data: { value: 0, struct: "pool" } },
+  { id: "consumer1", type: "consumerNode", data: { struct: "consumer" } }
+];
+
+let edges: any = [
+  { id: "edge1", source: "source1", target: "pool1", data: { value: 6 } },
+  { id: "edge2", source: "pool1", target: "consumer1", data: { value: 1 } }
+];
+
+let pendingTasks: any[] = [];
+let totalMicroSteps = 0;
+
+for (let turn = 0; turn < 1; turn++) {
+  // UI turn loop (up to 20 microsteps)
+  for (let micro = 0; micro < 20; micro++) {
+    const engine = new TreeBasedEngine(nodes, edges, {
+      commitStore: (nodeId, data) => {
+        const node = nodes.find((n: any) => n.id === nodeId);
+        if (node) {
+          node.data = { ...node.data, ...data };
+        }
+      }
+    });
+
+    const stepResult = engine.step({ nodes, edges, mode: 'micro', pendingTasks });
+    if (stepResult.trees.length > 0) {
+      engine.executeTrees(stepResult.trees);
+    }
+    pendingTasks = stepResult.pendingTasks || [];
+    totalMicroSteps++;
+
+    if (pendingTasks.length === 0) break;
+  }
+}
+
+console.log("Pool value after UI loop:", nodes.find((n: any) => n.id === "pool1").data.value);
+console.log("Microsteps run:", totalMicroSteps);
+```
+
+
 ## .dockerignore
 
 ```
@@ -28527,6 +31002,45 @@ dist
 .git
 .env
 .pnpm-store
+```
+
+
+## .env
+
+```
+# Настройки базы данных (значения из dev-режима)
+POSTGRES_USER=tula_user
+POSTGRES_PASSWORD=tula_password
+POSTGRES_DB=tula_db
+
+# Секрет для генерации JWT токенов
+JWT_SECRET=tula_secret_jwt_key_2026
+
+# Ваш логин в Docker Hub
+DOCKER_USERNAME=inanisimber
+
+# URL бэкенда для фронтенда (IP сервера)
+BACKEND_URL=http://10.160.88.244:5000
+```
+
+
+## .env.example
+
+```example
+# Настройки базы данных
+POSTGRES_USER=tula_user
+POSTGRES_PASSWORD=your_super_secret_db_password
+POSTGRES_DB=tula_db
+
+# Секрет для генерации JWT токенов (сделайте длинным и случайным)
+JWT_SECRET=your_super_secret_jwt_key_2026
+
+# Ваш логин в Docker Hub (чтобы было удобно менять)
+DOCKER_USERNAME=your_dockerhub_username
+
+# URL бэкенда для фронтенда (на сервере это может быть публичный IP или домен)
+# Если вы пока не используете Nginx, укажите IP вашего сервера, например: http://123.45.67.89:5000
+BACKEND_URL=http://your_server_ip:5000
 ```
 
 
@@ -28942,6 +31456,9 @@ importers:
       dagre:
         specifier: ^0.8.5
         version: 0.8.5
+      elkjs:
+        specifier: ^0.12.0
+        version: 0.12.0
       lucide-react:
         specifier: ^0.469.0
         version: 0.469.0(react@19.2.7)
@@ -32541,6 +35058,9 @@ packages:
 
   electron-to-chromium@1.5.377:
     resolution: {integrity: sha512-cH1jZgJHoezfTnKfKwnScpHywTFVnJUNITDPREFdhNjiuD502+QFpG0Qk7G8jhsV/f+CEAFlIrzP1fT+IMb92g==}
+
+  elkjs@0.12.0:
+    resolution: {integrity: sha512-YZcKynxVxYoKIOEpywEPwCFdg+BTbxQRNf3pbwdDCvc8O3kQD8bmIwSxKU1eOTVc4Xo+VG9Te+575mlfvOrhEQ==}
 
   emittery@0.13.1:
     resolution: {integrity: sha512-DeWwawk6r5yR9jFgnDKYt4sLS0LmHJJi3ZOnb5/JdbYwj3nW+FxQnHIjhBKz8YLC7oRNPVM9NQ47I3CVx34eqQ==}
@@ -38240,6 +40760,8 @@ snapshots:
 
   electron-to-chromium@1.5.377: {}
 
+  elkjs@0.12.0: {}
+
   emittery@0.13.1: {}
 
   emoji-regex@10.6.0: {}
@@ -40671,5 +43193,66 @@ allowBuilds:
   protobufjs: true
   bcrypt: set this to true or false
   msgpackr-extract: set this to true or false
+```
+
+
+## test-parser.ts
+
+```ts
+import { SpecLexer } from './packages/frontend/src/features/abstractions/services/spec-lexer';
+import { SpecParser } from './packages/frontend/src/features/abstractions/services/spec-parser';
+
+const code = `Entity Card {
+  State {
+    Element: Enum(Fire, Water, Earth, Air)
+    Attack: Int[1, 10]
+    Health: Int[1, 10]
+  }  
+  Event Play {
+    Requires: Player.Mana >= 1
+    Effect: Player.Mana -= 1
+    P[Board.AddCard(Self)] = 1
+  }
+  Event Attack {
+    Target: Card
+    Effect: Target.Health -= Self.Attack
+    P[Self.Health -= Target.Attack] = 0.5
+  }
+}
+Entity Player {
+  State {
+    Health: Int[0, 30]
+    Mana: Int[0, 10]
+    Deck: List<Card>
+    Hand: List<Card>
+  }
+  Event DrawCard {
+    Requires: Deck.Size > 0
+    Effect: Hand.Add(Deck.RemoveTop())
+  }
+  Event StartTurn {
+    Effect: Mana = Min(Mana + 1, 10)
+    Trigger: DrawCard
+  }
+}
+Rule ElementalAdvantage {
+  When: Card(Element: Fire).Attack(Card(Element: Air))
+  Effect: Attacker.Attack *= 1.5
+}
+Rule GameFlow {
+  G(Player1.Health > 0 ∧ Player2.Health > 0 U GameOver)
+  F(Player1.Health <= 0 ∨ Player2.Health <= 0) -> GameOver
+}`;
+
+try {
+  const lexer = new SpecLexer(code);
+  const tokens = lexer.tokenize();
+  console.log("Tokens count:", tokens.length);
+  const parser = new SpecParser(tokens);
+  const ast = parser.parse();
+  console.log(JSON.stringify(ast, null, 2));
+} catch (e) {
+  console.error(e);
+}
 ```
 
