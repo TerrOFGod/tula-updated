@@ -1,0 +1,229 @@
+{
+  "nodes": [
+    {
+      "id": "state_idle",
+      "type": "poolNode",
+      "data": {
+        "name": "IDLE",
+        "label": "IDLE",
+        "struct": "Pool",
+        "type": "int",
+        "initialValue": 1,
+        "value": 1,
+        "position": { "x": 100, "y": 200 }
+      },
+      "position": { "x": 100, "y": 200 },
+      "measured": { "width": 110, "height": 73 }
+    },
+    {
+      "id": "state_charge",
+      "type": "poolNode",
+      "data": {
+        "name": "CHARGE",
+        "label": "CHARGE",
+        "struct": "Pool",
+        "type": "int",
+        "initialValue": 0,
+        "value": 0,
+        "position": { "x": 350, "y": 200 }
+      },
+      "position": { "x": 350, "y": 200 },
+      "measured": { "width": 110, "height": 73 }
+    },
+    {
+      "id": "state_active",
+      "type": "poolNode",
+      "data": {
+        "name": "ACTIVE",
+        "label": "ACTIVE",
+        "struct": "Pool",
+        "type": "int",
+        "initialValue": 0,
+        "value": 0,
+        "position": { "x": 600, "y": 200 }
+      },
+      "position": { "x": 600, "y": 200 },
+      "measured": { "width": 110, "height": 73 }
+    },
+    {
+      "id": "state_cooldown",
+      "type": "poolNode",
+      "data": {
+        "name": "COOLDOWN",
+        "label": "COOLDOWN",
+        "struct": "Pool",
+        "type": "int",
+        "initialValue": 0,
+        "value": 0,
+        "position": { "x": 850, "y": 200 }
+      },
+      "position": { "x": 850, "y": 200 },
+      "measured": { "width": 110, "height": 73 }
+    },
+    {
+      "id": "gate_mana",
+      "type": "gateNode",
+      "data": {
+        "name": "θ_3 (mana cost)",
+        "label": "θ_3",
+        "struct": "Gate",
+        "gateType": "deterministic",
+        "position": { "x": 225, "y": 200 }
+      },
+      "position": { "x": 225, "y": 200 },
+      "measured": { "width": 110, "height": 65 }
+    },
+    {
+      "id": "gate_cooldown",
+      "type": "gateNode",
+      "data": {
+        "name": "θ_2 (cooldown, мс)",
+        "label": "θ_2",
+        "struct": "Gate",
+        "gateType": "deterministic",
+        "position": { "x": 725, "y": 200 }
+      },
+      "position": { "x": 725, "y": 200 },
+      "measured": { "width": 110, "height": 65 }
+    },
+    {
+      "id": "gate_damage",
+      "type": "gateNode",
+      "data": {
+        "name": "θ_1 (damage)",
+        "label": "θ_1",
+        "struct": "Gate",
+        "gateType": "deterministic",
+        "position": { "x": 600, "y": 50 }
+      },
+      "position": { "x": 600, "y": 50 },
+      "measured": { "width": 110, "height": 65 }
+    },
+    {
+      "id": "end_cooldown",
+      "type": "endNode",
+      "data": {
+        "name": "Terminal",
+        "label": "Terminal",
+        "struct": "End",
+        "endType": "win",
+        "position": { "x": 1100, "y": 200 }
+      },
+      "position": { "x": 1100, "y": 200 },
+      "measured": { "width": 110, "height": 65 }
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge_idle_gate1",
+      "source": "state_idle",
+      "target": "gate_mana",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource"
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    },
+    {
+      "id": "edge_gate1_charge",
+      "source": "gate_mana",
+      "target": "state_charge",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource"
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    },
+    {
+      "id": "edge_charge_active",
+      "source": "state_charge",
+      "target": "state_active",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource"
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    },
+    {
+      "id": "edge_active_gate2",
+      "source": "state_active",
+      "target": "gate_cooldown",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource"
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    },
+    {
+      "id": "edge_gate2_cooldown",
+      "source": "gate_cooldown",
+      "target": "state_cooldown",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource"
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    },
+    {
+      "id": "edge_active_gate3",
+      "source": "state_active",
+      "target": "gate_damage",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger"
+      },
+      "sourceHandle": "top",
+      "targetHandle": "bottom"
+    },
+    {
+      "id": "edge_cooldown_end",
+      "source": "state_cooldown",
+      "target": "end_cooldown",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource"
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "param_theta1",
+      "name": "theta_1_damage",
+      "scope": "local",
+      "nodeId": "gate_damage",
+      "type": "bound",
+      "targetPoolId": "Damage_Pool"
+    },
+    {
+      "id": "param_theta2",
+      "name": "theta_2_cooldown",
+      "scope": "local",
+      "nodeId": "gate_cooldown",
+      "type": "bound",
+      "targetPoolId": "Time_Pool"
+    },
+    {
+      "id": "param_theta3",
+      "name": "theta_3_mana",
+      "scope": "local",
+      "nodeId": "gate_mana",
+      "type": "bound",
+      "targetPoolId": "Mana_Pool"
+    }
+  ],
+  "abstractions": []
+}

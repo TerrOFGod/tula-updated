@@ -1,0 +1,289 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-262 -48 1530 976" width="1530" height="976" style="background-color: #ffffff; font-family: system-ui, -apple-system, sans-serif;">
+  <defs>
+    <!-- Arrowhead markers -->
+    <marker id="arrow-slate" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#94a3b8"/>
+    </marker>
+    <marker id="arrow-rose" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#f43f5e"/>
+    </marker>
+    <marker id="arrow-cyan" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#06b6d4"/>
+    </marker>
+    <marker id="arrow-green" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#16a34a"/>
+    </marker>
+    <!-- Drop shadow for nodes -->
+    <filter id="shadow" x="-5%" y="-5%" width="115%" height="120%" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="0" dy="1.5" stdDeviation="2.5" flood-color="#000000" flood-opacity="0.06"/>
+    </filter>
+  </defs>
+  <!-- Edges -->
+  <g class="edges">
+  <path d="M 674.0 472.0 C 783.4 472.0, 807.7 201.5, 917.0 201.5" fill="none" stroke="#06b6d4" stroke-width="2.0" marker-end="url(#arrow-cyan)"/>
+  <g transform="translate(795.5, 336.7)">
+    <rect x="-75.2" y="-10.0" width="150.5" height="20" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+    <text x="0" y="3.5" text-anchor="middle" font-size="9.5" font-weight="600" fill="#334155" font-family="SF Mono, Consolas, monospace">fx(a > 0 && b == 0)=1</text>
+  </g>
+  <path d="M 1004.8 770.5 C 1051.0 770.5, 1061.3 822.4, 1107.6 822.4" fill="none" stroke="#94a3b8" stroke-width="2.0" marker-end="url(#arrow-slate)"/>
+  <g transform="translate(1056.2, 796.4)">
+    <rect x="-9" y="-9" width="18" height="18" rx="9" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+    <text x="0" y="3.5" text-anchor="middle" font-size="10" font-weight="600" fill="#475569" font-family="SF Mono, Consolas, monospace">1</text>
+  </g>
+  <path d="M 1006.8 590.8 C 1052.8 590.8, 1063.0 640.5, 1109.0 640.5" fill="none" stroke="#94a3b8" stroke-width="2.0" marker-end="url(#arrow-slate)"/>
+  <g transform="translate(1057.9, 615.6)">
+    <rect x="-9" y="-9" width="18" height="18" rx="9" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+    <text x="0" y="3.5" text-anchor="middle" font-size="10" font-weight="600" fill="#475569" font-family="SF Mono, Consolas, monospace">1</text>
+  </g>
+  <path d="M 1005.4 399.3 C 1049.3 399.3, 1059.1 444.1, 1103.1 444.1" fill="none" stroke="#94a3b8" stroke-width="2.0" marker-end="url(#arrow-slate)"/>
+  <g transform="translate(1054.2, 421.7)">
+    <rect x="-9" y="-9" width="18" height="18" rx="9" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+    <text x="0" y="3.5" text-anchor="middle" font-size="10" font-weight="600" fill="#475569" font-family="SF Mono, Consolas, monospace">1</text>
+  </g>
+  <path d="M 1027.0 201.5 C 1063.8 201.5, 1072.0 257.0, 1108.8 257.0" fill="none" stroke="#94a3b8" stroke-width="2.0" marker-end="url(#arrow-slate)"/>
+  <g transform="translate(1067.9, 229.3)">
+    <rect x="-9" y="-9" width="18" height="18" rx="9" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+    <text x="0" y="3.5" text-anchor="middle" font-size="10" font-weight="600" fill="#475569" font-family="SF Mono, Consolas, monospace">1</text>
+  </g>
+  <path d="M -97.1 50.0 C -32.3 50.0, -17.9 53.9, 46.8 53.9" fill="none" stroke="#94a3b8" stroke-width="2.0" marker-end="url(#arrow-slate)"/>
+  <g transform="translate(-25.1, 52.0)">
+    <rect x="-9" y="-9" width="18" height="18" rx="9" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+    <text x="0" y="3.5" text-anchor="middle" font-size="10" font-weight="600" fill="#475569" font-family="SF Mono, Consolas, monospace">1</text>
+  </g>
+  <path d="M 335.0 325.0 C 335.0 216.5, 336.3 192.4, 336.3 83.8" fill="none" stroke="#06b6d4" stroke-width="2.0" marker-end="url(#arrow-cyan)"/>
+  <g transform="translate(335.7, 204.4)">
+    <rect x="-88.2" y="-10.0" width="176.5" height="20" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+    <text x="0" y="3.5" text-anchor="middle" font-size="9.5" font-weight="600" fill="#334155" font-family="SF Mono, Consolas, monospace">fx(try == 0 && res > 0)=1</text>
+  </g>
+  <path d="M -157.0 330.0 C -157.0 218.4, -152.1 193.6, -152.1 82.0" fill="none" stroke="#94a3b8" stroke-width="2.0" stroke-dasharray="5 5" marker-end="url(#arrow-slate)"/>
+  <path d="M 1004.8 770.5 C 1046.3 770.5, 1055.5 719.4, 1097.0 719.4" fill="none" stroke="#94a3b8" stroke-width="2.0" stroke-dasharray="5 5" marker-end="url(#arrow-slate)"/>
+  <path d="M 625.0 65.5 C 625.0 143.3, 624.4 160.6, 624.4 238.5" fill="none" stroke="#06b6d4" stroke-width="2.0" marker-end="url(#arrow-cyan)"/>
+  <g transform="translate(596.7, 152.0)">
+    <rect x="-46.0" y="-10.0" width="92.0" height="20" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+    <text x="0" y="3.5" text-anchor="middle" font-size="9.5" font-weight="600" fill="#334155" font-family="SF Mono, Consolas, monospace">fx(Ac_b>0)=1</text>
+  </g>
+  <path d="M 648.4 238.5 C 648.4 160.6, 649.0 143.3, 649.0 65.5" fill="none" stroke="#06b6d4" stroke-width="2.0" marker-end="url(#arrow-cyan)"/>
+  <g transform="translate(676.7, 152.0)">
+    <rect x="-49.2" y="-10.0" width="98.5" height="20" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+    <text x="0" y="3.5" text-anchor="middle" font-size="9.5" font-weight="600" fill="#334155" font-family="SF Mono, Consolas, monospace">fx(Rel_b>0)=1</text>
+  </g>
+  <path d="M 876.0 24.5 C 793.2 24.5, 774.8 23.5, 692.0 23.5" fill="none" stroke="#06b6d4" stroke-width="2.0" marker-end="url(#arrow-cyan)"/>
+  <g transform="translate(784.0, 10.0)">
+    <rect x="-49.2" y="-10.0" width="98.5" height="20" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+    <text x="0" y="3.5" text-anchor="middle" font-size="9.5" font-weight="600" fill="#334155" font-family="SF Mono, Consolas, monospace">fx(Rel_a>0)=1</text>
+  </g>
+  <path d="M 692.0 43.5 C 774.8 43.5, 793.2 44.5, 876.0 44.5" fill="none" stroke="#06b6d4" stroke-width="2.0" marker-end="url(#arrow-cyan)"/>
+  <g transform="translate(784.0, 58.0)">
+    <rect x="-46.0" y="-10.0" width="92.0" height="20" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+    <text x="0" y="3.5" text-anchor="middle" font-size="9.5" font-weight="600" fill="#334155" font-family="SF Mono, Consolas, monospace">fx(Ac_a>0)=1</text>
+  </g>
+  <path d="M 390.0 357.0 C 468.3 357.0, 485.7 472.0, 564.0 472.0" fill="none" stroke="#06b6d4" stroke-width="2.0" marker-end="url(#arrow-cyan)"/>
+  <g transform="translate(477.0, 414.5)">
+    <rect x="-49.2" y="-10.0" width="98.5" height="20" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+    <text x="0" y="3.5" text-anchor="middle" font-size="9.5" font-weight="600" fill="#334155" font-family="SF Mono, Consolas, monospace">fx(try > 0)=1</text>
+  </g>
+  <path d="M 674.0 472.0 C 773.4 472.0, 795.4 770.5, 894.8 770.5" fill="none" stroke="#06b6d4" stroke-width="2.0" marker-end="url(#arrow-cyan)"/>
+  <g transform="translate(784.4, 621.2)">
+    <rect x="-72.0" y="-10.0" width="144.0" height="20" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+    <text x="0" y="3.5" text-anchor="middle" font-size="9.5" font-weight="600" fill="#334155" font-family="SF Mono, Consolas, monospace">fx(a > 0 && b > 0)=1</text>
+  </g>
+  <path d="M 674.0 472.0 C 774.3 472.0, 796.5 590.8, 896.8 590.8" fill="none" stroke="#06b6d4" stroke-width="2.0" marker-end="url(#arrow-cyan)"/>
+  <g transform="translate(785.4, 531.4)">
+    <rect x="-78.5" y="-10.0" width="157.0" height="20" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+    <text x="0" y="3.5" text-anchor="middle" font-size="9.5" font-weight="600" fill="#334155" font-family="SF Mono, Consolas, monospace">fx(a == 0 && b == 0)=1</text>
+  </g>
+  <path d="M 674.0 472.0 C 773.6 472.0, 795.8 399.3, 895.4 399.3" fill="none" stroke="#06b6d4" stroke-width="2.0" marker-end="url(#arrow-cyan)"/>
+  <g transform="translate(784.7, 435.6)">
+    <rect x="-75.2" y="-10.0" width="150.5" height="20" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+    <text x="0" y="3.5" text-anchor="middle" font-size="9.5" font-weight="600" fill="#334155" font-family="SF Mono, Consolas, monospace">fx(a == 0 && b > 0)=1</text>
+  </g>
+  <path d="M -102.0 362.0 C 69.9 362.0, 108.1 357.0, 280.0 357.0" fill="none" stroke="#94a3b8" stroke-width="2.0" marker-end="url(#arrow-slate)"/>
+  <g transform="translate(89.0, 359.5)">
+    <rect x="-9" y="-9" width="18" height="18" rx="9" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+    <text x="0" y="3.5" text-anchor="middle" font-size="10" font-weight="600" fill="#475569" font-family="SF Mono, Consolas, monospace">1</text>
+  </g>
+  <path d="M 335.0 389.0 C 335.0 490.5, 333.0 513.0, 333.0 614.5" fill="none" stroke="#06b6d4" stroke-width="2.0" marker-end="url(#arrow-cyan)"/>
+  <g transform="translate(334.0, 501.8)">
+    <rect x="-91.5" y="-10.0" width="183.0" height="20" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+    <text x="0" y="3.5" text-anchor="middle" font-size="9.5" font-weight="600" fill="#334155" font-family="SF Mono, Consolas, monospace">fx(try == 0 && res == 0)=1</text>
+  </g>
+  <path d="M 1027.0 201.5 C 1059.5 201.5, 1066.7 153.7, 1099.3 153.7" fill="none" stroke="#94a3b8" stroke-width="2.0" stroke-dasharray="5 5" marker-end="url(#arrow-slate)"/>
+  <path d="M 1005.4 399.3 C 1046.6 399.3, 1055.7 342.5, 1096.9 342.5" fill="none" stroke="#94a3b8" stroke-width="2.0" stroke-dasharray="5 5" marker-end="url(#arrow-slate)"/>
+  <path d="M 1006.8 590.8 C 1047.4 590.8, 1056.4 543.3, 1097.0 543.3" fill="none" stroke="#94a3b8" stroke-width="2.0" stroke-dasharray="5 5" marker-end="url(#arrow-slate)"/>
+  </g>
+  <!-- Nodes -->
+  <g class="nodes">
+<g class="node node-poolNode" id="node-VrwbGL0rUxd5pYMkkWfgg">
+  <rect x="894.7801022994929" y="738.492194028249" width="110" height="64" rx="14" ry="14" fill="#dbeafe" stroke="#93c5fd" stroke-width="1.5" filter="url(#shadow)"/>
+  <text x="949.7801022994929" y="773.492194028249" text-anchor="middle" font-size="20" font-weight="700" fill="#1e40af" font-family="system-ui, sans-serif">0</text>
+  <text x="949.7801022994929" y="789.492194028249" text-anchor="middle" font-size="9" fill="#64748b" font-family="SF Mono, Consolas, monospace">int [0-100]</text>
+  <text x="949.7801022994929" y="818.492194028249" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a" font-family="system-ui, sans-serif">START_ROUND_HH</text>
+</g>
+<g class="node node-consumerNode" id="node-8ezPLAO4qhY6QWcT2OW-X">
+  <rect x="1108.9870276477031" y="608.5098612046904" width="110" height="64" rx="14" ry="14" fill="#fee2e2" stroke="#fca5a5" stroke-width="1.5" filter="url(#shadow)"/>
+  <g transform="translate(1108.9870276477031, 608.5098612046904)"><circle cx="55" cy="32" r="11" fill="none" stroke="#dc2626" stroke-width="2"/><line x1="48" y1="32" x2="62" y2="32" stroke="#dc2626" stroke-width="2" stroke-linecap="round"/></g>
+</g>
+<g class="node node-consumerNode" id="node-IO_Z4Ld4BrnsHHpN3ZeY1">
+  <rect x="1108.8446456731788" y="224.9854111012115" width="110" height="64" rx="14" ry="14" fill="#fee2e2" stroke="#fca5a5" stroke-width="1.5" filter="url(#shadow)"/>
+  <g transform="translate(1108.8446456731788, 224.9854111012115)"><circle cx="55" cy="32" r="11" fill="none" stroke="#dc2626" stroke-width="2"/><line x1="48" y1="32" x2="62" y2="32" stroke="#dc2626" stroke-width="2" stroke-linecap="round"/></g>
+</g>
+<g class="node node-consumerNode" id="node-zd74TqZXHo5Bds4LmiPx2">
+  <rect x="1103.0679490529553" y="412.1311192540672" width="110" height="64" rx="14" ry="14" fill="#fee2e2" stroke="#fca5a5" stroke-width="1.5" filter="url(#shadow)"/>
+  <g transform="translate(1103.0679490529553, 412.1311192540672)"><circle cx="55" cy="32" r="11" fill="none" stroke="#dc2626" stroke-width="2"/><line x1="48" y1="32" x2="62" y2="32" stroke="#dc2626" stroke-width="2" stroke-linecap="round"/></g>
+</g>
+<g class="node node-consumerNode" id="node-_aNx5a7Rsqjt45gApTMIm">
+  <rect x="1107.5888248610981" y="790.351344572517" width="110" height="64" rx="14" ry="14" fill="#fee2e2" stroke="#fca5a5" stroke-width="1.5" filter="url(#shadow)"/>
+  <g transform="translate(1107.5888248610981, 790.351344572517)"><circle cx="55" cy="32" r="11" fill="none" stroke="#dc2626" stroke-width="2"/><line x1="48" y1="32" x2="62" y2="32" stroke="#dc2626" stroke-width="2" stroke-linecap="round"/></g>
+</g>
+<g class="node node-poolNode" id="node-9Q6AeMPYdWR2dJI39SceS">
+  <rect x="280" y="325" width="110" height="64" rx="14" ry="14" fill="#dbeafe" stroke="#93c5fd" stroke-width="1.5" filter="url(#shadow)"/>
+  <text x="335.0" y="360" text-anchor="middle" font-size="20" font-weight="700" fill="#1e40af" font-family="system-ui, sans-serif">0</text>
+  <text x="335.0" y="376" text-anchor="middle" font-size="9" fill="#64748b" font-family="SF Mono, Consolas, monospace">int [0-100]</text>
+  <text x="335.0" y="405" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a" font-family="system-ui, sans-serif">CHECK_TRIALS</text>
+</g>
+<g class="node node-poolNode" id="node--cliZSQhDAlgbI7gzAX7E">
+  <rect x="895.3690910335704" y="367.32062079975293" width="110" height="64" rx="14" ry="14" fill="#dbeafe" stroke="#93c5fd" stroke-width="1.5" filter="url(#shadow)"/>
+  <text x="950.3690910335704" y="402.32062079975293" text-anchor="middle" font-size="20" font-weight="700" fill="#1e40af" font-family="system-ui, sans-serif">0</text>
+  <text x="950.3690910335704" y="418.32062079975293" text-anchor="middle" font-size="9" fill="#64748b" font-family="SF Mono, Consolas, monospace">int [0-100]</text>
+  <text x="950.3690910335704" y="447.32062079975293" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a" font-family="system-ui, sans-serif">START_ROUND_IH</text>
+</g>
+<g class="node node-poolNode" id="node-WYJKmq1KS8m3nePsnoLCT">
+  <rect x="916.9678101856385" y="169.52446334354846" width="110" height="64" rx="14" ry="14" fill="#dbeafe" stroke="#93c5fd" stroke-width="1.5" filter="url(#shadow)"/>
+  <text x="971.9678101856385" y="204.52446334354846" text-anchor="middle" font-size="20" font-weight="700" fill="#1e40af" font-family="system-ui, sans-serif">0</text>
+  <text x="971.9678101856385" y="220.52446334354846" text-anchor="middle" font-size="9" fill="#64748b" font-family="SF Mono, Consolas, monospace">int [0-100]</text>
+  <text x="971.9678101856385" y="249.52446334354846" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a" font-family="system-ui, sans-serif">START_ROUND_HI</text>
+</g>
+<g class="node node-triggerNode" id="node-R440V300t0bWJa77_wgUD">
+  <rect x="1096.9190785947474" y="310.47247183519374" width="110" height="64" rx="14" ry="14" fill="#cffafe" stroke="#67e8f9" stroke-width="1.5" filter="url(#shadow)"/>
+  <g transform="translate(1106.9190785947474, 306.47247183519374) scale(0.85)">
+<g transform="translate(43, 14) scale(0.95)" stroke="#0e7490" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M18 16.98h-5.99c-1.1 0-1.95.94-2.48 1.9A4 4 0 0 1 2 17c.01-.7.2-1.4.57-2"/>
+  <path d="m6 17 3.13-5.78c.53-.97.1-2.18-.5-3.1a4 4 0 1 1 6.89-4.06l-.01.02"/>
+  <path d="m12 10.3 3.09 5.73c.53.98 1.6 1.48 2.66 1.34A4 4 0 0 0 21 13a4 4 0 0 0-4.66-3.95"/>
+</g>
+</g>
+  <g transform="translate(1105.9190785947474, 350.47247183519374)">
+    <rect width="92" height="14" rx="3" fill="#ffffff" fill-opacity="0.85" stroke="#cbd5e1" stroke-width="0.75"/>
+    <circle cx="6" cy="7" r="3" fill="#ef4444"/>
+    <circle cx="6" cy="7" r="1.5" fill="#ffffff"/>
+    <text x="12" y="10.5" font-size="7.5" font-family="system-ui, sans-serif" font-weight="600" fill="#334155">ROUND_IH_Source</text>
+  </g>
+  <text x="1151.9190785947474" y="390.47247183519374" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a" font-family="system-ui, sans-serif">ROUND_IH_Trigger</text>
+</g>
+<g class="node node-poolNode" id="node-r-pjcimUJICD1Rvq6jnxl">
+  <rect x="582" y="1.5" width="110" height="64" rx="14" ry="14" fill="#dbeafe" stroke="#93c5fd" stroke-width="1.5" filter="url(#shadow)"/>
+  <text x="637.0" y="36.5" text-anchor="middle" font-size="20" font-weight="700" fill="#1e40af" font-family="system-ui, sans-serif">2</text>
+  <text x="637.0" y="52.5" text-anchor="middle" font-size="9" fill="#64748b" font-family="SF Mono, Consolas, monospace">int [0-100]</text>
+  <text x="637.0" y="81.5" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a" font-family="system-ui, sans-serif">RESOURCE_POOL</text>
+</g>
+<g class="node node-poolNode" id="node-QolgCMlfZyhjV_5LzpBDn">
+  <rect x="581.3993073818488" y="238.4621736478905" width="110" height="64" rx="14" ry="14" fill="#dbeafe" stroke="#93c5fd" stroke-width="1.5" filter="url(#shadow)"/>
+  <text x="636.3993073818488" y="273.4621736478905" text-anchor="middle" font-size="20" font-weight="700" fill="#1e40af" font-family="system-ui, sans-serif">0</text>
+  <text x="636.3993073818488" y="289.4621736478905" text-anchor="middle" font-size="9" fill="#64748b" font-family="SF Mono, Consolas, monospace">int [0-100]</text>
+  <text x="636.3993073818488" y="318.4621736478905" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a" font-family="system-ui, sans-serif">B_HOLDING_POOL</text>
+</g>
+<g class="node node-sourceNode" id="node--gsml_FLitZVYoEWjLxEW">
+  <rect x="-211.99999999999997" y="330" width="110" height="64" rx="14" ry="14" fill="#dcfce7" stroke="#86efac" stroke-width="1.5" filter="url(#shadow)"/>
+  <g transform="translate(-211.99999999999997, 330)"><polygon points="51,22 65,32 51,42" fill="none" stroke="#15803d" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <text x="-156.99999999999997" y="383" text-anchor="middle" font-size="9" fill="#64748b" font-family="SF Mono, Consolas, monospace">deterministic</text>
+  <text x="-156.99999999999997" y="410" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a" font-family="system-ui, sans-serif">END_ROUND_Source</text>
+</g>
+<g class="node node-triggerNode" id="node-awx2IYBKBic9iE4nq5u-v">
+  <rect x="1097.0355954936308" y="687.3851461902821" width="110" height="64" rx="14" ry="14" fill="#cffafe" stroke="#67e8f9" stroke-width="1.5" filter="url(#shadow)"/>
+  <g transform="translate(1107.0355954936308, 683.3851461902821) scale(0.85)">
+<g transform="translate(43, 14) scale(0.95)" stroke="#0e7490" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M18 16.98h-5.99c-1.1 0-1.95.94-2.48 1.9A4 4 0 0 1 2 17c.01-.7.2-1.4.57-2"/>
+  <path d="m6 17 3.13-5.78c.53-.97.1-2.18-.5-3.1a4 4 0 1 1 6.89-4.06l-.01.02"/>
+  <path d="m12 10.3 3.09 5.73c.53.98 1.6 1.48 2.66 1.34A4 4 0 0 0 21 13a4 4 0 0 0-4.66-3.95"/>
+</g>
+</g>
+  <g transform="translate(1106.0355954936308, 727.3851461902821)">
+    <rect width="92" height="14" rx="3" fill="#ffffff" fill-opacity="0.85" stroke="#cbd5e1" stroke-width="0.75"/>
+    <circle cx="6" cy="7" r="3" fill="#ef4444"/>
+    <circle cx="6" cy="7" r="1.5" fill="#ffffff"/>
+    <text x="12" y="10.5" font-size="7.5" font-family="system-ui, sans-serif" font-weight="600" fill="#334155">ROUND_HH_Source</text>
+  </g>
+  <text x="1152.0355954936308" y="767.3851461902821" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a" font-family="system-ui, sans-serif">ROUND_HH_Trigger</text>
+</g>
+<g class="node node-consumerNode" id="node-KlwyAIfoG37Zar663QwLJ">
+  <rect x="46.84788760748569" y="21.93213519107003" width="110" height="64" rx="14" ry="14" fill="#fee2e2" stroke="#fca5a5" stroke-width="1.5" filter="url(#shadow)"/>
+  <g transform="translate(46.84788760748569, 21.93213519107003)"><circle cx="55" cy="32" r="11" fill="none" stroke="#dc2626" stroke-width="2"/><line x1="48" y1="32" x2="62" y2="32" stroke="#dc2626" stroke-width="2" stroke-linecap="round"/></g>
+</g>
+<g class="node node-endNode" id="node-q1JZVhiVl3VS_znwre8M2">
+  <rect x="278.00000000000034" y="614.5268892491795" width="110" height="64" rx="14" ry="14" fill="#f3f4f6" stroke="#d1d5db" stroke-width="1.5" filter="url(#shadow)"/>
+  <g transform="translate(278.00000000000034, 614.5268892491795)">
+<path d="M47 25 L52 30 L63 19" stroke="#374151" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M56 25 L60 29" stroke="#374151" stroke-width="2" fill="none" stroke-linecap="round"/>
+</g>
+  <text x="333.00000000000034" y="665.5268892491795" text-anchor="middle" font-size="9" fill="#4b5563" font-family="SF Mono, Consolas, monospace">lose</text>
+  <text x="333.00000000000034" y="694.5268892491795" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a" font-family="system-ui, sans-serif">resource_exhausted</text>
+</g>
+<g class="node node-triggerNode" id="node-EY5QBjhv_fh1tYlpBwIzM">
+  <rect x="1096.9937160435077" y="511.33565791805023" width="110" height="64" rx="14" ry="14" fill="#cffafe" stroke="#67e8f9" stroke-width="1.5" filter="url(#shadow)"/>
+  <g transform="translate(1106.9937160435077, 507.33565791805023) scale(0.85)">
+<g transform="translate(43, 14) scale(0.95)" stroke="#0e7490" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M18 16.98h-5.99c-1.1 0-1.95.94-2.48 1.9A4 4 0 0 1 2 17c.01-.7.2-1.4.57-2"/>
+  <path d="m6 17 3.13-5.78c.53-.97.1-2.18-.5-3.1a4 4 0 1 1 6.89-4.06l-.01.02"/>
+  <path d="m12 10.3 3.09 5.73c.53.98 1.6 1.48 2.66 1.34A4 4 0 0 0 21 13a4 4 0 0 0-4.66-3.95"/>
+</g>
+</g>
+  <g transform="translate(1105.9937160435077, 551.3356579180502)">
+    <rect width="92" height="14" rx="3" fill="#ffffff" fill-opacity="0.85" stroke="#cbd5e1" stroke-width="0.75"/>
+    <circle cx="6" cy="7" r="3" fill="#ef4444"/>
+    <circle cx="6" cy="7" r="1.5" fill="#ffffff"/>
+    <text x="12" y="10.5" font-size="7.5" font-family="system-ui, sans-serif" font-weight="600" fill="#334155">ROUND_II_Source</text>
+  </g>
+  <text x="1151.9937160435077" y="591.3356579180502" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a" font-family="system-ui, sans-serif">ROUND_II_Trigger</text>
+</g>
+<g class="node node-triggerNode" id="node-Lt1na_1dC-HZ6Qz0z0hdY">
+  <rect x="1099.2944943670386" y="121.65044930334884" width="110" height="64" rx="14" ry="14" fill="#cffafe" stroke="#67e8f9" stroke-width="1.5" filter="url(#shadow)"/>
+  <g transform="translate(1109.2944943670386, 117.65044930334884) scale(0.85)">
+<g transform="translate(43, 14) scale(0.95)" stroke="#0e7490" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M18 16.98h-5.99c-1.1 0-1.95.94-2.48 1.9A4 4 0 0 1 2 17c.01-.7.2-1.4.57-2"/>
+  <path d="m6 17 3.13-5.78c.53-.97.1-2.18-.5-3.1a4 4 0 1 1 6.89-4.06l-.01.02"/>
+  <path d="m12 10.3 3.09 5.73c.53.98 1.6 1.48 2.66 1.34A4 4 0 0 0 21 13a4 4 0 0 0-4.66-3.95"/>
+</g>
+</g>
+  <g transform="translate(1108.2944943670386, 161.65044930334884)">
+    <rect width="92" height="14" rx="3" fill="#ffffff" fill-opacity="0.85" stroke="#cbd5e1" stroke-width="0.75"/>
+    <circle cx="6" cy="7" r="3" fill="#ef4444"/>
+    <circle cx="6" cy="7" r="1.5" fill="#ffffff"/>
+    <text x="12" y="10.5" font-size="7.5" font-family="system-ui, sans-serif" font-weight="600" fill="#334155">ROUND_HI_Source</text>
+  </g>
+  <text x="1154.2944943670386" y="201.65044930334884" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a" font-family="system-ui, sans-serif">ROUND_HI_Trigger</text>
+</g>
+<g class="node node-endNode" id="node-lycgMOTPkiy8narpf2xE_">
+  <rect x="281.319507910773" y="19.838664504923145" width="110" height="64" rx="14" ry="14" fill="#f3f4f6" stroke="#d1d5db" stroke-width="1.5" filter="url(#shadow)"/>
+  <g transform="translate(281.319507910773, 19.838664504923145)">
+<path d="M47 25 L52 30 L63 19" stroke="#374151" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M56 25 L60 29" stroke="#374151" stroke-width="2" fill="none" stroke-linecap="round"/>
+</g>
+  <text x="336.319507910773" y="70.83866450492314" text-anchor="middle" font-size="9" fill="#4b5563" font-family="SF Mono, Consolas, monospace">win</text>
+  <text x="336.319507910773" y="99.83866450492314" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a" font-family="system-ui, sans-serif">session_complete</text>
+</g>
+<g class="node node-poolNode" id="node-ulaykw9_iIYa4_4wr-BXA">
+  <rect x="876" y="2.5" width="110" height="64" rx="14" ry="14" fill="#dbeafe" stroke="#93c5fd" stroke-width="1.5" filter="url(#shadow)"/>
+  <text x="931.0" y="37.5" text-anchor="middle" font-size="20" font-weight="700" fill="#1e40af" font-family="system-ui, sans-serif">0</text>
+  <text x="931.0" y="53.5" text-anchor="middle" font-size="9" fill="#64748b" font-family="SF Mono, Consolas, monospace">int [0-100]</text>
+  <text x="931.0" y="82.5" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a" font-family="system-ui, sans-serif">A_HOLDING_POOL</text>
+</g>
+<g class="node node-poolNode" id="node-lzs36AbNXplyYA-UxzIqT">
+  <rect x="896.7801022994928" y="558.7769579772971" width="110" height="64" rx="14" ry="14" fill="#dbeafe" stroke="#93c5fd" stroke-width="1.5" filter="url(#shadow)"/>
+  <text x="951.7801022994928" y="593.7769579772971" text-anchor="middle" font-size="20" font-weight="700" fill="#1e40af" font-family="system-ui, sans-serif">0</text>
+  <text x="951.7801022994928" y="609.7769579772971" text-anchor="middle" font-size="9" fill="#64748b" font-family="SF Mono, Consolas, monospace">int [0-100]</text>
+  <text x="951.7801022994928" y="638.7769579772971" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a" font-family="system-ui, sans-serif">START_ROUND_II</text>
+</g>
+<g class="node node-poolNode" id="node-GHBZ8LKTPjLmOKn7xlBkj">
+  <rect x="564.041301117099" y="439.96467228837275" width="110" height="64" rx="14" ry="14" fill="#dbeafe" stroke="#93c5fd" stroke-width="1.5" filter="url(#shadow)"/>
+  <text x="619.041301117099" y="474.96467228837275" text-anchor="middle" font-size="20" font-weight="700" fill="#1e40af" font-family="system-ui, sans-serif">1</text>
+  <text x="619.041301117099" y="490.96467228837275" text-anchor="middle" font-size="9" fill="#64748b" font-family="SF Mono, Consolas, monospace">int [0-100]</text>
+  <text x="619.041301117099" y="519.9646722883728" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a" font-family="system-ui, sans-serif">CHECK_POOL</text>
+</g>
+<g class="node node-poolNode" id="node-T_eqg8U7A2lWq3CX-RoY8">
+  <rect x="-207.1389919970792" y="18.0387900717647" width="110" height="64" rx="14" ry="14" fill="#dbeafe" stroke="#93c5fd" stroke-width="1.5" filter="url(#shadow)"/>
+  <text x="-152.1389919970792" y="53.0387900717647" text-anchor="middle" font-size="20" font-weight="700" fill="#1e40af" font-family="system-ui, sans-serif">3</text>
+  <text x="-152.1389919970792" y="69.03879007176471" text-anchor="middle" font-size="9" fill="#64748b" font-family="SF Mono, Consolas, monospace">int [0-100]</text>
+  <text x="-152.1389919970792" y="98.03879007176471" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a" font-family="system-ui, sans-serif">TRIALS_POOL</text>
+</g>
+  </g>
+</svg>

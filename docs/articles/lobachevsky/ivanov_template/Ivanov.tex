@@ -1,0 +1,159 @@
+\documentclass[12pt]{article}
+
+\oddsidemargin=-1mm
+\evensidemargin=-1mm
+\textheight=220mm
+\topmargin=-10mm
+\textwidth=165mm
+\headsep=10mm
+
+\usepackage{amssymb,amsmath,amsfonts}
+\usepackage[T2A]{fontenc}
+\usepackage[cp1251]{inputenc}
+\usepackage[english,russian]{babel}
+\usepackage{graphicx}
+\usepackage{epstopdf}
+
+\let\chapter\section
+\sloppy
+
+
+
+\begin{document}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\noindent
+УДК: 514.822
+
+{\large
+\begin{center}
+\textbf{Название статьи}\\
+И.И.~Иванов, П.П.~Петров
+\end{center}
+}
+
+{\footnotesize
+\noindent
+1) ivanov@ksu.ru; Казанский (Приволжский) федеральный университет,
+Нижнекамский химико-технологический институт\\[1em]
+\noindent
+2) petrov@yandex.ru; Казанский (Приволжский) федеральный университет,
+Нижнекамский химико-технологический институт
+}
+
+%\hrule
+
+\begin{abstract}
+В статье обсуждается рекурсивный подход к перечислению некоторых классов комбинаторных задач. Классические комбинаторные объекты -- частые гости олимпиадных соревнований различного уровня. Комбинаторные проблемы, в которых они возникают, опираются на зависимость от рекуррентных соотношений и поэтому, чаще всего, решаются с помощью метода динамического программирования.
+\end{abstract}
+
+\noindent
+\textit{Ключевые слова:} олимпиады по спортивному программированию, комбинаторные объекты, динамическое программирование.
+
+\vspace{1em}
+\hrule
+\vspace{2em}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+
+
+Примеры набора формул
+
+\begin{equation*}
+\int_{0}^{1} f(x)\, dx = 0, \tag{1}
+\end{equation*}
+
+\begin{multline*}
+\omega(y;\delta)_{2,q}\equiv \sup\limits_{0<\eta\leq \delta}\,
+\Biggl\{\int\limits_{-1}^{1-\eta}(1+t)^
+{2r-3/2}(1-t-\eta)^{2r-3/2}\times
+\\
+\times|y(t+\eta)- y(t)|^2dt\Biggr\}^{1/2},\quad y\in L_{2,q},\quad
+0<\delta\leq 2. \tag{2}
+\end{multline*}
+
+
+
+Формулы без ссылок не нумеровать.
+
+Пример оформления определений и утверждений типа теорем, лемм
+
+\medskip
+
+\textbf{Теорема.} {\it Текст теорем, определений и утверждений
+следует набирать, используя курсив, а название --- полужирным.
+Этот текст следует отделять от основного вертикальными пробелами с
+помощью команды  $\backslash$medskip.}
+
+\medskip
+
+Пример оформления рисунков
+
+\begin{figure}[h!]
+ \centering
+ \includegraphics[width=.4\linewidth]{ivanov01}
+ \caption{Подпись рисунка}
+ \label{fig:01}
+\end{figure}
+
+Пример указания на поддержку научных фондов
+
+\medskip
+
+Работа выполнена при финансовой поддержке ФЦП ``Научные
+и~научно-педагогические кадры инновационной России'' на 2009~--
+2013 годы (госконтракт ...), РФФИ (проект ...), программы
+Президента ``Ведущие научные школы РФ'' (проект ...), АВЦП
+``Развитие научного потенциала высшей школы (2009~-- 2010 годы)''
+Минобрнауки РФ (проект ...).
+
+Пример оформления литературы
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\begin{thebibliography}{99}
+
+\bibitem{bib:01}
+Гуссенс\,М., Миттельбах\,Ф., Самарин\,А. {\it Путеводитель по
+пакету {\rm \LaTeX} и его расширению {\rm \LaTeX 2e}.}~-- М.: Мир,
+1999.~-- 606~c.
+
+\bibitem{bib:02}
+Иванов\,И.\,И. {\it Название статьи} //~Сиб. матем. журн.~--
+1976.~-- Т.~17.~-- №~5.~-- C.~50--55.
+
+\bibitem{bib:03}
+Петров\,П.\,П. {\it Название диссертации} //~Дисс.~\ldots\,
+докт. физ.-мат. наук.~-- M.: МИАН СССР им.~В.\,А.\,Стеклова,
+1987.~-- 430~c.
+
+\bibitem{bib:04}
+Петров\,П.\,П. {\it Название материалов конференции} //~Тр.
+Матем. центра им.~Н.\,И.\,Лобачевского.~-- Казань: Изд-во Казан.
+матем. об-ва, 2007.~-- T.~35.~-- C.~103--105.
+
+\end{thebibliography}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\begin{otherlanguage}{english}
+
+{\large
+\begin{center}
+\textbf{Article's Title}\\
+I.I.~Ivanov, P.P.~Petrov
+\end{center}
+}
+
+\begin{abstract}
+This paper describes a recursive approach to the enumeration of some classes of combinatorial tasks. Most tasks are used in the specific scope of teaching and learning informatics through olympiads and other competitions. Combinatorial problems can often lead to interesting and beautiful dynamic programming tasks, because they both depend on recurrence relations: formulae that solve a larger problem in terms of one or more smaller problems.
+\end{abstract}
+
+\textit{Keywords:} programming contests, informatics olympiads, combinatorial tasks.
+
+\end{otherlanguage}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\end{document}

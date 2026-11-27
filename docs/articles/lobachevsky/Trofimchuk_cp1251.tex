@@ -1,0 +1,149 @@
+\documentclass[12pt]{article}
+
+\oddsidemargin=-1mm
+\evensidemargin=-1mm
+\textheight=220mm
+\topmargin=-10mm
+\textwidth=165mm
+\headsep=10mm
+
+\usepackage{amssymb,amsmath,amsfonts}
+\usepackage[T2A]{fontenc}
+\usepackage[cp1251]{inputenc}
+\usepackage[english,russian]{babel}
+\usepackage{graphicx}
+\usepackage{epstopdf}
+
+\let\chapter\section
+\sloppy
+
+\begin{document}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\noindent
+УДК: 004.89:004.42:794
+
+{\large
+\begin{center}
+\textbf{ИТЕРАТИВНЫЙ СИНТЕЗ ГРАФОВЫХ МОДЕЛЕЙ ИГРОВЫХ МЕХАНИК ИЗ ЕСТЕСТВЕННО-ЯЗЫКОВЫХ ОПИСАНИЙ}\\
+В.Т.~Трофимчук, В.В.~Кугуракова
+\end{center}
+}
+
+{\footnotesize
+\noindent
+1) vtrofimchuk@kpfu.ru; Казанский (Приволжский) федеральный университет\\[0.3em]
+\noindent
+2) vlada.kugurakova@gmail.com; Казанский (Приволжский) федеральный университет
+}
+
+\begin{abstract}
+Представлен метод автоматизированного синтеза формальных графовых трансдьюсеров игровых механик (GD-FST платформы Tula) по естественно-языковым описаниям (GDD). Для преодоления структурных ошибок больших языковых моделей (LLM) предложен итеративный контур валидации топологических и синтаксических инвариантов. На тестовом корпусе из 20 игровых механик показано увеличение доли синтаксически корректных моделей с 35\% до 95\% за 1--3 итерации коррекции.
+\end{abstract}
+
+\noindent
+\textit{Ключевые слова:} синтез моделей, игровые механики, большие языковые модели, формальная валидация, GD-FST, платформа Tula.
+
+\vspace{1.5em}
+
+\begin{otherlanguage}{english}
+
+{\large
+\begin{center}
+\textbf{ITERATIVE SYNTHESIS OF GAME MECHANICS GRAPH MODELS FROM NATURAL LANGUAGE DESCRIPTIONS}\\
+V.T.~Trofimchuk, V.V.~Kugurakova
+\end{center}
+}
+
+{\footnotesize
+\noindent
+Kazan Federal University, Kazan, Russia; vtrofimchuk@kpfu.ru, vlada.kugurakova@gmail.com
+}
+
+\begin{abstract}
+An automated method for synthesizing formal game mechanics graph transducers (GD-FST in the Tula platform) from natural language specifications (GDD) is presented. To mitigate structural hallucinations of Large Language Models (LLMs), a closed-loop validation of topological and syntax invariants is introduced. Experiments on 20 benchmark mechanics demonstrate an increase in syntactically valid models from 35\% to 95\% within 1--3 repair iterations.
+\end{abstract}
+
+\noindent
+\textit{Keywords:} model synthesis, game mechanics, large language models, formal validation, GD-FST, Tula platform.
+
+\end{otherlanguage}
+
+\newpage
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+Применение формального моделирования и верификации (Model Checking) к анализу интерактивных систем позволяет выявлять критические логические дефекты (недостижимость состояний, взаимные блокировки, ресурсные дисбалансы) задолго до стадии программной реализации~\cite{bib:clarke}. Однако на практике правила механик изначально формулируются на естественном языке в дизайн-документах (GDD)~\cite{bib:dormans}, а их ручная трансляция в формализмы сопряжена со значительной трудоёмкостью. Прямое применение больших языковых моделей (LLM)~\cite{bib:brown_llm} для извлечения графовых структур приводит к частым ошибкам: топологическим разрывам рёбер, некорректной типизации узлов и нарушению стохастической нормализации.
+
+В инструментальной платформе Tula~\cite{bib:tula_vm} логика механики представляется конечным трансдьюсером состояний игрового дизайна (GD-FST), задаваемым мультиграфом:
+\begin{equation*}
+\mathcal{W} = \langle V, E, \xi_V, \xi_E \rangle,
+\end{equation*}
+где  = V_{ctrl} \cup V_{res}$ объединяет управляющие узлы ($\text{SOURCE}$, $\text{RANDOM}$, $\text{GATE}$, $\text{DELAY}$, $\text{END}$) и ресурсные пулы {res}$ ($\text{POOL}$); множество рёбер  = E_{exec} \cup E_{flow}$ включает шаги исполнения и ресурсные потоки; $\xi_V$ задаёт атрибуты вершин (ёмкости пулов {max}$, типы распределений); $\xi_E$ определяет условия (guards), веса и действия над вектором дискретных переменных состояния $.
+
+Синтаксическая схема валидности $\mathcal{G}_{schema}$ платформы требует выполнения трёх инвариантов: 1)~наличие непустого множества входов {init}$ и достижимость всех вершин графа; 2)~согласованность ресурсных потоков ({flow}$ связывают только семантически совместимые узлы); 3)~нормализация вероятностей для стохастических узлов: для любой вершины  \in V$ типа $\text{RANDOM}$ с исходящими рёбрами ^+(v) = \{e_1, \dots, e_k\}$ выполняется $\sum_{i=1}^k w(e_i) = 1.0$, где (e_i) \in (0, 1]$. Задача состоит в построении оператора синтеза $\mathfrak{F}: \mathcal{L}_{NL} \to \mathcal{W}$, гарантирующего $\mathcal{W} \vdash \mathcal{G}_{schema}$ для входного текста  \in \mathcal{L}_{NL}$.
+
+Для решения задачи разработан метод итеративного синтеза по схеме CEGAR ({\it Counterexample-Guided Abstraction Refinement})~\cite{bib:cegar}, использующий синтаксический анализатор платформы Tula в качестве оракула валидности:
+\begin{enumerate}
+\itemsep=0pt
+\item На основе текста $ и системного описания JSON-схемы GD-FST формируется контекстный запрос $.
+\item Языковая модель генерирует проект графа $\mathcal{W}_k = \text{LLM}(P_k)$ на шаге $.
+\item Валидатор схемы платформы Tula вычисляет список дефектов: $\mathcal{D}_k = \text{ValidateSchema}(\mathcal{W}_k, \mathcal{G}_{schema})$.
+\item При $\mathcal{D}_k = \emptyset$ синтез успешно завершается с возвратом $\mathcal{W}^* = \mathcal{W}_k$.
+\item При $\mathcal{D}_k \neq \emptyset$ и  < K_{max}$ формируется дифференциальный промпт исправления {k+1} = P_k \cup \text{Feedback}(\mathcal{W}_k, \mathcal{D}_k)$, и управление передаётся на шаг 2. При превышении {max}$ фиксируется отказ.
+\end{enumerate}
+
+Программный прототип реализован на базе TypeScript в виде сервиса платформы Tula. Экспериментальное исследование проводилось на корпусе из 20 естественно-языковых описаний типовых механик (лут-системы, таймеры перезарядки способностей, конечные автоматы поведения NPC). Сравнивались однократная генерация (Baseline) и предложенный итеративный метод (Proposed, {max} = 3$).
+
+\begin{center}
+{\small Табл.~1}
+
+\vspace{0.1em}
+{\small Результаты сравнительного анализа синтеза моделей}
+
+\vspace{0.3em}
+\begin{tabular}{|p{9cm}|c|c|}
+\hline
+\textbf{Показатель} & \textbf{Baseline} & \textbf{Proposed} \\
+\hline
+Доля синтаксически валидных графов ($\mathcal{W} \vdash \mathcal{G}_{schema}$) & 35.0\% (7/20) & \textbf{95.0\% (19/20)} \\
+\hline
+Среднее число итераций до валидного графа & 1.00 & \textbf{1.85} \\
+\hline
+Ошибки нормализации узлов $\text{RANDOM}$ & 45.0\% & \textbf{0.0\%} \\
+\hline
+Топологические разрывы («висячие» рёбра) & 30.0\% & \textbf{5.0\%} \\
+\hline
+Среднее время генерации корректной модели & 2.4~с & 4.8~с \\
+\hline
+\end{tabular}
+\end{center}
+
+Эксперименты показали, что однопроходная генерация формирует корректные графы лишь в 35\% случаев, тогда как предложенная итеративная схема обратной связи повышает долю валидных моделей до 95\% в среднем за 1.85 итерации (при затратах менее 5 секунд). Полученный результат составляет основу начального этапа диссертационного исследования; дальнейшая работа направлена на подключение темпоральных верификаторов NuSMV и PRISM для исключения дедлоков и проверки формул логик LTL/PCTL.
+
+\medskip
+
+\textbf{Благодарности.} Исследование выполнено в Казанском федеральном университете при поддержке научно-исследовательской лаборатории интеллектуальных систем.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\begin{thebibliography}{99}
+\itemsep=0pt
+
+\bibitem{bib:clarke}
+Кларк\,Э.\,М., Грамберг\,О., Пелед\,Д. {\it Верификация моделей программ: Model Checking}.~-- М.: МЦНМО, 2002.~-- 416~с.
+
+\bibitem{bib:tula_vm}
+Кугуракова\,В.\,В., Трофимчук\,В.\,Т. {\it Визуальное моделирование игровых механик в инструменте Tula: темпоральные и вероятностные аспекты} //~Программные продукты и системы.~-- 2026.~-- №~3.~-- С.~45--54.
+
+\bibitem{bib:dormans}
+Dormans\,J. {\it Engineering Emergence: Applied Theory for Game Design}.~-- Amsterdam: Creative Next, 2012.~-- 258~p.
+
+\bibitem{bib:brown_llm}
+Brown\,T. et al. {\it Language Models are Few-Shot Learners} //~NeurIPS.~-- 2020.~-- Vol.~33.~-- P.~1877--1901.
+
+\bibitem{bib:cegar}
+Clarke\,E.\,M. et al. {\it Counterexample-guided abstraction refinement for symbolic model checking} //~J. ACM.~-- 2003.~-- Vol.~50(5).~-- P.~752--794.
+
+\end{thebibliography}
+
+\end{document}

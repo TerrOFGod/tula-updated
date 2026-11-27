@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Tula Graph - Векторные SVG иллюстрации для статьи</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      margin: 0;
+      padding: 30px;
+      background: #f8fafc;
+      color: #0f172a;
+    }
+    h1 {
+      font-size: 26px;
+      margin-bottom: 8px;
+    }
+    .subtitle {
+      font-size: 15px;
+      color: #64748b;
+      margin-bottom: 25px;
+    }
+    .card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 24px;
+      margin-bottom: 30px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+    .card h2 {
+      font-size: 18px;
+      margin-top: 0;
+      margin-bottom: 8px;
+      color: #1e293b;
+    }
+    .card p {
+      font-size: 13.5px;
+      color: #475569;
+      margin-bottom: 16px;
+      line-height: 1.5;
+    }
+    .badge-bar {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      border-radius: 6px;
+      text-decoration: none;
+    }
+    .badge-svg {
+      background: #e0f2fe;
+      color: #0369a1;
+      border: 1px solid #bae6fd;
+    }
+    .badge-pdf {
+      background: #fef2f2;
+      color: #b91c1c;
+      border: 1px solid #fecaca;
+    }
+    .svg-container {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 20px;
+      overflow-x: auto;
+      text-align: center;
+    }
+    .svg-container svg {
+      max-width: 100%;
+      height: auto;
+      display: inline-block;
+    }
+  </style>
+</head>
+<body>
+  <h1>Векторные иллюстрации трансдьюсера TULA (КДР) для статьи</h1>
+  <div class="subtitle">Сгенерировано напрямую по графу <code>video.json</code> без UI-артефактов, размытия и с чистой векторной типографикой. Доступны форматы <b>SVG</b> (для веба, Word) и <b>PDF</b> (для LaTeX).</div>
+
+  <!-- Рис 1 -->
+  <div class="card">
+    <h2>Рисунок 1 — Синхронизация сигналов и завершение раунда (Агент B)</h2>
+    <p>Источники действий агента B (<code>KEEP_B</code>, <code>IDLE_B</code>, <code>BLOCKED_B</code>, <code>ACQUIRE_B</code>, <code>RELEASE_B</code>), сигнальные пулы <code>SIG_ACQUIRE_B</code>, <code>SIG_RELEASE_B</code>, узлы-потребители и триггер завершения раунда <code>END_ROUND_Trigger</code>.</p>
+    <div class="badge-bar">
+      <a class="badge badge-svg" href="fig1_player_b_sync.svg" download>Скачать SVG</a>
+      <a class="badge badge-pdf" href="fig1_player_b_sync.pdf" download>Скачать PDF (LaTeX)</a>
+    </div>
+    <div class="svg-container">
+      <!--#include file="fig1_player_b_sync.svg"-->
+      <img src="fig1_player_b_sync.svg" alt="Рис 1" style="max-width: 100%;">
+    </div>
+  </div>
+
+  <!-- Рис 2 -->
+  <div class="card">
+    <h2>Рисунок 2 — Принятие решений агентом A (запрос / удержание / освобождение)</h2>
+    <p>Маршрутизация из раундовых состояний (<code>ROUND_HH</code>, <code>ROUND_HI</code>, <code>ROUND_IH</code>, <code>ROUND_II</code>) через вероятностные гейты <code>DECIDE_REL_A</code> и <code>DECIDE_REQ_A</code> к проверке <code>CHECK_A</code> и триггерам действий.</p>
+    <div class="badge-bar">
+      <a class="badge badge-svg" href="fig2_player_a_decide.svg" download>Скачать SVG</a>
+      <a class="badge badge-pdf" href="fig2_player_a_decide.pdf" download>Скачать PDF (LaTeX)</a>
+    </div>
+    <div class="svg-container">
+      <img src="fig2_player_a_decide.svg" alt="Рис 2" style="max-width: 100%;">
+    </div>
+  </div>
+
+  <!-- Рис 3 -->
+  <div class="card">
+    <h2>Рисунок 3 — Координатор раундов и пулы состояния сценария КДР</h2>
+    <p>Пул попыток <code>TRIALS_POOL</code>, разделяемый ресурс <code>RESOURCE_POOL</code>, пулы удержания <code>A_HOLDING_POOL</code> и <code>B_HOLDING_POOL</code>, селектор <code>CHECK_POOL</code>, терминальные вершины <code>session_complete</code> (win) / <code>resource_exhausted</code> (lose) и инициализаторы раундов <code>START_ROUND_*</code>.</p>
+    <div class="badge-bar">
+      <a class="badge badge-svg" href="fig3_coordinator_pools.svg" download>Скачать SVG</a>
+      <a class="badge badge-pdf" href="fig3_coordinator_pools.pdf" download>Скачать PDF (LaTeX)</a>
+    </div>
+    <div class="svg-container">
+      <img src="fig3_coordinator_pools.svg" alt="Рис 3" style="max-width: 100%;">
+    </div>
+  </div>
+
+  <!-- Рис 4 -->
+  <div class="card">
+    <h2>Рисунок 4 — Трасса симуляции и верификация координатора раундов (SimTrace)</h2>
+    <p>Исполнение сценария КДР в симуляционном движке платформы Tula: подсветка активных переходов (тепловая карта частот переходов), расчётные вероятности PCTL-свойства на терминальных вершинах (<code>win: p̂ = 0.606 ± 0.022</code>, <code>lose: p̂ = 0.455 ± 0.022</code>).</p>
+    <div class="badge-bar">
+      <a class="badge badge-svg" href="fig4_coordinator_simulation.svg" download>Скачать SVG</a>
+      <a class="badge badge-pdf" href="fig4_coordinator_simulation.pdf" download>Скачать PDF (LaTeX)</a>
+    </div>
+    <div class="svg-container">
+      <img src="fig4_coordinator_simulation.svg" alt="Рис 4" style="max-width: 100%;">
+    </div>
+  </div>
+
+  <!-- Рис 5 -->
+  <div class="card">
+    <h2>Рисунок 5 — Принятие решений агентом B с маршрутизацией по состоянию ресурса</h2>
+    <p>Ромбовидный цикл принятия решений агентом B: маршрутизация по текущему состоянию владения ресурсом (<code>b == 0</code> -> <code>DECIDE_REQ_B</code>, <code>b > 0</code> -> <code>DECIDE_REL_B</code>), сопряжение с действиями агента A и проверка <code>CHECK_B</code>.</p>
+    <div class="badge-bar">
+      <a class="badge badge-svg" href="fig5_player_b_decide.svg" download>Скачать SVG</a>
+      <a class="badge badge-pdf" href="fig5_player_b_decide.pdf" download>Скачать PDF (LaTeX)</a>
+    </div>
+    <div class="svg-container">
+      <img src="fig5_player_b_decide.svg" alt="Рис 5" style="max-width: 100%;">
+    </div>
+  </div>
+</body>
+</html>
