@@ -11,12 +11,14 @@ interface EdgeUIProps {
   menuRef: React.RefObject<HTMLDivElement | null>;
   onSelectType: (block: EdgeBlock, subtype: EdgeSubtype) => void;
   onChangePath: (type: EdgePathType) => void;
+  hasHandlers?: boolean;
+  onResetHandlers?: () => void;
+  onDeleteEdge?: () => void;
   onCloseMenu: () => void;
   center: { x: number; y: number };
   edgeSubtype: EdgeSubtype;
   edgeData: Record<string, unknown>;
   onUpdateEdgeData: (updates: Record<string, unknown>) => void;
-  particles: Array<{ id: string; progress: number }>;
   edgeId: string;
   strokeColor: string;
   getPointAtProgress: (progress: number) => { x: number; y: number };
@@ -29,12 +31,14 @@ export const EdgeUI: React.FC<EdgeUIProps> = ({
   menuRef,
   onSelectType,
   onChangePath,
+  hasHandlers,
+  onResetHandlers,
+  onDeleteEdge,
   onCloseMenu,
   center,
   edgeSubtype,
   edgeData,
   onUpdateEdgeData,
-  particles,
   edgeId,
   strokeColor,
   getPointAtProgress,
@@ -48,6 +52,9 @@ export const EdgeUI: React.FC<EdgeUIProps> = ({
           menuRef={menuRef}
           onSelectType={onSelectType}
           onChangePath={onChangePath}
+          hasHandlers={hasHandlers}
+          onResetHandlers={onResetHandlers}
+          onDeleteEdge={onDeleteEdge}
           onClose={onCloseMenu}
         />
       )}
@@ -59,12 +66,11 @@ export const EdgeUI: React.FC<EdgeUIProps> = ({
         onUpdate={onUpdateEdgeData}
         sourceNodeId={sourceNodeId}
         edgeId={edgeId}
-        getPointAtProgress={getPointAtProgress}
       />
       <EdgeParticles
-        particles={particles}
+        edgeId={edgeId}
         color={strokeColor}
-        getPointAtProgress={getPointAtProgress}   // <-- передаём
+        getPointAtProgress={getPointAtProgress}
       />
     </>
   );

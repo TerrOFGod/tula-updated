@@ -1,9 +1,10 @@
 import { SimEdge, NodeState } from "../../core/types";
 import { NodeBehaviorEngineContext } from "../../tree/strategies/node-behavior.interface";
-import { resolveParameterValue } from "./parameter-resolver";
+import { resolveParameterValue, buildParameterIndex } from "./parameter-resolver";
 import { Parameter } from "@tula/shared-types";
 
 const RESERVED_WORDS = new Set(['and', 'or', 'true', 'false', 'mod', 'not', 'in']);
+const MAX_EXPR_CACHE_SIZE = 2000;
 const compiledExpressionsCache = new Map<string, { compiled: any; words: string[]; wordSet: Set<string>; mathExpr: string }>();
 
 /**
@@ -47,9 +48,13 @@ export function evaluateEdgeCondition(
     return getPoolValFn;
   };
 
+  const paramIndex = parameters.length > 0 ? buildParameterIndex(parameters) : undefined;
+  const paramMemo = parameters.length > 0 ? new Map<string, number | undefined>() : undefined;
+  const visitedParams = parameters.length > 0 ? new Set<string>() : undefined;
+
   // Check if the condition value matches a parameter entirely (for simple operators)
   const paramVal = parameters.length > 0
-    ? resolveParameterValue(conditionVal, parameters, getGetPoolVal())
+    ? resolveParameterValue(conditionVal, parameters, getGetPoolVal(), visitedParams, paramIndex, paramMemo)
     : undefined;
 
   // If complex expression (has && or variables), parse it
@@ -87,6 +92,12 @@ export function evaluateEdgeCondition(
           wordSet,
           mathExpr: jsExpr
         };
+        if (compiledExpressionsCache.size >= MAX_EXPR_CACHE_SIZE) {
+          const oldestKey = compiledExpressionsCache.keys().next().value;
+          if (oldestKey !== undefined) {
+            compiledExpressionsCache.delete(oldestKey);
+          }
+        }
         compiledExpressionsCache.set(conditionVal, cached);
       }
 
@@ -98,7 +109,7 @@ export function evaluateEdgeCondition(
         for (let i = 0; i < parameters.length; i++) {
           const p = parameters[i];
           if (cached.wordSet.has(p.name)) {
-            const pVal = resolveParameterValue(p.id, parameters, getPoolVal);
+            const pVal = resolveParameterValue(p.id, parameters, getPoolVal, visitedParams, paramIndex, paramMemo);
             if (pVal !== undefined) scope[p.name] = pVal;
           }
         }

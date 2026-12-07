@@ -58,14 +58,14 @@ export function useGraphSync(graphId?: string | null) {
           });
 
           const store = useStore.getState();
-          store.setNodes(sortedNodes);
+          useStore.setState({
+            nodes: sortedNodes,
+            edges: mappedEdges,
+            ...(Array.isArray(data.parameters) ? { parameters: data.parameters } : {}),
+            ...(Array.isArray(data.abstractions) ? { abstractions: data.abstractions } : {}),
+          });
+          // Recalculate handles once on loaded edges
           store.setEdges(mappedEdges);
-          if (Array.isArray(data.parameters)) {
-            store.setParameters(data.parameters);
-          }
-          if (Array.isArray(data.abstractions)) {
-            store.setAbstractions(data.abstractions);
-          }
 
           const after = useStore.getState();
           hydratedSnapshotRef.current = {

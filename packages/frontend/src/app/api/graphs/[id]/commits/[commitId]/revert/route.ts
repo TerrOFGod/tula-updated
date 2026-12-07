@@ -8,6 +8,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const backendRes = await fetch(`${BACKEND_URL}/graphs/${id}/commits/${commitId}/revert`, {
     method: "POST",
     headers: getProxyHeaders(req),
+    signal: req.signal,
   });
   return handleProxyResponse(backendRes);
 }

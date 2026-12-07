@@ -7,6 +7,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const { id } = await params;
   const backendRes = await fetch(`${BACKEND_URL}/graphs/${id}`, {
     headers: getProxyHeaders(req),
+    signal: req.signal,
   });
   return handleProxyResponse(backendRes);
 }
@@ -18,6 +19,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     method: "PUT",
     headers: getProxyHeaders(req),
     body,
+    signal: req.signal,
   });
   return handleProxyResponse(backendRes);
 }
@@ -27,6 +29,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   const backendRes = await fetch(`${BACKEND_URL}/graphs/${id}`, {
     method: "DELETE",
     headers: getProxyHeaders(req),
+    signal: req.signal,
   });
   return handleProxyResponse(backendRes);
 }

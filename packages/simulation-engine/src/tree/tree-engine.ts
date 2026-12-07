@@ -116,6 +116,14 @@ export class TreeBasedEngine {
   private cachedNodes: SimNode[] = [];
   private cachedEdges: SimEdge[] = [];
   private delayNodeIds: string[] = [];
+  private poolNodes: SimNode[] = [];
+  private poolNodeIds: string[] = [];
+  private candidateRootNodes: SimNode[] = [];
+  private nodesWithIncomingTrigger = new Set<string>();
+  private nodeTypes = new Map<string, string>();
+  private stepNodeStates = new Map<string, NodeState>();
+  private stepPoolScratch = new Map<string, PoolSimState>();
+  private stepDelayScratch = new Map<string, DelaySimState>();
   private nodeIdsByName = new Map<string, string[]>();
   private resolveIndex: EdgeResolveIndex = { nodeMap: new Map(), incomingEdgesMap: new Map() };
   private _nodesByNameMap?: Map<string, Array<{ id: string; state: NodeState | undefined }>>;
@@ -137,12 +145,51 @@ export class TreeBasedEngine {
     this.cachedNodes = Array.from(this.graph.nodes.values());
     this.cachedEdges = Array.from(this.graph.edges.values());
     this.delayNodeIds = [];
+    this.poolNodes = [];
+    this.poolNodeIds = [];
+    this.candidateRootNodes = [];
+    this.nodesWithIncomingTrigger = new Set();
+    this.nodeTypes = new Map();
+    this.stepNodeStates = new Map();
+    this.stepPoolScratch = new Map();
+    this.stepDelayScratch = new Map();
     this.nodeIdsByName = new Map();
+
+    for (let i = 0; i < this.cachedEdges.length; i++) {
+      const e = this.cachedEdges[i];
+      if (isTriggerEdge(e)) {
+        this.nodesWithIncomingTrigger.add(e.target);
+      }
+    }
+
     for (let i = 0; i < this.cachedNodes.length; i++) {
       const n = this.cachedNodes[i];
-      if (getNodeType(n) === "delay") {
+      const nType = getNodeType(n);
+      this.nodeTypes.set(n.id, nType);
+
+      if (nType === "pool") {
+        this.poolNodes.push(n);
+        this.poolNodeIds.push(n.id);
+        const scratch: PoolSimState = { type: "pool", value: 0 };
+        this.stepPoolScratch.set(n.id, scratch);
+        this.stepNodeStates.set(n.id, scratch);
+      } else if (nType === "delay") {
         this.delayNodeIds.push(n.id);
+        const scratch: DelaySimState = { type: "delay", buffer: [] };
+        this.stepDelayScratch.set(n.id, scratch);
+        this.stepNodeStates.set(n.id, scratch);
+      } else {
+        this.stepNodeStates.set(n.id, this.nodeStates.get(n.id) ?? { type: "default" });
       }
+
+      if (
+        (nType === "source" && n.data?.distributionType !== "deterministic") ||
+        ((nType === "pool" || nType === "source" || nType === "delay") &&
+          !this.nodesWithIncomingTrigger.has(n.id))
+      ) {
+        this.candidateRootNodes.push(n);
+      }
+
       const nName = n.data?.name;
       if (typeof nName === "string") {
         let arr = this.nodeIdsByName.get(nName);
@@ -153,6 +200,7 @@ export class TreeBasedEngine {
         arr.push(n.id);
       }
     }
+
     const incomingEdgesMap = new Map<string, SimEdge[]>();
     for (let i = 0; i < this.cachedEdges.length; i++) {
       const e = this.cachedEdges[i];
@@ -169,6 +217,10 @@ export class TreeBasedEngine {
       incomingEdgesMap,
     };
     this._nodesByNameMap = undefined;
+  }
+
+  public getResolveIndex(): EdgeResolveIndex {
+    return this.resolveIndex;
   }
 
   public reset(): void {
@@ -233,11 +285,20 @@ export class TreeBasedEngine {
   addObserver(observer: SimulationObserver): void {
     if (!this.observers.includes(observer)) {
       this.observers.push(observer);
+      if (this._behaviorContext) {
+        this._behaviorContext.hasEventListeners = true;
+        this._behaviorContext.hasPatchConsumers = true;
+      }
     }
   }
 
   removeObserver(observer: SimulationObserver): void {
     this.observers = this.observers.filter((o) => o !== observer);
+    if (this._behaviorContext) {
+      const hasEvents = Boolean(this.recordEvents || this.observers.length > 0);
+      this._behaviorContext.hasEventListeners = hasEvents;
+      this._behaviorContext.hasPatchConsumers = Boolean(this.commitStore || hasEvents);
+    }
   }
 
   private pushEvent(event: TreeCommitEvent): void {
@@ -280,6 +341,8 @@ export class TreeBasedEngine {
   }
 
   private getBehaviorContext(): NodeBehaviorEngineContext {
+    const hasEvents = Boolean(this.recordEvents || this.observers.length > 0);
+    const hasPatches = Boolean(this.commitStore || hasEvents);
     if (!this._behaviorContext) {
       this._behaviorContext = {
         getNode: (id) => this.getNode(id),
@@ -302,9 +365,13 @@ export class TreeBasedEngine {
         setNodeState: (id, state) => this.setNodeState(id, state),
         commitNodePatch: (id, data) => this.commitNodePatch(id, data),
         pushEvent: (event) => this.pushEvent(event),
+        hasEventListeners: hasEvents,
+        hasPatchConsumers: hasPatches,
         parameters: this.parameters,
       };
     } else {
+      this._behaviorContext.hasEventListeners = hasEvents;
+      this._behaviorContext.hasPatchConsumers = hasPatches;
       this._behaviorContext.parameters = this.parameters;
     }
     return this._behaviorContext;
@@ -318,30 +385,36 @@ export class TreeBasedEngine {
 
     let pendingTasks = request?.pendingTasks ? [...request.pendingTasks] : [];
 
-    const clonedNodeStates = new Map<string, NodeState>();
-    for (const [id, state] of this.nodeStates.entries()) {
-      if (state.type === "pool") {
-        clonedNodeStates.set(id, { ...state });
-      } else if (state.type === "delay") {
-        clonedNodeStates.set(id, { type: "delay", buffer: state.buffer });
-      } else {
-        clonedNodeStates.set(id, state);
-      }
+    for (let i = 0; i < this.poolNodeIds.length; i++) {
+      const id = this.poolNodeIds[i];
+      const liveState = this.nodeStates.get(id);
+      const scratch = this.stepPoolScratch.get(id)!;
+      scratch.value = liveState && liveState.type === "pool" ? liveState.value : 0;
+    }
+    for (let i = 0; i < this.delayNodeIds.length; i++) {
+      const id = this.delayNodeIds[i];
+      const liveState = this.nodeStates.get(id);
+      const scratch = this.stepDelayScratch.get(id)!;
+      scratch.buffer = liveState && liveState.type === "delay" ? liveState.buffer : [];
     }
 
     const ctx: EngineTreeBuildContext = {
       graph: this.graph,
-      nodeStates: clonedNodeStates,
+      nodeStates: this.stepNodeStates,
       time: this.time,
       random: this.random,
       commitStore: this.commitStore,
       missedEdges,
       sourcesGeneratedThisTick: this.sourcesGeneratedThisTick,
-      parameters: request?.parameters || [],
+      parameters: request?.parameters ?? this.parameters,
       allNodes: this.cachedNodes,
       allEdges: this.cachedEdges,
       nodeIdsByName: this.nodeIdsByName,
       resolveIndex: this.resolveIndex,
+      poolNodes: this.poolNodes,
+      candidateRootNodes: this.candidateRootNodes,
+      nodesWithIncomingTrigger: this.nodesWithIncomingTrigger,
+      nodeTypes: this.nodeTypes,
     };
 
     if (pendingTasks.length === 0) {
@@ -414,7 +487,7 @@ export class TreeBasedEngine {
     };
   }
 consumeEvents(): TreeCommitEvent[] {
-    const events = [...this.pendingEvents];
+    const events = this.pendingEvents;
     this.pendingEvents = [];
     return events;
   }
@@ -422,6 +495,7 @@ consumeEvents(): TreeCommitEvent[] {
   advanceTime(): void {
     this.time += 1;
     this.sourcesGeneratedThisTick.clear();
+    const shouldNotify = this.recordEvents || this.observers.length > 0 || Boolean(this.commitStore);
 
     for (let i = 0; i < this.delayNodeIds.length; i++) {
       const nodeId = this.delayNodeIds[i];
@@ -443,7 +517,7 @@ consumeEvents(): TreeCommitEvent[] {
       }
       state.buffer = nextBuffer;
 
-      if (readyCount > 0) {
+      if (shouldNotify && readyCount > 0) {
         this.commitNodePatch(nodeId, {
           buffer: state.buffer,
           bufferSize: state.buffer.length,
@@ -478,6 +552,14 @@ consumeEvents(): TreeCommitEvent[] {
       commitStore: this.commitStore,
       gateWaveSelections: new Map(),
       parameters: this.parameters,
+      allNodes: this.cachedNodes,
+      allEdges: this.cachedEdges,
+      nodeIdsByName: this.nodeIdsByName,
+      resolveIndex: this.resolveIndex,
+      poolNodes: this.poolNodes,
+      candidateRootNodes: this.candidateRootNodes,
+      nodesWithIncomingTrigger: this.nodesWithIncomingTrigger,
+      nodeTypes: this.nodeTypes,
     };
     return this.builder.generateRootTasks(ctx);
   }

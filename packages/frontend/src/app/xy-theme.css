@@ -1,12 +1,12 @@
 /* xyflow theme files. Delete these to start from our base */
 
 .react-flow {
-  --xy-background-color: #f7f9fb;
+  --xy-background-color: #ffffff;
   /* Custom Variables */
-  --xy-theme-selected: #f57dbd;
-  --xy-theme-hover: #c5c5c5;
-  --xy-theme-edge-hover: black;
-  --xy-theme-color-focus: #e8e8e8;
+  --xy-theme-selected: #4f46e5;
+  --xy-theme-hover: #94a3b8;
+  --xy-theme-edge-hover: #1e293b;
+  --xy-theme-color-focus: #e2e8f0;
 
   /* Built-in Variables see https://reactflow.dev/learn/customization/theming */
   --xy-node-border-default: 1px solid #ededed;
@@ -126,9 +126,9 @@
 */
 
 :root {
-  --color-primary: #ff0073;
-  --color-background: #fefefe;
-  --color-hover-bg: #f6f6f6;
+  --color-primary: #4f46e5;
+  --color-background: #ffffff;
+  --color-hover-bg: #f8fafc;
   --color-disabled: #76797e;
 }
 

@@ -7,6 +7,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const { id } = await params;
   const backendRes = await fetch(`${BACKEND_URL}/graphs/${id}/commits`, {
     headers: getProxyHeaders(req),
+    signal: req.signal,
   });
   return handleProxyResponse(backendRes);
 }
@@ -18,6 +19,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     method: "POST",
     headers: getProxyHeaders(req),
     body,
+    signal: req.signal,
   });
   return handleProxyResponse(backendRes);
 }

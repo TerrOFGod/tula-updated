@@ -124,7 +124,9 @@ export class TreeExecutorService {
       });
     }
 
-    this.finalizeTreeSync(context, tree);
+    if (context.hasEventListeners !== false) {
+      this.finalizeTreeSync(context, tree);
+    }
 
     if (tree.children) {
       for (let i = 0; i < tree.children.length; i++) {

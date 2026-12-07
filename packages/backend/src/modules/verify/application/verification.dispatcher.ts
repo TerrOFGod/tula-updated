@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { dispatchVerification } from '@tula/verification-engine';
+import { dispatchVerification, createNameResolver } from '@tula/verification-engine';
 import { Node, Edge } from '@xyflow/react';
 import { NuSMVExecutor } from '../infrastructure/nusmv.executor';
 import { SpinExecutor } from '../infrastructure/spin.executor';
@@ -70,31 +70,7 @@ export class VerificationDispatcher {
       if (dispatchResult.tool.includes('PRISM')) {
          // PRISM executes multiple formulas from a props file.
          // We must normalize pool names/IDs in all formulas to match the transpiled variables.
-         const nodeMap = new Map<string, Node>(nodes.map((n) => [n.id, n]));
-         const nameMap = new Map<string, string>();
-         const usedNames = new Set<string>();
-         const cleanName = (id: string) => {
-           const cached = nameMap.get(id);
-           if (cached !== undefined) return cached;
-           const node = nodeMap.get(id);
-           let rawName = node?.data?.name;
-           if (!rawName || String(rawName).trim() === "") {
-              rawName = node?.data?.label || id;
-           }
-           let name = String(rawName).replace(/[^a-zA-Z0-9_]/g, "_");
-           if (/^[0-9]/.test(name)) {
-             name = "v_" + name;
-           }
-           let finalName = name;
-           let counter = 1;
-           while (usedNames.has(finalName)) {
-              finalName = `${name}_${counter}`;
-              counter++;
-           }
-           nameMap.set(id, finalName);
-           usedNames.add(finalName);
-           return finalName;
-         };
+         const cleanName = createNameResolver(nodes);
 
          const pools = nodes.filter((n) => n.type === "poolNode" || n.data?.struct === "pool");
          const poolReplacements = pools.map((pool) => ({
@@ -106,7 +82,9 @@ export class VerificationDispatcher {
            let cleanFormula = formula;
            for (let i = 0; i < poolReplacements.length; i++) {
              const { id, safeName, nameRegex } = poolReplacements[i];
-             cleanFormula = cleanFormula.split(id).join(safeName);
+             if (cleanFormula.includes(id)) {
+               cleanFormula = cleanFormula.replaceAll(id, safeName);
+             }
              if (nameRegex) {
                nameRegex.lastIndex = 0;
                cleanFormula = cleanFormula.replace(nameRegex, safeName);

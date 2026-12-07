@@ -1,20 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getProxyHeaders, handleProxyResponse } from "../proxy-helper";
+import { combineProxySignal, getProxyHeaders, handleProxyResponse } from "../proxy-helper";
 
 export async function POST(req: NextRequest) {
   try {
-    const {
-      nodes,
-      edges,
-      parameters,
-      targets,
-      steps,
-      generations,
-      popSize,
-      offspringSize,
-    } = await req.json();
+    const rawBody = await req.text();
+    let parsed: { nodes?: unknown; edges?: unknown; parameters?: unknown; targets?: unknown[] } | null = null;
+    try {
+      parsed = JSON.parse(rawBody);
+    } catch {
+      return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
+    }
 
-    if (!nodes || !edges || !parameters || !targets || targets.length === 0) {
+    if (!parsed?.nodes || !parsed?.edges || !parsed?.parameters || !parsed?.targets || parsed.targets.length === 0) {
       return NextResponse.json(
         { error: "Missing required fields for balancing" },
         { status: 400 }
@@ -27,21 +24,15 @@ export async function POST(req: NextRequest) {
       const backendRes = await fetch(`${backendUrl}/balance`, {
         method: "POST",
         headers: getProxyHeaders(req),
-        body: JSON.stringify({
-          nodes,
-          edges,
-          parameters,
-          targets,
-          steps,
-          generations,
-          popSize,
-          offspringSize,
-        }),
-        signal: AbortSignal.timeout(10000), // Balancing might take longer
+        body: rawBody,
+        signal: combineProxySignal(req.signal, 10000), // Balancing might take longer
       });
 
       return await handleProxyResponse(backendRes);
     } catch (err) {
+      if (req.signal.aborted) {
+        return NextResponse.json({ error: "Request aborted" }, { status: 499 });
+      }
       console.log("[Gateway] NestJS balancing server offline, falling back to limited mode.", err);
     }
 

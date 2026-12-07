@@ -40,10 +40,18 @@ export async function authenticatedFetch(url: string, options: RequestInit = {})
   return res;
 }
 
-export async function runSimTraceAnalysis(nodes: any[], edges: any[], kSteps: number, nIterations: number, parameters: any[] = []) {
+export async function runSimTraceAnalysis(
+  nodes: any[],
+  edges: any[],
+  kSteps: number,
+  nIterations: number,
+  parameters: any[] = [],
+  signal?: AbortSignal
+) {
   const res = await authenticatedFetch('/api/simulation/simtrace', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
+    signal,
     body: JSON.stringify({ nodes, edges, kSteps, nIterations, parameters }),
   });
   if (!res.ok) throw new Error('Failed to run simtrace analysis');

@@ -21,7 +21,7 @@ export function computeModularity({ nodes, edges }: { nodes: Node[]; edges: Edge
   return { clusters };
 }
 
-export function analyzeScenario({ nodes, edges, scenarioScript }: { nodes: Node[]; edges: Edge[]; scenarioScript: string }) {
+export function analyzeScenario({ scenarioScript }: { scenarioScript: string }) {
   const graph = parseScenario(scenarioScript);
   return analyzeReachability(graph);
 }

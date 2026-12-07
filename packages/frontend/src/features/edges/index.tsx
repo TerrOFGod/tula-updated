@@ -1,10 +1,13 @@
-import { FC, useRef, useCallback, useMemo, memo } from "react";
+import { useRef, useCallback, useMemo, memo } from "react";
 import { EdgeProps } from "@xyflow/react";
+import { EdgeBlock, EdgeSubtype } from "@tula/shared-types";
 import { usePositionableEdge } from "./hooks/use-positionable-edge";
 import { EdgeView } from "./components/edge-view";
 import { EdgeControls } from "./components/edge-controls";
 import { EdgeUI } from "./components/edge-ui";
-import { getPointAlongPoints } from "./model/edge.model"; // резервный вариант
+import { getPointAlongPoints } from "./model/edge.model";
+
+const EMPTY_EDGE_DATA = {};
 
 export const PositionableEdge = memo<EdgeProps>((props) => {
   const {
@@ -20,16 +23,15 @@ export const PositionableEdge = memo<EdgeProps>((props) => {
     handleChangePath,
   } = usePositionableEdge(props);
 
-  // ----- SVG-пути сегментов ребра -----
   const pathRefs = useRef<(SVGPathElement | null)[]>([]);
   const cachedPathLengthsRef = useRef<{ segments: unknown; lengths: number[]; total: number } | null>(null);
 
   const setPathRef = useCallback((el: SVGPathElement | null, index: number) => {
+    if (pathRefs.current[index] === el) return;
     pathRefs.current[index] = el;
     cachedPathLengthsRef.current = null;
   }, []);
 
-  // Функция получения точки по прогрессу (0..1) вдоль реального SVG-пути
   const getPointAtProgress = useCallback(
     (progress: number) => {
       const paths = pathRefs.current.filter((p): p is SVGPathElement => p !== null);
@@ -64,66 +66,70 @@ export const PositionableEdge = memo<EdgeProps>((props) => {
           console.warn("Failed to get point at length on SVG path", err);
         }
       }
-      // Запасной вариант – по ломаной (если путь ещё не отрендерился)
       return getPointAlongPoints(progress, model.points);
     },
     [model.points, model.segments]
   );
 
-  // Стиль с подсветкой активности
-  const edgeStyle = useMemo(
-    () => {
-      const isMissed = animation.isActive && animation.isMissedOnly;
-      const isActive = animation.isActive && !animation.isMissedOnly;
-      
-      return {
-        ...model.edgeStyle,
-        stroke: isMissed ? "#ff4444" : isActive ? "#3b82f6" : model.edgeStyle.stroke,
-        strokeWidth: animation.isActive ? 4 : model.edgeStyle.strokeWidth,
-        animation: isMissed ? "edge-pulse 1s ease-in-out" : "none",
-      };
-    },
-    [model.edgeStyle, animation.isActive, animation.isMissedOnly]
-  );
+  const edgeStyle = useMemo(() => {
+    const isMissed = animation.isActive && animation.isMissedOnly;
+    const isActive = animation.isActive && !animation.isMissedOnly;
+
+    return {
+      ...model.edgeStyle,
+      stroke: isMissed ? "#e11d48" : isActive ? "#4f46e5" : model.edgeStyle.stroke,
+      strokeWidth: animation.isActive ? 3.5 : model.edgeStyle.strokeWidth,
+      animation: isMissed ? "edge-pulse 1s ease-in-out" : "none",
+    };
+  }, [model.edgeStyle, animation.isActive, animation.isMissedOnly]);
 
   const markerId = useMemo(() => `arrow-${props.id.replace(/[^a-zA-Z0-9_-]/g, '_')}`, [props.id]);
-  const visibleParticles = useMemo(
-    () => animation.particles.filter((p) => !p.missed),
-    [animation.particles]
-  );
+  const strokeColor = String(edgeStyle.stroke);
+  const isTriggerMarker = model.edgeBlock === EdgeBlock.Trigger;
+  const isModifierMarker = model.edgeSubtype === EdgeSubtype.Modifier;
 
   return (
     <>
       <defs>
         <marker
           id={markerId}
-          viewBox="0 0 20 20"
-          refX="20"
-          refY="10"
-          markerWidth="12"
-          markerHeight="12"
+          viewBox="0 0 16 16"
+          refX={isModifierMarker ? "14" : "15"}
+          refY="8"
+          markerWidth="10"
+          markerHeight="10"
           markerUnits="userSpaceOnUse"
           orient="auto-start-reverse"
         >
-          <path
-            d="M0,0 L20,10 L0,20 z"
-            fill={edgeStyle.stroke as string}
-          />
+          {isModifierMarker ? (
+            <path d="M1,8 L8,2 L15,8 L8,14 z" fill="#ffffff" stroke={strokeColor} strokeWidth="2" />
+          ) : isTriggerMarker ? (
+            <path
+              d="M2,2 L14,8 L2,14"
+              fill="none"
+              stroke={strokeColor}
+              strokeWidth="2.4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          ) : (
+            <path d="M0,1 L16,8 L0,15 z" fill={strokeColor} />
+          )}
         </marker>
       </defs>
       <EdgeView
         segments={model.segments}
         edgeStyle={edgeStyle}
         markerEnd={`url(#${markerId})`}
-        onSegmentClick={handlers.addHandler}
+        onSegmentDoubleClick={handlers.addHandler}
         onContextMenu={menu.open}
         setPathRef={setPathRef}
       />
       <EdgeControls
         edgeId={props.id}
         handlers={model.handlers}
-        stroke={edgeStyle.stroke as string}
-        strokeWidth={edgeStyle.strokeWidth as number}
+        stroke={strokeColor}
+        selected={Boolean(props.selected)}
         onDragStart={handleDragStart}
         onDragMove={handleDragMove}
         onDragEnd={handleDragEnd}
@@ -135,14 +141,16 @@ export const PositionableEdge = memo<EdgeProps>((props) => {
         menuRef={menu.menuRef}
         onSelectType={handleSelectType}
         onChangePath={handleChangePath}
+        hasHandlers={model.handlers.length > 0}
+        onResetHandlers={handlers.resetHandlers}
+        onDeleteEdge={handlers.deleteEdge}
         onCloseMenu={menu.close}
         center={model.center}
         edgeSubtype={model.edgeSubtype}
-        edgeData={model.data || {}}
+        edgeData={model.data || EMPTY_EDGE_DATA}
         onUpdateEdgeData={handlers.updateEdgeData}
-        particles={visibleParticles}
         edgeId={props.id}
-        strokeColor={edgeStyle.stroke as string}
+        strokeColor={strokeColor}
         getPointAtProgress={getPointAtProgress}
         sourceNodeId={props.source}
       />
@@ -161,13 +169,29 @@ export const PositionableEdge = memo<EdgeProps>((props) => {
   if (prevProps.targetX !== nextProps.targetX) return false;
   if (prevProps.targetY !== nextProps.targetY) return false;
 
+  const prevStyle = prevProps.style;
+  const nextStyle = nextProps.style;
+  if (prevStyle !== nextStyle) {
+    if (
+      prevStyle?.stroke !== nextStyle?.stroke ||
+      prevStyle?.strokeWidth !== nextStyle?.strokeWidth ||
+      prevStyle?.opacity !== nextStyle?.opacity
+    ) {
+      return false;
+    }
+  }
+
   const prevData = prevProps.data;
   const nextData = nextProps.data;
   if (prevData === nextData) return true;
   if (!prevData || !nextData) return false;
 
-  const keys = new Set([...Object.keys(prevData), ...Object.keys(nextData)]);
-  for (const key of keys) {
+  const prevKeys = Object.keys(prevData);
+  const nextKeys = Object.keys(nextData);
+  if (prevKeys.length !== nextKeys.length) return false;
+  for (let i = 0; i < prevKeys.length; i++) {
+    const key = prevKeys[i];
+    if (!Object.prototype.hasOwnProperty.call(nextData, key)) return false;
     if (prevData[key] !== nextData[key]) return false;
   }
   return true;

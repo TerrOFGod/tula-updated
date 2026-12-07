@@ -12,7 +12,7 @@ import { nanoid } from "nanoid/non-secure";
 import { StructType } from '@tula/shared-types';
 import { Node } from "@xyflow/react";
 import { ErasableNodeData } from "@/shared/types/xyflow";
-import { useCallback, useMemo, useState } from "react";
+import { memo, useCallback, useMemo, useState } from "react";
 import { nodeConfig } from "@/shared/config/node-config";
 import { isInsideFlow } from "@/shared/utils/flow-position";
 import { Card, CardContent } from '@/shared/ui/card';
@@ -24,7 +24,7 @@ type PoolNode = Node<
   "poolNode"
 >;
 
-export const NodeLibraryPanel = () => {
+export const NodeLibraryPanel = memo(function NodeLibraryPanel() {
   const [isOpen, setIsOpen] = useState(false);
   const poolsKey = useStore((state) => {
     if (!isOpen) return "";
@@ -132,4 +132,4 @@ export const NodeLibraryPanel = () => {
       </Card>
     </Panel>
   );
-};
+});

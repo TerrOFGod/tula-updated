@@ -10,6 +10,7 @@ export interface VerificationPropertyResult {
 export interface VerificationSlice {
   autoVerificationResults: Record<string, VerificationPropertyResult[]>; // Node ID -> array of results
   setAutoVerificationResults: (nodeId: string, results: VerificationPropertyResult[]) => void;
+  setAutoVerificationResultsBatch: (resultsByNode: Record<string, VerificationPropertyResult[]>) => void;
   clearAutoVerificationResults: () => void;
 }
 
@@ -27,6 +28,15 @@ export const createVerificationSlice: StateCreator<
         [nodeId]: results,
       },
     })),
+  setAutoVerificationResultsBatch: (resultsByNode) =>
+    set((state) => ({
+      autoVerificationResults: {
+        ...state.autoVerificationResults,
+        ...resultsByNode,
+      },
+    })),
   clearAutoVerificationResults: () =>
-    set(() => ({ autoVerificationResults: {} })),
+    set((state) =>
+      Object.keys(state.autoVerificationResults).length === 0 ? {} : { autoVerificationResults: {} }
+    ),
 });

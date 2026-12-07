@@ -22,10 +22,12 @@ export class PoolBehaviorStrategy implements NodeBehaviorStrategy {
     state.value = nextValue;
     context.setNodeState(nodeId, state);
 
-    context.commitNodePatch(nodeId, {
-      value: nextValue,
-      label: String(nextValue),
-    });
+    if (context.hasPatchConsumers !== false) {
+      context.commitNodePatch(nodeId, {
+        value: nextValue,
+        label: String(nextValue),
+      });
+    }
   }
 
   deposit(
@@ -45,9 +47,11 @@ export class PoolBehaviorStrategy implements NodeBehaviorStrategy {
     state.value = nextValue;
     context.setNodeState(nodeId, state);
 
-    context.commitNodePatch(nodeId, {
-      value: nextValue,
-      label: String(nextValue),
-    });
+    if (context.hasPatchConsumers !== false) {
+      context.commitNodePatch(nodeId, {
+        value: nextValue,
+        label: String(nextValue),
+      });
+    }
   }
 }

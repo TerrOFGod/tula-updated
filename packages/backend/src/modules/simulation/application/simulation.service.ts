@@ -39,11 +39,12 @@ export class SimulationService {
       }
 
       const merged: TransferTreeNode[] = [...otherTrees];
+      const resolveIndex = engine.getResolveIndex();
       for (const { amount, tree } of consumerMap.values()) {
         const edge = engine.getEdge(tree.edgeId);
         let limit = 1;
         if (edge) {
-          limit = resolveEdgeValue(edge, engine.getEdges(), engine.getNodes());
+          limit = resolveEdgeValue(edge, engine.getEdges(), engine.getNodes(), undefined, undefined, undefined, resolveIndex);
         }
         const capped = Math.min(amount, limit);
         if (capped > 0) {
@@ -108,7 +109,7 @@ export class SimulationService {
     
     // In all modes, if the turn is over, peek the next root tasks to highlight starting positions
     let currentPending = plan.pendingTasks || [];
-    if (currentPending.length === 0) {
+    if (currentPending.length === 0 && plan.processedTrees === 0) {
        currentPending = engine.peekRootTasks();
     }
     
@@ -145,7 +146,7 @@ export class SimulationService {
    * @param parameters List of graph parameters
    */
   run(nodes: SimNode[], edges: SimEdge[], steps = 30, parameters: any[] = []) {
-    const engine = new TreeBasedEngine(nodes, edges);
+    const engine = new TreeBasedEngine(nodes, edges, { recordEvents: false });
     const poolDescriptors = nodes
       .filter((n) => n.type === "pool" || String(n.data?.struct || "").toLowerCase() === "pool")
       .map((node) => ({

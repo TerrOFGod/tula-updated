@@ -1,12 +1,10 @@
 "use client";
 
-import { useCallback, useState, useRef } from "react";
+import { memo, useCallback, useState, useRef } from "react";
 import dynamic from "next/dynamic";
 import { Plus, Library, Trash2, Copy, Edit, GitBranch, Upload } from "lucide-react";
 import { useStore } from "@/state/store/store";
 import { useRightSidebar } from '@/shared/ui/right-sidebar-provider';
-import { SpecLexer } from "../services/spec-lexer";
-import { SpecParser } from "../services/spec-parser";
 import {
   SidebarContent,
   SidebarHeader,
@@ -37,7 +35,7 @@ const VcsSidebar = dynamic(
 );
 import { useLocale } from '@/shared/i18n/locale-context';
 
-export const AbstractionLibrarySidebar = ({ graphId }: { graphId?: string | null }) => {
+export const AbstractionLibrarySidebar = memo(({ graphId }: { graphId?: string | null }) => {
   const { t } = useLocale();
   const abstractions = useStore((state) => state.abstractions);
   const addAbstraction = useStore((state) => state.addAbstraction);
@@ -56,9 +54,13 @@ export const AbstractionLibrarySidebar = ({ graphId }: { graphId?: string | null
     if (!file) return;
 
     const reader = new FileReader();
-    reader.onload = (event) => {
+    reader.onload = async (event) => {
       try {
         const text = event.target?.result as string;
+        const [{ SpecLexer }, { SpecParser }] = await Promise.all([
+          import("../services/spec-lexer"),
+          import("../services/spec-parser"),
+        ]);
         const lexer = new SpecLexer(text);
         const tokens = lexer.tokenize();
         const parser = new SpecParser(tokens);
@@ -233,4 +235,4 @@ export const AbstractionLibrarySidebar = ({ graphId }: { graphId?: string | null
       )}
     </>
   );
-};
+});

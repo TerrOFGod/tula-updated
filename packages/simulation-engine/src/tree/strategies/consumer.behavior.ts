@@ -35,9 +35,11 @@ export class ConsumerBehaviorStrategy implements NodeBehaviorStrategy {
     poolState.value = nextValue;
     context.setNodeState(targetPoolId, poolState);
 
-    context.commitNodePatch(targetPoolId, {
-      value: nextValue,
-      label: String(nextValue),
-    });
+    if (context.hasPatchConsumers !== false) {
+      context.commitNodePatch(targetPoolId, {
+        value: nextValue,
+        label: String(nextValue),
+      });
+    }
   }
 }

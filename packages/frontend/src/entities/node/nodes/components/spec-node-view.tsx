@@ -66,7 +66,7 @@ export const SpecNodeView: React.FC<SpecNodeViewProps> = ({ node, selected }) =>
           }}
           title={isExpanded ? "Collapse" : "Expand"}
         >
-          {isExpanded ? <Package className="w-3 h-3" /> : <PackageOpen className="w-3 h-3" />}
+          {isExpanded ? <PackageOpen className="w-3 h-3" /> : <Package className="w-3 h-3" />}
         </button>
       )}
       {selected && abstraction && (

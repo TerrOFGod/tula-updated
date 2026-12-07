@@ -27,6 +27,8 @@ import { nodeTypes } from "@/entities/node/nodes";
 
 import { NodeLibraryPanel } from "./components/node-library-panel";
 import { ParametersPanel } from "./components/parameters-panel";
+import { CanvasLegend } from "./components/canvas-legend";
+import { ActiveOverlayBanner } from "./components/active-overlay-banner";
 import { defaultEdgeOptions, nodeColor } from "./model/canvas-config";
 import { UnifiedCanvasHud } from "./components/unified-canvas-hud";
 import { RightSidebarTrigger } from "./components/right-sidebar-trigger";
@@ -54,6 +56,18 @@ const AbstractionConcreteConfig = dynamic(
   () => import("@/features/abstractions/components/abstraction-concrete-config").then((m) => m.AbstractionConcreteConfig),
   { ssr: false }
 );
+const SvgExportDialog = dynamic(
+  () => import("@/features/graph-export/svg-export-dialog").then((m) => m.SvgExportDialog),
+  { ssr: false }
+);
+
+const SIDEBAR_PROVIDER_STYLE = {
+  "--sidebar-width": "5rem",
+  "--sidebar-width-mobile": "18rem",
+  "--sidebar-width-icon": "0rem",
+} as React.CSSProperties;
+
+const handleDragOver = (event: React.DragEvent) => event.preventDefault();
 
 const CanvasMiniMap = memo(function CanvasMiniMap() {
   const hoveredTargetId = useStore((s) => s.hoveredTriggerTargetId);
@@ -64,8 +78,9 @@ const CanvasMiniMap = memo(function CanvasMiniMap() {
 
   return (
     <MiniMap
-      bgColor="#f1f5f9"
-      maskColor="rgba(255, 255, 255, 0.4)"
+      position="bottom-left"
+      bgColor="#f8fafc"
+      maskColor="rgba(15, 23, 42, 0.08)"
       maskStrokeColor="#cbd5e1"
       maskStrokeWidth={2}
       nodeColor={nodeColor}
@@ -107,7 +122,19 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
   const { addNode } = useNodeActions();
 
   const [canvasMode, setCanvasMode] = useState<'pan' | 'select' | 'eraser'>('pan');
+  const [showGrid, setShowGrid] = useState(false);
+  const [focusMode, setFocusMode] = useState(false);
+  const [layoutDir, setLayoutDir] = useState<'RIGHT' | 'DOWN'>('RIGHT');
+  const [svgExportOpen, setSvgExportOpen] = useState(false);
   const isEraserActive = canvasMode === 'eraser';
+
+  const handleToggleGrid = useCallback(() => setShowGrid((v) => !v), []);
+  const handleToggleFocusMode = useCallback(() => setFocusMode((v) => !v), []);
+  const handleToggleLayoutDir = useCallback(
+    () => setLayoutDir((d) => (d === 'RIGHT' ? 'DOWN' : 'RIGHT')),
+    []
+  );
+  const handleOpenSvgExport = useCallback(() => setSvgExportOpen(true), []);
 
   const { screenToFlowPosition } = useReactFlow();
 
@@ -117,42 +144,82 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
     setSimulationAddNode(addNode);
   }, [screenToFlowPosition, addNode, setSimulationScreenToFlowPosition, setSimulationAddNode]);
 
-  const visibleNodes = useMemo(
-    () => nodes.filter((node) => !node.data?.hidden),
-    [nodes],
-  );
+  const focusNeighborhood = useMemo(() => {
+    if (!focusMode) return null;
+    const selectedIds = new Set<string>();
+    for (let i = 0; i < nodes.length; i++) {
+      const n = nodes[i];
+      if (n.selected && !n.data?.hidden) selectedIds.add(n.id);
+    }
+    if (selectedIds.size === 0) return null;
+
+    const neighborIds = new Set<string>(selectedIds);
+    const activeEdgeIds = new Set<string>();
+    for (let i = 0; i < edges.length; i++) {
+      const e = edges[i];
+      if (selectedIds.has(e.source) || selectedIds.has(e.target)) {
+        neighborIds.add(e.source);
+        neighborIds.add(e.target);
+        activeEdgeIds.add(e.id);
+      }
+    }
+    return { neighborIds, activeEdgeIds };
+  }, [focusMode, nodes, edges]);
+
+  const visibleNodes = useMemo(() => {
+    const filtered = nodes.filter((node) => !node.data?.hidden);
+    if (!focusNeighborhood) return filtered;
+    const { neighborIds } = focusNeighborhood;
+    return filtered.map((node) =>
+      neighborIds.has(node.id)
+        ? node
+        : { ...node, style: { ...node.style, opacity: 0.22 } }
+    );
+  }, [nodes, focusNeighborhood]);
 
   const displayedEdges = useMemo(() => {
-    if (isSimulating || !topKPaths || topKPaths.length === 0) {
+    const hasTopK = !isSimulating && topKPaths && topKPaths.length > 0;
+    if (!hasTopK && !focusNeighborhood) {
       return edges;
     }
 
-    const topPathEdges = new Set(topKPaths[0] || []);
-    const otherPathsEdges = new Set(topKPaths.slice(1).flat());
+    const topPathEdges = hasTopK ? new Set(topKPaths[0] || []) : null;
+    const otherPathsEdges = hasTopK ? new Set(topKPaths.slice(1).flat()) : null;
 
-    return edges.map(edge => {
-      if (topPathEdges.has(edge.id)) {
-        return {
-          ...edge,
-          animated: true,
-          style: { ...edge.style, strokeWidth: 4, stroke: '#ef4444' },
-          zIndex: 1000,
-        };
-      } else if (otherPathsEdges.has(edge.id)) {
-        return {
-          ...edge,
-          animated: true,
-          style: { ...edge.style, strokeWidth: 2, stroke: '#f97316' },
-          zIndex: 900,
-        };
-      } else {
-        return {
-          ...edge,
-          style: { ...edge.style, opacity: 0.3 },
+    return edges.map((edge) => {
+      let nextEdge = edge;
+      if (hasTopK && topPathEdges && otherPathsEdges) {
+        if (topPathEdges.has(edge.id)) {
+          nextEdge = {
+            ...edge,
+            animated: true,
+            style: { ...edge.style, strokeWidth: 4, stroke: '#ef4444' },
+            zIndex: 1000,
+          };
+        } else if (otherPathsEdges.has(edge.id)) {
+          nextEdge = {
+            ...edge,
+            animated: true,
+            style: { ...edge.style, strokeWidth: 2, stroke: '#f97316' },
+            zIndex: 900,
+          };
+        } else {
+          nextEdge = {
+            ...edge,
+            style: { ...edge.style, opacity: 0.3 },
+          };
+        }
+      }
+
+      if (focusNeighborhood && !focusNeighborhood.activeEdgeIds.has(edge.id)) {
+        nextEdge = {
+          ...nextEdge,
+          style: { ...nextEdge.style, opacity: 0.15 },
         };
       }
+      return nextEdge;
     });
-  }, [edges, topKPaths, isSimulating]);
+  }, [edges, topKPaths, isSimulating, focusNeighborhood]);
 
   const activeCanvasValue = useMemo(() => ({
     screenToFlowPosition: (pos: XYPosition) => screenToFlowPosition(pos),
@@ -172,13 +239,7 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
     <ActiveCanvasProvider value={activeCanvasValue}>
       <SidebarProvider
         defaultOpen={true}
-        style={
-          {
-            "--sidebar-width": "5rem",
-            "--sidebar-width-mobile": "18rem",
-            "--sidebar-width-icon": "0rem",
-          } as React.CSSProperties
-        }
+        style={SIDEBAR_PROVIDER_STYLE}
       >
         <div className="flex h-screen w-full">
           <Toolbar />
@@ -224,19 +285,23 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
                         connectionMode={ConnectionMode.Loose}
                         defaultEdgeOptions={defaultEdgeOptions}
                         onNodeDoubleClick={handleNodeDoubleClick}
-                        onDragOver={(event) => event.preventDefault()}
+                        onDragOver={handleDragOver}
                         panOnDrag={canvasMode !== 'select'}
                         selectionOnDrag={canvasMode === 'select'}
                         selectionMode={SelectionMode.Partial}
                       >
-                        <Background
-                          color="white"
-                          variant={BackgroundVariant.Dots}
-                          gap={12}
-                          size={2}
-                        />
+                        {showGrid && (
+                          <Background
+                            color="#cbd5e1"
+                            variant={BackgroundVariant.Dots}
+                            gap={20}
+                            size={1.5}
+                          />
+                        )}
                         <CanvasMiniMap />
-                        <Controls />
+                        <Controls position="bottom-right" />
+                        <CanvasLegend />
+                        <ActiveOverlayBanner />
                         <NodeDetailsModal />
                         {concreteConfigNode && (
                           <AbstractionConcreteConfig
@@ -252,7 +317,20 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
                         <UnifiedCanvasHud
                           canvasMode={canvasMode}
                           setCanvasMode={setCanvasMode}
+                          showGrid={showGrid}
+                          onToggleGrid={handleToggleGrid}
+                          focusMode={focusMode}
+                          onToggleFocusMode={handleToggleFocusMode}
+                          layoutDir={layoutDir}
+                          onToggleLayoutDir={handleToggleLayoutDir}
+                          onOpenSvgExport={handleOpenSvgExport}
                         />
+                        {svgExportOpen && (
+                          <SvgExportDialog
+                            open={svgExportOpen}
+                            onOpenChange={setSvgExportOpen}
+                          />
+                        )}
                       </ReactFlow>
                     </div>
                   </div>

@@ -1,11 +1,12 @@
-import React, { useState, useMemo, memo } from "react";
-import { EdgeLabelRenderer } from "@xyflow/react";
+import React, { useMemo, memo } from "react";
+import { EdgeLabelRenderer, Node, useStore as useRfStore } from "@xyflow/react";
 import { Input } from '@/shared/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 import { Button } from '@/shared/ui/button';
 import { EdgeSubtype, Parameter } from '@tula/shared-types';
 import { useStore } from "@/state/store/store";
+import { formatEdgeBadgeText } from "../model/edge.model";
 
 const EDITABLE_SOURCE_TYPES = new Set([
   "sourceNode",
@@ -27,6 +28,19 @@ const EDITABLE_SOURCE_STRUCTS = new Set([
   "trigger",
 ]);
 
+const nodeMapCache = new WeakMap<Node[], Map<string, Node>>();
+function getNodeMap(nodes: Node[]): Map<string, Node> {
+  let map = nodeMapCache.get(nodes);
+  if (!map) {
+    map = new Map<string, Node>();
+    for (let i = 0; i < nodes.length; i++) {
+      map.set(nodes[i].id, nodes[i]);
+    }
+    nodeMapCache.set(nodes, map);
+  }
+  return map;
+}
+
 interface EdgeValueInputProps {
   x: number;
   y: number;
@@ -35,7 +49,6 @@ interface EdgeValueInputProps {
   onUpdate: (updates: Record<string, unknown>) => void;
   sourceNodeId: string;
   edgeId: string;
-  getPointAtProgress?: (progress: number) => { x: number; y: number };
 }
 
 export const EdgeValueInput: React.FC<EdgeValueInputProps> = memo(({
@@ -45,19 +58,24 @@ export const EdgeValueInput: React.FC<EdgeValueInputProps> = memo(({
   data,
   onUpdate,
   sourceNodeId,
-  getPointAtProgress,
+  edgeId,
 }) => {
-  const [isHovered, setIsHovered] = useState(false);
   const parameters = useStore((state) => state.parameters);
   const showParamNames = useStore((state) => state.showParamNames);
+  const liveResolvedValue = useStore((state) =>
+    state.resolvedEdgeValues ? state.resolvedEdgeValues[edgeId] : undefined
+  );
+  const isZoomedOut = useRfStore((s) => s.transform[2] < 0.5);
+
   const sourceMeta = useStore((state) => {
-    const n = state.nodes.find((item) => item.id === sourceNodeId);
+    const n = getNodeMap(state.nodes).get(sourceNodeId);
     if (!n) return "";
     const struct = String((n.data as { struct?: string })?.struct ?? "").toLowerCase();
     return `${n.type ?? ""}|${struct}`;
   });
+
   const boundPoolNamesKey = useStore((state) => {
-    if (state.showParamNames) return "";
+    if (state.showParamNames || state.parameters.length === 0) return "";
     let hasBound = false;
     for (let i = 0; i < state.parameters.length; i++) {
       if (state.parameters[i].type === "bound") {
@@ -66,12 +84,16 @@ export const EdgeValueInput: React.FC<EdgeValueInputProps> = memo(({
       }
     }
     if (!hasBound) return "";
+    const nodeMap = getNodeMap(state.nodes);
     const parts: string[] = [];
     for (let i = 0; i < state.parameters.length; i++) {
       const p = state.parameters[i];
       if (p.type === "bound") {
-        const targetPool = state.nodes.find((n) => n.id === p.targetPoolId);
-        const label = (targetPool?.data?.name as string) || (targetPool?.data?.label as string) || "UnknownPool";
+        const targetPool = nodeMap.get(p.targetPoolId);
+        const label =
+          (targetPool?.data?.name as string) ||
+          (targetPool?.data?.label as string) ||
+          "UnknownPool";
         parts.push(`${p.id}:${label}`);
       }
     }
@@ -96,65 +118,42 @@ export const EdgeValueInput: React.FC<EdgeValueInputProps> = memo(({
     return map;
   }, [boundPoolNamesKey]);
 
-  const angle = useMemo(() => {
-    if (!getPointAtProgress) return 0;
-    const p1 = getPointAtProgress(0.49);
-    const p2 = getPointAtProgress(0.51);
-    let deg = Math.atan2(p2.y - p1.y, p2.x - p1.x) * (180 / Math.PI);
-    if (deg > 90 || deg < -90) {
-      deg += 180;
-    }
-    return deg;
-  }, [getPointAtProgress]);
+  const compiledParamReplacers = useMemo(() => {
+    if (showParamNames || parameters.length === 0) return [];
+    const sortedParams = [...parameters].sort((a, b) => b.name.length - a.name.length);
+    return sortedParams.map((p) => {
+      let replacement = "{fx}";
+      if (p.type === "static") replacement = String(p.value);
+      else if (p.type === "bound") replacement = boundPoolLabels.get(p.id) || "UnknownPool";
+      else if (p.type === "formula") replacement = `{${p.formula || "fx"}}`;
+      return {
+        regex: new RegExp(`\\b${p.name}\\b`, "g"),
+        replacement,
+      };
+    });
+  }, [showParamNames, parameters, boundPoolLabels]);
 
-  // Modifiers don't have these inputs
   if (subtype === EdgeSubtype.Modifier) return null;
 
   const isTrigger = data?.edgeBlock === "trigger" || sourceStruct === "trigger";
 
-  const formatParam = (p: Parameter) => {
-    if (showParamNames) return p.name;
-    if (p.type === 'static') return String(p.value);
-    if (p.type === 'bound') {
-      return boundPoolLabels.get(p.id) || "UnknownPool";
-    }
-    return `{${p.formula || 'fx'}}`;
-  };
-
-  const getDisplayExpression = (expr: string) => {
-    if (showParamNames) return expr;
+  const formatExpr = (expr: string) => {
+    if (showParamNames || compiledParamReplacers.length === 0) return expr;
     let res = expr;
-    const sortedParams = [...parameters].sort((a, b) => b.name.length - a.name.length);
-    sortedParams.forEach(p => {
-      const regex = new RegExp(`\\b${p.name}\\b`, 'g');
-      res = res.replace(regex, String(formatParam(p)));
-    });
+    for (let i = 0; i < compiledParamReplacers.length; i++) {
+      const { regex, replacement } = compiledParamReplacers[i];
+      regex.lastIndex = 0;
+      res = res.replace(regex, replacement);
+    }
     return res;
   };
 
-  const badgeText = (() => {
-    const displayAmount = getDisplayExpression(String(data?.value ?? 1));
-    const displayProb = getDisplayExpression(String(data?.probabilityValue ?? (data?.probability ?? 0.5)));
+  const badgeText = formatEdgeBadgeText(subtype, data, isTrigger, formatExpr, liveResolvedValue);
 
-    if (subtype === EdgeSubtype.Probabilistic) {
-      if (isTrigger) return `p=${displayProb}`;
-      return `p[${displayAmount}]=${displayProb}`;
-    }
-
-    if (subtype === EdgeSubtype.Conditional) {
-      const isCustom = data?.conditionMode === "custom";
-      const op = String(data?.conditionOperator ?? "==");
-      const condVal = String(data?.conditionValue ?? "");
-      const displayCond = getDisplayExpression(condVal);
-      const condText = isCustom ? displayCond : `${op} ${displayCond || '?'}`;
-      if (isTrigger) return `fx(${condText})`;
-      return `fx(${condText})=${displayAmount}`;
-    }
-
-    // Default edge
-    if (isTrigger) return null; // No badge for default trigger
-    return `${displayAmount}`;
-  })();
+  // Semantic zoom: hide trivial default "1" pills when zoomed out < 0.5x
+  if (isZoomedOut && badgeText === "1") {
+    return null;
+  }
 
   const handleInsertParam = (field: string, paramName: string, append = false) => {
     const current = String(data?.[field] ?? "").trim();
@@ -169,7 +168,7 @@ export const EdgeValueInput: React.FC<EdgeValueInputProps> = memo(({
           <SelectValue placeholder="Param..." />
         </SelectTrigger>
         <SelectContent className="z-[1005]">
-          {parameters.map(p => (
+          {parameters.map((p: Parameter) => (
             <SelectItem key={p.id} value={p.name} className="text-[10px]">
               {p.name}
             </SelectItem>
@@ -179,30 +178,44 @@ export const EdgeValueInput: React.FC<EdgeValueInputProps> = memo(({
     );
   };
 
+  const pillColorClass =
+    subtype === EdgeSubtype.Probabilistic
+      ? "bg-fuchsia-50/95 border-fuchsia-300 text-fuchsia-900 hover:bg-fuchsia-100"
+      : subtype === EdgeSubtype.Conditional
+      ? "bg-cyan-50/95 border-cyan-300 text-cyan-900 hover:bg-cyan-100"
+      : isTrigger
+      ? "bg-sky-50/95 border-sky-300 text-sky-800 hover:bg-sky-100"
+      : isEditable
+      ? "bg-white/95 border-slate-300 text-slate-800 hover:bg-slate-50"
+      : "bg-slate-100 border-slate-200 text-slate-700";
+
   return (
     <EdgeLabelRenderer>
       <div
         style={{
           position: "absolute",
-          transform: `translate(-50%, -100%) translate(${x}px,${y}px)`,
+          transform: `translate(-50%, -50%) translate(${x}px,${y}px)`,
           pointerEvents: "all",
           zIndex: 1001,
         }}
-        className="nodrag nopan flex items-center justify-center p-0.5 bg-transparent group"
-        onMouseEnter={() => setIsHovered(true)}
-        onMouseLeave={() => setIsHovered(false)}
+        className="nodrag nopan flex items-center justify-center bg-transparent"
       >
-        <div style={{ transform: `rotate(${isHovered ? 0 : angle}deg)` }} className="transition-transform duration-300 ease-in-out">
-          {badgeText && <Popover>
+        {badgeText && (
+          <Popover>
             <PopoverTrigger asChild>
-              <Button variant="outline" size="sm" className={`h-6 px-2 text-[10px] font-mono rounded-full border-neutral-300 shadow-sm ${isEditable ? 'bg-white/90 hover:bg-neutral-50 cursor-pointer' : 'bg-neutral-100 cursor-default'} text-slate-700`}>
+              <Button
+                variant="outline"
+                size="sm"
+                className={`h-5 px-2 text-[10px] font-semibold font-mono rounded-full shadow-xs border leading-none ${pillColorClass} ${
+                  isEditable ? "cursor-pointer" : "cursor-default"
+                }`}
+              >
                 {badgeText}
               </Button>
             </PopoverTrigger>
             {isEditable && (
               <PopoverContent className="w-72 p-3 bg-white shadow-xl rounded-xl z-[1002]" align="center" side="top">
                 <div className="flex flex-col gap-4">
-
                   {/* Condition Block */}
                   {subtype === EdgeSubtype.Conditional && (
                     <div className="flex flex-col gap-2">
@@ -285,13 +298,14 @@ export const EdgeValueInput: React.FC<EdgeValueInputProps> = memo(({
                       </div>
                     </div>
                   )}
-
                 </div>
               </PopoverContent>
             )}
-          </Popover>}
-        </div>
+          </Popover>
+        )}
       </div>
     </EdgeLabelRenderer>
   );
 });
+
+EdgeValueInput.displayName = "EdgeValueInput";

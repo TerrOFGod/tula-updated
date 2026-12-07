@@ -8,12 +8,19 @@ export function recalculateEdgesOptimalHandles(nodes: Node[], edges: Edge[]): Ed
   }
   let edgesUpdated = false;
   const newEdges = edges.map(edge => {
+    if (edge.source === edge.target) {
+      return edge;
+    }
     const sourceNode = nodeMap.get(edge.source);
     const targetNode = nodeMap.get(edge.target);
     
     if (sourceNode && targetNode) {
-      const dx = (targetNode.position.x) - (sourceNode.position.x);
-      const dy = (targetNode.position.y) - (sourceNode.position.y);
+      const sx = sourceNode.position.x + (sourceNode.measured?.width ?? 120) / 2;
+      const sy = sourceNode.position.y + (sourceNode.measured?.height ?? 68) / 2;
+      const tx = targetNode.position.x + (targetNode.measured?.width ?? 120) / 2;
+      const ty = targetNode.position.y + (targetNode.measured?.height ?? 68) / 2;
+      const dx = tx - sx;
+      const dy = ty - sy;
       
       let sourceHandle = edge.sourceHandle;
       let targetHandle = edge.targetHandle;

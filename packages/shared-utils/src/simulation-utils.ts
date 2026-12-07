@@ -68,25 +68,27 @@ export function resolveEdgeValue(
   edge: { id: string; source: string; target: string; data?: { value?: number | string; edgeBlock?: string; edgeSubtype?: string } },
   edges: Array<{ id: string; source: string; target: string; data?: { value?: number | string; edgeBlock?: string; edgeSubtype?: string } }>,
   nodes: Array<{ id: string; type?: string; data?: { struct?: string } }>,
-  visited: Set<string> = new Set(),
-  cache: Map<string, number> = new Map(),
+  visited?: Set<string>,
+  cache?: Map<string, number>,
   resolveParam?: (paramName: string) => number | undefined,
   index?: EdgeResolveIndex
 ): number {
-  let cacheKey: string;
-  if (visited.size === 0) {
-    cacheKey = edge.id;
-  } else if (visited.size === 1) {
-    cacheKey = `${edge.id}:${visited.values().next().value}`;
-  } else {
-    cacheKey = `${edge.id}:${Array.from(visited).sort().join(",")}`;
-  }
-  if (cache.has(cacheKey)) {
-    return cache.get(cacheKey)!;
-  }
+  if (visited && visited.has(edge.id)) return 1;
 
-  if (visited.has(edge.id)) return 1;
-  visited.add(edge.id);
+  let cacheKey: string | undefined;
+  if (cache) {
+    if (!visited || visited.size === 0) {
+      cacheKey = edge.id;
+    } else if (visited.size === 1) {
+      cacheKey = `${edge.id}:${visited.values().next().value}`;
+    } else {
+      cacheKey = `${edge.id}:${Array.from(visited).sort().join(",")}`;
+    }
+    const hit = cache.get(cacheKey);
+    if (hit !== undefined) {
+      return hit;
+    }
+  }
 
   const sourceNode = index?.nodeMap
     ? index.nodeMap.get(edge.source)
@@ -99,8 +101,9 @@ export function resolveEdgeValue(
   if (isSourceNodeEditable && edge.data?.value !== undefined) {
     let val: number | undefined;
     if (typeof edge.data.value === 'string') {
+      const trimmed = edge.data.value.trim();
       const parsed = parseFloat(edge.data.value);
-      if (!Number.isNaN(parsed) && edge.data.value.trim() !== '' && isFinite(parsed) && !isNaN(Number(edge.data.value))) {
+      if (!Number.isNaN(parsed) && trimmed !== '' && isFinite(parsed) && !isNaN(Number(edge.data.value))) {
         val = parsed;
       } else {
         val = resolveParam ? resolveParam(edge.data.value) : undefined;
@@ -110,10 +113,25 @@ export function resolveEdgeValue(
     }
 
     if (val !== undefined && !Number.isNaN(val)) {
-      cache.set(cacheKey, val);
+      if (cache && cacheKey !== undefined) {
+        cache.set(cacheKey, val);
+      }
       return val;
     }
   }
+
+  const activeVisited = visited ?? new Set<string>();
+  const activeCache = cache ?? new Map<string, number>();
+  if (cacheKey === undefined) {
+    if (activeVisited.size === 0) {
+      cacheKey = edge.id;
+    } else if (activeVisited.size === 1) {
+      cacheKey = `${edge.id}:${activeVisited.values().next().value}`;
+    } else {
+      cacheKey = `${edge.id}:${Array.from(activeVisited).sort().join(",")}`;
+    }
+  }
+  activeVisited.add(edge.id);
 
   const sourceNodeId = edge.source;
   const incomingEdges = index?.incomingEdgesMap
@@ -126,14 +144,14 @@ export function resolveEdgeValue(
       );
 
   for (const incEdge of incomingEdges) {
-    const val = resolveEdgeValue(incEdge, edges, nodes, visited, cache, undefined, index);
+    const val = resolveEdgeValue(incEdge, edges, nodes, activeVisited, activeCache, undefined, index);
     if (val > 0) {
-      cache.set(cacheKey, val);
+      activeCache.set(cacheKey, val);
       return val;
     }
   }
 
-  cache.set(cacheKey, 1);
+  activeCache.set(cacheKey, 1);
   return 1;
 }
 
@@ -174,7 +192,7 @@ export function resolveAllEdgeValues<
   const result = new Map<string, number>();
   for (let i = 0; i < edges.length; i++) {
     const edge = edges[i];
-    result.set(edge.id, resolveEdgeValue(edge, edges, nodes, new Set(), cache, resolveParam, index));
+    result.set(edge.id, resolveEdgeValue(edge, edges, nodes, undefined, cache, resolveParam, index));
   }
   return result;
 }

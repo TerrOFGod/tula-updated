@@ -44,15 +44,15 @@ export function useNodeDetailsPanel() {
     [isTemplate, globalAddEventSubgraph]
   );
 
-  // Build entity names list (depends on getNodes)
   const entityNames = useMemo(() => {
+    if (!isOpen) return [];
     const allNodes = getNodes();
     if (!Array.isArray(allNodes)) return [];
     return allNodes
       .filter((n) => n.type === "entityNode")
       .map((n) => ({ value: n.data?.name as string, label: n.data?.name as string }))
       .filter((o) => o.value);
-  }, [getNodes]);
+  }, [isOpen, getNodes]);
 
   // Build the form schema (memoized)
   const schema = useMemo(
@@ -78,17 +78,19 @@ export function useNodeDetailsPanel() {
 
   const handleChange = useCallback(
     (key: string, value: unknown) => {
-      if (!nodeId || !node) return;
+      if (!nodeId) return;
+      const currentNode = getNodes().find((n) => n.id === nodeId);
+      if (!currentNode) return;
 
       if (key.includes(".")) {
         const parts = key.split(".");
         const topKey = parts[0];
-        
+
         const cloneAndSet = (obj: any, path: string[], val: any): any => {
           if (path.length === 0) return val;
           const currentKey = path[0];
           const nextPath = path.slice(1);
-          
+
           let cloned;
           if (Array.isArray(obj)) {
             cloned = [...obj];
@@ -97,23 +99,23 @@ export function useNodeDetailsPanel() {
           } else {
             cloned = isNaN(Number(currentKey)) ? {} : [];
           }
-          
+
           cloned[currentKey as keyof typeof cloned] = cloneAndSet(
-            obj?.[currentKey as keyof typeof obj], 
-            nextPath, 
+            obj?.[currentKey as keyof typeof obj],
+            nextPath,
             val
           );
-          
+
           return cloned;
         };
 
-        const updatedTopLevel = cloneAndSet(node.data[topKey], parts.slice(1), value);
+        const updatedTopLevel = cloneAndSet(currentNode.data[topKey], parts.slice(1), value);
         updateNodeData(nodeId, { [topKey]: updatedTopLevel });
       } else {
         updateNodeData(nodeId, { [key]: value });
       }
     },
-    [nodeId, node, updateNodeData]
+    [nodeId, getNodes, updateNodeData]
   );
 
   return {

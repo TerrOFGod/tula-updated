@@ -39,18 +39,39 @@ export const AbstractionConcreteConfig: React.FC<AbstractionConcreteConfigProps>
   const nodes = useStore((s) => s.nodes);
   const addEdge = useStore((s) => s.addEdge);
   const templateId = entityNode.data?.templateId as string | undefined;
-  const abstraction = templateId ? abstractions.find((a) => a.id === templateId) : undefined;
+  const nodeById = useMemo(() => {
+    const map = new Map<string, Node>();
+    for (let i = 0; i < nodes.length; i++) map.set(nodes[i].id, nodes[i]);
+    return map;
+  }, [nodes]);
 
-  const allNodes = nodes;
+  const abstractionById = useMemo(() => {
+    const map = new Map<string, (typeof abstractions)[number]>();
+    for (let i = 0; i < abstractions.length; i++) map.set(abstractions[i].id, abstractions[i]);
+    return map;
+  }, [abstractions]);
+
+  const abstraction = templateId ? abstractionById.get(templateId) : undefined;
+
+  const stateById = useMemo(() => {
+    const map = new Map<string, NonNullable<typeof abstraction>['states'][number]>();
+    if (abstraction) {
+      for (let i = 0; i < abstraction.states.length; i++) {
+        map.set(abstraction.states[i].id, abstraction.states[i]);
+      }
+    }
+    return map;
+  }, [abstraction]);
+
   const otherEntities = useMemo(() => {
-    return allNodes.filter(
+    return nodes.filter(
       (n) => n.type === "entityNode" && n.id !== entityNode.id
     );
-  }, [allNodes, entityNode.id]);
+  }, [nodes, entityNode.id]);
 
   const children = useMemo(() => {
-    return allNodes.filter((n) => n.parentId === entityNode.id);
-  }, [allNodes, entityNode.id]);
+    return nodes.filter((n) => n.parentId === entityNode.id);
+  }, [nodes, entityNode.id]);
 
   const pendingRefs = (entityNode.data?.pendingEventReferences as PendingEventReference[]) || [];
 
@@ -107,6 +128,9 @@ export const AbstractionConcreteConfig: React.FC<AbstractionConcreteConfigProps>
     updateNodeData(poolId, { sendAmount: isNaN(val) ? undefined : val });
   };
 
+  const allNodes = nodes;
+  const updateNodesData = useStore((s) => s.updateNodesData);
+
   const bindPendingEvent = useCallback(async (
     pending: PendingEventReference,
     targetEntityId: string,
@@ -114,35 +138,42 @@ export const AbstractionConcreteConfig: React.FC<AbstractionConcreteConfigProps>
   ) => {
     const { sourceId, referenceNodeId, expectedStateName } = pending;
 
-    const refNode = allNodes.find(c => c.id === referenceNodeId);
-    const targetEntityNode = allNodes.find(n => n.id === targetEntityId);
-    const stateNode = allNodes.find(n => n.id === targetStateId);
+    const refNode = nodeById.get(referenceNodeId);
+    const targetEntityNode = nodeById.get(targetEntityId);
+    const stateNode = nodeById.get(targetStateId);
     if (!refNode) {
-        console.warn("Reference node not found", referenceNodeId);
-        return;
+      console.warn("Reference node not found", referenceNodeId);
+      return;
     }
 
-    updateNodeData(referenceNodeId, {
-      targetNodeId: targetStateId,
-      targetNodeName: `ref_${(targetEntityNode?.data as BaseNodeData)?.name || ""}.${expectedStateName}`,
-      label: `${(stateNode?.data as BaseNodeData)?.label || ""}`,
-      pending: false,
-    });
-
     const updatedPending = pendingRefs.filter(p => p.referenceNodeId !== referenceNodeId);
-    updateNodeData(entityNode.id, { pendingEventReferences: updatedPending });
-
     const concreteBindings = (entityNode.data?.concreteBindings as { events?: Record<string, { targetEntityId: string; targetStateId: string }> } | undefined) || { events: {} };
-    updateNodeData(entityNode.id, {
-      concreteBindings: {
-        ...concreteBindings,
-        events: {
-          ...concreteBindings.events,
-          [sourceId]: { targetEntityId, targetStateId }
-        }
-      }
-    });
-  }, [children, pendingRefs, updateNodeData, addEdge, entityNode.id]);
+
+    updateNodesData([
+      {
+        nodeId: referenceNodeId,
+        newData: {
+          targetNodeId: targetStateId,
+          targetNodeName: `ref_${(targetEntityNode?.data as BaseNodeData)?.name || ""}.${expectedStateName}`,
+          label: `${(stateNode?.data as BaseNodeData)?.label || ""}`,
+          pending: false,
+        },
+      },
+      {
+        nodeId: entityNode.id,
+        newData: {
+          pendingEventReferences: updatedPending,
+          concreteBindings: {
+            ...concreteBindings,
+            events: {
+              ...concreteBindings.events,
+              [sourceId]: { targetEntityId, targetStateId },
+            },
+          },
+        },
+      },
+    ]);
+  }, [nodeById, pendingRefs, updateNodesData, entityNode.id, entityNode.data]);
 
   if (!abstraction) return null;
 
@@ -192,7 +223,7 @@ export const AbstractionConcreteConfig: React.FC<AbstractionConcreteConfigProps>
             {/* States tab */}
             <TabsContent value="states" className="mt-4 space-y-4">
               {children.filter((n) => n.type === "poolNode").map((pool) => {
-                const abstractState = abstraction.states.find(s => s.id === (pool.data as BaseNodeData)?.abstractStateId);
+                const abstractState = stateById.get((pool.data as BaseNodeData)?.abstractStateId as string);
                 if (!abstractState) return null;
                 return (
                   <div key={pool.id} className="border rounded-lg p-4 space-y-3">
@@ -254,16 +285,13 @@ export const AbstractionConcreteConfig: React.FC<AbstractionConcreteConfigProps>
                 if (!effect) return null;
 
                 if (isTargetScope && pending) {
-                  const targetEntityOptions = otherEntities.filter(e => 
-                    e.data?.templateId && 
-                    abstractions.find(a => a.id === e.data.templateId)?.name === expectedAbstractionName
+                  const targetEntityOptions = otherEntities.filter(e =>
+                    e.data?.templateId &&
+                    abstractionById.get(e.data.templateId as string)?.name === expectedAbstractionName
                   );
 
-                  // Автоматический поиск состояния при выборе сущности
                   const handleEntitySelect = (entityId: string) => {
-                    console.log("Selected entity for pending event effect:", { entityId});
-                    const targetEntity = allNodes.find(n => n.id === entityId);
-                    console.log("Target entity for pending event effect:", { targetEntity });
+                    const targetEntity = nodeById.get(entityId);
                     if (targetEntity && targetEntity.type === "entityNode") {
                       const states = allNodes.filter((n) => n.parentId === targetEntity.id && n.type === "poolNode");
                       const expectedNamesSet = new Set(pending.map(p => p.expectedStateName));
@@ -311,11 +339,9 @@ export const AbstractionConcreteConfig: React.FC<AbstractionConcreteConfigProps>
                   return (
                     <div key={abstractEvent.id} className="border rounded-lg p-4 space-y-3">
                       <div className="font-medium">{abstractEvent.name}</div>
-                      {pending.map((p) => {
-                        console.log("Pending reference for event effect:", { p });
-                        return (
+                      {pending.map((p) => (
                         <div key={p.referenceNodeId} className="font-medium">(требует привязки к {p.expectedAbstractionName}.{p.expectedStateName})</div>
-                      )})}
+                      ))}
                       <div>
                         <Label>Target Entity ({expectedAbstractionName})</Label>
                         <Select
@@ -347,12 +373,12 @@ export const AbstractionConcreteConfig: React.FC<AbstractionConcreteConfigProps>
                   let targetDisplayName = selfDisplayName;
                   const eventNode = children.find(c => c.type === "eventNode" && c.data?.name === abstractEvent.name);
                   const refNode = allNodes.find(c => c.type === "referenceNode" && c.parentId === eventNode?.id && (c.data as BaseNodeData)?.targetNodeId && ((c.data as BaseNodeData).name as string)?.startsWith('ref_'));
-                  if (refNode && (refNode.data as BaseNodeData)?.targetNodeId) {
-                    const poolNode = allNodes.find(n => n.id === (refNode.data as BaseNodeData).targetNodeId);
-                    if (poolNode && (poolNode.data as BaseNodeData)?.parentEntityId) {
-                      const parent = allNodes.find(n => n.id === (poolNode.data as BaseNodeData).parentEntityId);
-                      targetDisplayName = (parent?.data as BaseNodeData)?.name as string || "Target";
-                    }
+                  const poolNode = refNode && (refNode.data as BaseNodeData)?.targetNodeId
+                    ? nodeById.get(String((refNode.data as BaseNodeData).targetNodeId))
+                    : undefined;
+                  if (poolNode && (poolNode.data as BaseNodeData)?.parentEntityId) {
+                    const parent = nodeById.get(String((poolNode.data as BaseNodeData).parentEntityId));
+                    targetDisplayName = (parent?.data as BaseNodeData)?.name as string || "Target";
                   }
 
                   return (

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useStore } from "@/state/store/store";
+import { recalculateEdgesOptimalHandles } from "@/state/store/helpers";
 import { authenticatedFetch } from "@/infrastructure/api/api-client";
 import { io, Socket } from "socket.io-client";
 import { edgeAnimationBus } from "@/features/edges/edge-animation-bus";
@@ -51,9 +52,10 @@ export function useSimulation() {
 
   const getSocket = useCallback((): Socket => {
     if (!socketRef.current) {
-      let defaultBackendUrl = "http://localhost:5000";
+      const backendPort = process.env.NEXT_PUBLIC_BACKEND_PORT || "5000";
+      let defaultBackendUrl = `http://localhost:${backendPort}`;
       if (typeof window !== "undefined") {
-        defaultBackendUrl = `${window.location.protocol}//${window.location.hostname}:5000`;
+        defaultBackendUrl = `${window.location.protocol}//${window.location.hostname}:${backendPort}`;
       }
       const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || defaultBackendUrl;
       socketRef.current = io(`${backendUrl}/simulation`, {
@@ -150,17 +152,17 @@ export function useSimulation() {
 
       // Frame-based batcher for visual node updates
       const batcher = (() => {
-        let pending: Array<{ nodeId: string; newData: Record<string, unknown> }> = [];
+        let pendingMap = new Map<string, Record<string, unknown>>();
         let callbacks: Array<() => void> = [];
         let raf: number | null = null;
 
         return {
           update: (nodeId: string, newData: Record<string, unknown>): Promise<void> => {
-            const existing = pending.find(p => p.nodeId === nodeId);
+            const existing = pendingMap.get(nodeId);
             if (existing) {
-              existing.newData = { ...existing.newData, ...newData };
+              Object.assign(existing, newData);
             } else {
-              pending.push({ nodeId, newData });
+              pendingMap.set(nodeId, { ...newData });
             }
 
             return new Promise((resolve) => {
@@ -168,9 +170,12 @@ export function useSimulation() {
               if (raf === null) {
                 raf = requestAnimationFrame(() => {
                   raf = null;
-                  const currentBatch = pending;
+                  const currentBatch: Array<{ nodeId: string; newData: Record<string, unknown> }> = [];
+                  for (const [id, data] of pendingMap.entries()) {
+                    currentBatch.push({ nodeId: id, newData: data });
+                  }
                   const currentCallbacks = callbacks;
-                  pending = [];
+                  pendingMap = new Map();
                   callbacks = [];
 
                   flushSync(() => {
@@ -254,30 +259,28 @@ export function useSimulation() {
         }
         useStore.getState().setMicroStepCount(c => c + 1);
       }
-      // 4. Clear visualValue from all nodes to revert display to authoritative value
-      const clearVisualUpdates: Array<{ nodeId: string; newData: Record<string, unknown> }> = [];
+      // 4 & 5. Merge visualValue clearing and authoritative server patches into one store update
+      const mergedUpdates = new Map<string, Record<string, unknown>>();
       const currentNodes = useStore.getState().nodes;
       for (let i = 0; i < currentNodes.length; i++) {
         const node = currentNodes[i];
         if (node.data?.visualValue !== undefined) {
-          clearVisualUpdates.push({
-            nodeId: node.id,
-            newData: { visualValue: undefined },
-          });
+          mergedUpdates.set(node.id, { visualValue: undefined });
         }
       }
-      if (clearVisualUpdates.length > 0) {
-        useStore.getState().updateNodesData(clearVisualUpdates);
-      }
-
-      // 5. Apply the authoritative state patches from the server to guarantee consistency
       if (plan.statePatches && plan.statePatches.length > 0) {
-        useStore.getState().updateNodesData(
-          plan.statePatches.map((patch: any) => ({
-            nodeId: patch.nodeId,
-            newData: patch.data,
-          }))
-        );
+        for (let i = 0; i < plan.statePatches.length; i++) {
+          const patch = plan.statePatches[i];
+          const prev = mergedUpdates.get(patch.nodeId);
+          mergedUpdates.set(patch.nodeId, prev ? { ...prev, ...patch.data } : { ...patch.data });
+        }
+      }
+      if (mergedUpdates.size > 0) {
+        const batch: Array<{ nodeId: string; newData: Record<string, unknown> }> = [];
+        for (const [nodeId, newData] of mergedUpdates.entries()) {
+          batch.push({ nodeId, newData });
+        }
+        useStore.getState().updateNodesData(batch);
       }
 
       const lastEndEvent = plan.events?.find(
@@ -360,79 +363,79 @@ export function useSimulation() {
   }, [runStep, stop]);
 
   const reset = useCallback(() => {
-    useStore.getState().setPendingTasks([]);
-    useStore.getState().setMicroStepCount(0);
     stop();
     setIsAnimating(false);
     animatingRef.current = false;
-    useStore.getState().setResolvedEdgeValues({});
-    
-    const { nodes, edges, parameters, updateNodesData, setNodes, setEdges, setParameters, abstractions } = useStore.getState();
-    
+
+    const { nodes, edges, parameters, abstractions } = useStore.getState();
+
     const nonHiddenNodes = nodes.filter((n) => !n.data?.isHiddenInstance);
     const nonHiddenNodeIds = new Set(nonHiddenNodes.map((n) => n.id));
-    const nonHiddenEdges = edges.filter((e) => nonHiddenNodeIds.has(e.source) && nonHiddenNodeIds.has(e.target));
-    const nonHiddenParameters = parameters.filter((p) => !(p as any).isHiddenInstance);
+    const finalEdges = edges.filter((e) => nonHiddenNodeIds.has(e.source) && nonHiddenNodeIds.has(e.target));
+    const finalParameters = parameters.filter((p) => !(p as any).isHiddenInstance);
 
-    const finalNodes = [...nonHiddenNodes];
-    const finalEdges = [...nonHiddenEdges];
-    const finalParameters = [...nonHiddenParameters];
-    
-    const updates = finalNodes
-      .map((node) => {
-        const isPool = node.type === "poolNode" || node.data?.struct === "pool";
-        const isDelay = node.type === "delayNode" || node.data?.struct === "delay";
-        if (isPool) {
-          const initial = Number(node.data?.initialValue) || 0;
-          let items: string[] | undefined = undefined;
+    const hiddenNodes: typeof nonHiddenNodes = [];
+    const finalNodes = nonHiddenNodes.map((node) => {
+      const isPool = node.type === "poolNode" || node.data?.struct === "pool";
+      const isDelay = node.type === "delayNode" || node.data?.struct === "delay";
+      if (isPool) {
+        const initial = Number(node.data?.initialValue) || 0;
+        let items: string[] | undefined = undefined;
 
-          if (node.data?.type === "list" && node.data?.listType && initial > 0) {
-            const listType = String(node.data.listType);
-            items = [];
-            for (let i = 0; i < initial; i++) {
-              const hiddenAbst = buildHiddenAbstraction(listType, abstractions);
-              if (hiddenAbst) {
-                items.push(hiddenAbst.entityNodeId);
-                hiddenAbst.nodes.forEach((n) => { n.data.isHiddenInstance = true; });
-                hiddenAbst.parameters?.forEach((p) => { (p as any).isHiddenInstance = true; });
-                finalNodes.push(...hiddenAbst.nodes);
-                finalEdges.push(...hiddenAbst.edges);
-                if (hiddenAbst.parameters) finalParameters.push(...hiddenAbst.parameters);
-              }
+        if (node.data?.type === "list" && node.data?.listType && initial > 0) {
+          const listType = String(node.data.listType);
+          items = [];
+          for (let i = 0; i < initial; i++) {
+            const hiddenAbst = buildHiddenAbstraction(listType, abstractions);
+            if (hiddenAbst) {
+              items.push(hiddenAbst.entityNodeId);
+              hiddenAbst.nodes.forEach((n) => { n.data.isHiddenInstance = true; });
+              hiddenAbst.parameters?.forEach((p) => { (p as any).isHiddenInstance = true; });
+              hiddenNodes.push(...hiddenAbst.nodes);
+              finalEdges.push(...hiddenAbst.edges);
+              if (hiddenAbst.parameters) finalParameters.push(...hiddenAbst.parameters);
             }
           }
-
-          return {
-            nodeId: node.id,
-            newData: {
-              value: initial,
-              label: String(initial),
-              visualValue: undefined,
-              items: items,
-            },
-          };
         }
-        if (isDelay) {
-          return {
-            nodeId: node.id,
-            newData: {
-              buffer: [],
-              bufferSize: 0,
-              readyCount: 0,
-            },
-          };
-        }
-        return null;
-      })
-      .filter((u): u is Exclude<typeof u, null> => u !== null);
 
-    setNodes(finalNodes);
-    setEdges(finalEdges);
-    setParameters(finalParameters);
-    
-    setTimeout(() => {
-      useStore.getState().updateNodesData(updates);
-    }, 0);
+        return {
+          ...node,
+          data: {
+            ...node.data,
+            value: initial,
+            label: String(initial),
+            visualValue: undefined,
+            items,
+          },
+        };
+      }
+      if (isDelay) {
+        return {
+          ...node,
+          data: {
+            ...node.data,
+            buffer: [],
+            bufferSize: 0,
+            readyCount: 0,
+          },
+        };
+      }
+      return node;
+    });
+
+    if (hiddenNodes.length > 0) {
+      finalNodes.push(...hiddenNodes);
+    }
+
+    const updatedEdges = recalculateEdgesOptimalHandles(finalNodes, finalEdges);
+    useStore.setState({
+      pendingTasks: [],
+      microStepCount: 0,
+      resolvedEdgeValues: {},
+      nodes: finalNodes,
+      edges: updatedEdges,
+      parameters: finalParameters,
+    });
   }, [stop]);
 
   return {

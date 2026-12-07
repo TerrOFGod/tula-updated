@@ -16,17 +16,26 @@ COPY packages/shared-utils/package.json ./packages/shared-utils/package.json
 COPY packages/simulation-engine/package.json ./packages/simulation-engine/package.json
 COPY packages/verification-engine/package.json ./packages/verification-engine/package.json
 
-# Install dependencies using BuildKit pnpm store cache
-RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store pnpm install --frozen-lockfile
+# Install only frontend & its workspace dependencies
+RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
+    pnpm install --frozen-lockfile --filter tula-platform...
 
-# Copy workspace sources
-COPY packages ./packages
+# Copy and build only internal dependencies used by frontend (isolates cache from backend edits)
+COPY packages/shared-types ./packages/shared-types
+COPY packages/shared-utils ./packages/shared-utils
+COPY packages/simulation-engine ./packages/simulation-engine
+RUN pnpm --filter "tula-platform^..." run build
 
+# Copy frontend source and build standalone output with persistent Next.js cache
+COPY packages/frontend ./packages/frontend
+ARG NEXT_PUBLIC_BACKEND_URL=""
+ARG NEXT_PUBLIC_BACKEND_PORT="3001"
+ENV NEXT_PUBLIC_BACKEND_URL=$NEXT_PUBLIC_BACKEND_URL
+ENV NEXT_PUBLIC_BACKEND_PORT=$NEXT_PUBLIC_BACKEND_PORT
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV NEXT_OUTPUT_STANDALONE=true
-
-# Build internal packages and standalone frontend
-RUN pnpm --filter "@tula/*" run build && pnpm --filter tula-platform run build
+RUN --mount=type=cache,id=nextjs,target=/app/packages/frontend/.next/cache \
+    pnpm --filter tula-platform run build
 
 FROM node:20-alpine AS runner
 WORKDIR /app

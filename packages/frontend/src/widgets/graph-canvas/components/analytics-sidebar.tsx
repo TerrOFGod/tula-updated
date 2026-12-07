@@ -39,16 +39,10 @@ import { Textarea } from '@/shared/ui/textarea';
 import { ScrollArea } from '@/shared/ui/scroll-area';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/shared/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
-import {
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  Legend,
-  ResponsiveContainer,
-} from "recharts";
+const ForecastChart = dynamic(
+  () => import("./forecast-chart").then((m) => m.ForecastChart),
+  { ssr: false }
+);
 import {
   Activity,
   Play,
@@ -136,7 +130,7 @@ export const AnalyticsSidebar: React.FC = () => {
     clearLouvainClustering,
     highlightVerificationPath,
     clearVerificationHighlight,
-    setAutoVerificationResults,
+    setAutoVerificationResultsBatch,
     clearAutoVerificationResults,
     autoVerificationResults,
     parameters,
@@ -150,12 +144,23 @@ export const AnalyticsSidebar: React.FC = () => {
       clearLouvainClustering: s.clearLouvainClustering,
       highlightVerificationPath: s.highlightVerificationPath,
       clearVerificationHighlight: s.clearVerificationHighlight,
-      setAutoVerificationResults: s.setAutoVerificationResults,
+      setAutoVerificationResultsBatch: s.setAutoVerificationResultsBatch,
       clearAutoVerificationResults: s.clearAutoVerificationResults,
       autoVerificationResults: s.autoVerificationResults,
       parameters: s.parameters,
     }))
   );
+
+  const nodeById = useMemo(() => {
+    const map = new Map<string, (typeof nodes)[number]>();
+    for (let i = 0; i < nodes.length; i++) map.set(nodes[i].id, nodes[i]);
+    return map;
+  }, [nodes]);
+  const edgeById = useMemo(() => {
+    const map = new Map<string, (typeof edges)[number]>();
+    for (let i = 0; i < edges.length; i++) map.set(edges[i].id, edges[i]);
+    return map;
+  }, [edges]);
 
   const [activeTab, setActiveTab] = useState("deadlocks");
   const simTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -337,9 +342,7 @@ export const AnalyticsSidebar: React.FC = () => {
              message: satisfied ? 'Satisfied' : 'Violated'
            });
         });
-        Object.entries(resultsByNode).forEach(([nodeId, res]) => {
-          setAutoVerificationResults(nodeId, res);
-        });
+        setAutoVerificationResultsBatch(resultsByNode);
         toast.success("Auto-verification complete!");
       } else {
         toast.error("Auto-verification failed: invalid result length.");
@@ -419,37 +422,13 @@ export const AnalyticsSidebar: React.FC = () => {
     toast.success(t("toastBalanceSuccess"));
   };
 
-  // 4. Scenario state
-  const [scenarioDsl, setScenarioDsl] = useState(
-    `state Start {\n  choice "Принять квест" -> Active;\n  choice "Уйти" -> Start;\n}\n\nstate Active {\n  choice "Выполнить цели" -> Finish;\n  choice "Провалить" -> Fail;\n}\n\nstate Finish {\n}`
-  );
-  const [scenarioReport, setScenarioReport] = useState<ScenarioReport | null>(null);
-
-  const runScenarioAnalysis = async () => {
-    try {
-      const res = await authenticatedFetch("/api/simulation/scenario", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nodes, edges, scenarioScript: scenarioDsl, parameters }),
-      });
-      const report = await res.json();
-      if (res.ok) {
-        setScenarioReport(report);
-      } else {
-        toast.error(t("toastScenarioError") + (report.error || t("unknownError")));
-      }
-    } catch (e) {
-      console.error(e);
-      toast.error(t("toastScenarioConnError"));
-    }
-  };
-
   // 5. ARIMA / Time Series simulation
   const [simChartData, setSimChartData] = useState<Record<string, number | string | boolean | undefined>[]>([]);
   const [forecastPool, setForecastPool] = useState("");
   const [showForecast, setShowForecast] = useState(false);
 
   const simSignature = useMemo(() => {
+    if (activeTab !== "forecast") return "";
     const nSig = nodes.map((n) => {
       const d = (n.data ?? {}) as Record<string, unknown>;
       const {
@@ -471,7 +450,7 @@ export const AnalyticsSidebar: React.FC = () => {
       return [e.id, e.source, e.target, restData];
     });
     return JSON.stringify([nSig, eSig, parameters]);
-  }, [nodes, edges, parameters]);
+  }, [activeTab, nodes, edges, parameters]);
 
   const runChartSimulation = async (signal?: AbortSignal) => {
     if (poolNodes.length === 0) return;
@@ -613,7 +592,10 @@ export const AnalyticsSidebar: React.FC = () => {
                           <div key={idx} className="p-2.5 bg-neutral-50 rounded border text-xs">
                             <div className="font-semibold text-neutral-700 mb-1">{t("component")} #{idx + 1} ({cycle.length} {t("nodesCount")})</div>
                             <div className="text-neutral-500 font-mono text-[10px] break-all leading-tight">
-                              {cycle.map((id) => nodes.find((n) => n.id === id)?.data?.name || nodes.find((n) => n.id === id)?.data?.label || id).join(" ➔ ")}
+                              {cycle.map((id) => {
+                                const n = nodeById.get(id);
+                                return n?.data?.name || n?.data?.label || id;
+                              }).join(" ➔ ")}
                             </div>
                           </div>
                         ))}
@@ -805,7 +787,7 @@ export const AnalyticsSidebar: React.FC = () => {
                     <div className="max-h-64 overflow-y-auto border rounded p-2 bg-neutral-50/50">
                       <div className="space-y-2">
                         {Object.entries(autoVerificationResults).map(([nodeId, results]) => {
-                          const node = nodes.find(n => n.id === nodeId);
+                          const node = nodeById.get(nodeId);
                           if (!node) return null;
                           const name = ((node.data as any)?.name || (node.data as any)?.label || node.id) as string;
                           return (
@@ -904,10 +886,10 @@ export const AnalyticsSidebar: React.FC = () => {
                     <div className="max-h-36 overflow-y-auto border rounded p-2 bg-neutral-50/50">
                       <div className="space-y-1.5">
                         {Object.entries(balancingResult?.bestParams ?? {}).map(([id, val]) => {
-                          const edge = edges.find((e) => e.id === id);
+                          const edge = edgeById.get(id);
                           if (!edge) return null;
-                          const from = (nodes.find((n) => n.id === edge.source)?.data as { name?: string } | undefined)?.name || edge.source;
-                          const to = (nodes.find((n) => n.id === edge.target)?.data as { name?: string } | undefined)?.name || edge.target;
+                          const from = (nodeById.get(edge.source)?.data as { name?: string } | undefined)?.name || edge.source;
+                          const to = (nodeById.get(edge.target)?.data as { name?: string } | undefined)?.name || edge.target;
                           return (
                             <div key={id} className="text-xs font-mono flex justify-between border-b pb-1">
                               <span className="truncate max-w-[12rem]">{from} ➔ {to}</span>
@@ -942,39 +924,16 @@ export const AnalyticsSidebar: React.FC = () => {
               </CardHeader>
               <CardContent className="p-4 pt-0 space-y-3">
                 <div className="h-44 w-full bg-neutral-50/50 rounded border border-neutral-100 p-1">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <LineChart data={finalChartData}>
-                      <CartesianGrid strokeDasharray="3 3" />
-                      <XAxis dataKey="step" tick={{ fontSize: 9 }} />
-                      <YAxis tick={{ fontSize: 9 }} />
-                      <Tooltip contentStyle={{ fontSize: "10px" }} />
-                      <Legend wrapperStyle={{ fontSize: "9px" }} />
-                      {poolNodes.map((p, idx) => {
-                        const name = ((p.data as { name?: string; label?: string } | undefined)?.name || (p.data as { name?: string; label?: string } | undefined)?.label || p.id) as string;
-                        // Avoid duplicates
-                        return (
-                          <Line
-                            key={p.id}
-                            type="monotone"
-                            dataKey={name}
-                            stroke={["#ef4444", "#3b82f6", "#10b981", "#f59e0b", "#8b5cf6"][idx % 5]}
-                            strokeWidth={2}
-                            dot={false}
-                          />
-                        );
-                      })}
-                      {showForecast && forecastPool && (
-                        <Line
-                          type="monotone"
-                          dataKey={`${forecastPool} (Forecast)`}
-                          stroke="#8b5cf6"
-                          strokeDasharray="4 4"
-                          strokeWidth={2.5}
-                          dot={false}
-                        />
-                      )}
-                    </LineChart>
-                  </ResponsiveContainer>
+                  <ForecastChart
+                    data={finalChartData}
+                    poolNames={poolNodes.map((p) =>
+                      ((p.data as { name?: string; label?: string } | undefined)?.name ||
+                        (p.data as { name?: string; label?: string } | undefined)?.label ||
+                        p.id) as string
+                    )}
+                    showForecast={showForecast}
+                    forecastPool={forecastPool}
+                  />
                 </div>
 
                 <div className="space-y-2 bg-neutral-50 p-2.5 rounded border text-xs">

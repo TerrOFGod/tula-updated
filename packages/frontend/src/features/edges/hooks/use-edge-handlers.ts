@@ -95,6 +95,18 @@ export const useEdgeHandlers = (edgeId: string) => {
     );
   }, [edgeId, setEdges]);
 
+  const resetHandlers = useCallback(() => {
+    setEdges((edges) =>
+      edges.map((e) =>
+        e.id === edgeId ? { ...e, data: { ...e.data, positionHandlers: [] } } : e
+      )
+    );
+  }, [edgeId, setEdges]);
+
+  const deleteEdge = useCallback(() => {
+    useStore.getState().removeEdgesById([edgeId]);
+  }, [edgeId]);
+
   return {
     updateEdgeData,
     addHandler,
@@ -102,5 +114,7 @@ export const useEdgeHandlers = (edgeId: string) => {
     setHandlerActive,
     removeHandler,
     deactivateAllHandlers,
+    resetHandlers,
+    deleteEdge,
   };
 };

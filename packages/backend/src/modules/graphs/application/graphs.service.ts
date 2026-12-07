@@ -50,10 +50,7 @@ export class GraphsService {
     const exists = await this.graphRepository.existsForUser(graphId, userId);
     if (!exists) throw new NotFoundException('Graph not found');
 
-    // Auto-save graph before committing
-    await this.graphRepository.updateGraphElements(graphId, nodesData, edgesData, parametersData, abstractionsData);
-
-    return this.graphRepository.createCommit(graphId, message, nodesData, edgesData, parametersData, abstractionsData);
+    return this.graphRepository.commitGraphVersion(graphId, message, nodesData, edgesData, parametersData, abstractionsData);
   }
 
   async getHistory(graphId: string, userId: string): Promise<GraphCommitEntity[]> {

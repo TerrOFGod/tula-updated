@@ -5,6 +5,6 @@ import { ISimulationEngineFactory, ISimulationEngine } from '../domain/simulatio
 @Injectable()
 export class TreeEngineFactory implements ISimulationEngineFactory {
   create(nodes: SimNode[], edges: SimEdge[]): ISimulationEngine {
-    return new TreeBasedEngine(nodes, edges);
+    return new TreeBasedEngine(nodes, edges, { recordEvents: false });
   }
 }

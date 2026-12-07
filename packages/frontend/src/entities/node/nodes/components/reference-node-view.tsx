@@ -10,20 +10,20 @@ interface ReferenceNodeViewProps {
 }
 
 export const ReferenceNodeView: React.FC<ReferenceNodeViewProps> = ({ node, selected }) => {
-  // Приводим data к ReferenceNodeData
-  const targetNodeName = node.data.targetNodeName as string || 'Ref';
+  const targetNodeName = (node.data.targetNodeName as string) || 'Ref';
   const modifiedNode = {
     ...node,
     data: {
       ...node.data,
       struct: StructType.Pool,
+      isReference: true,
       label: node.data.label || `Ref: ${targetNodeName}`,
       name: targetNodeName,
     },
   };
   return (
-    <div className="opacity-60">
-      <NodeResizer color="#4A90E2" isVisible={selected} minWidth={45} minHeight={45} />
+    <div>
+      <NodeResizer color="#3b82f6" isVisible={selected} minWidth={45} minHeight={45} />
       <NodeView node={modifiedNode} selected={selected} />
     </div>
   );

@@ -27,21 +27,28 @@ export class GeneticOptimizer {
     } = config;
 
     const fitnessCtx = buildFitnessContext(nodes, parameters, targets, steps);
+    const paramStddevs = new Array<number>(parameters.length);
+    for (let pIdx = 0; pIdx < parameters.length; pIdx++) {
+      paramStddevs[pIdx] = (parameters[pIdx].max - parameters[pIdx].min) * 0.15;
+    }
     let population: Array<{ params: Record<string, number>; fitness: number }> = [];
     const reports: Array<{ generation: number; bestFitness: number; avgFitness: number }> = [];
 
     // Initialize population
     for (let i = 0; i < popSize; i++) {
-      if (options?.checkAbort && await options.checkAbort()) throw new Error('Aborted');
+      if ((i & 3) === 0 && options?.checkAbort && await options.checkAbort()) throw new Error('Aborted');
 
       const pVector: Record<string, number> = {};
-      parameters.forEach(p => {
+      for (let pIdx = 0; pIdx < parameters.length; pIdx++) {
+        const p = parameters[pIdx];
         const val = p.min + Math.random() * (p.max - p.min);
         pVector[p.id] = Math.round(val);
-      });
+      }
       const fitness = this.fitnessEvaluator.evaluate(nodes, edges, parameters, targets, pVector, steps, fitnessCtx);
       population.push({ params: pVector, fitness });
-      await yieldToEventLoop();
+      if ((i & 3) === 3) {
+        await yieldToEventLoop();
+      }
     }
 
     population.sort((a, b) => a.fitness - b.fitness);
@@ -68,15 +75,15 @@ export class GeneticOptimizer {
         const parent = population[parentIdx];
 
         const mutatedParams = { ...parent.params };
-        parameters.forEach(p => {
+        for (let pIdx = 0; pIdx < parameters.length; pIdx++) {
+          const p = parameters[pIdx];
           if (Math.random() < 0.5) {
-            const stddev = (p.max - p.min) * 0.15;
-            const delta = (Math.random() * 2 - 1) * stddev;
+            const delta = (Math.random() * 2 - 1) * paramStddevs[pIdx];
             let newVal = mutatedParams[p.id] + delta;
             newVal = Math.max(p.min, Math.min(p.max, newVal));
             mutatedParams[p.id] = Math.round(newVal);
           }
-        });
+        }
 
         const fitness = this.fitnessEvaluator.evaluate(nodes, edges, parameters, targets, mutatedParams, steps, fitnessCtx);
         offspring.push({ params: mutatedParams, fitness });

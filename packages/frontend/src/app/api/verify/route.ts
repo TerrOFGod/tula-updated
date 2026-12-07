@@ -1,11 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getProxyHeaders } from "../proxy-helper";
+import { combineProxySignal, getProxyHeaders, handleProxyResponse } from "../proxy-helper";
 
 export async function POST(req: NextRequest) {
   try {
-    const { nodes, edges, formula, formulas } = await req.json();
+    const rawBody = await req.text();
+    let parsed: { nodes?: unknown; edges?: unknown; formula?: unknown; formulas?: unknown } | null = null;
+    try {
+      parsed = JSON.parse(rawBody);
+    } catch {
+      return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
+    }
 
-    if (!nodes || !edges || (!formula && !formulas)) {
+    if (!parsed?.nodes || !parsed?.edges || (!parsed?.formula && !parsed?.formulas)) {
       return NextResponse.json(
         { error: "Missing required fields: nodes, edges, or formula/formulas" },
         { status: 400 }
@@ -18,13 +24,12 @@ export async function POST(req: NextRequest) {
       const backendRes = await fetch(`${backendUrl}/verify`, {
         method: "POST",
         headers: getProxyHeaders(req),
-        body: JSON.stringify({ nodes, edges, formula, formulas }),
-        signal: AbortSignal.timeout(10000),
+        body: rawBody,
+        signal: combineProxySignal(req.signal, 10000),
       });
 
       if (backendRes.ok) {
-        const data = await backendRes.json();
-        return NextResponse.json(data);
+        return handleProxyResponse(backendRes);
       } else {
         const errData = await backendRes.text();
         console.error(`[Gateway] Backend returned error: ${backendRes.status}`, errData);
@@ -34,6 +39,9 @@ export async function POST(req: NextRequest) {
         );
       }
     } catch (err: any) {
+      if (req.signal.aborted) {
+        return NextResponse.json({ error: "Request aborted" }, { status: 499 });
+      }
       console.log("[Gateway] NestJS verification server offline or timed out.", err.message);
     }
 

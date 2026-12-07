@@ -4,6 +4,8 @@ import {
 } from "./node-behavior.interface";
 import { clampInt } from "../../utils";
 
+let delayItemSeq = 0;
+
 function countReady(buffer: Array<{ amount: number; remainingSteps: number }>): number {
   let count = 0;
   for (let i = 0; i < buffer.length; i++) {
@@ -40,11 +42,13 @@ export class DelayBehaviorStrategy implements NodeBehaviorStrategy {
     }
 
     context.setNodeState(nodeId, state);
-    context.commitNodePatch(nodeId, {
-      buffer: state.buffer,
-      bufferSize: state.buffer.length,
-      readyCount: countReady(state.buffer),
-    });
+    if (context.hasPatchConsumers !== false) {
+      context.commitNodePatch(nodeId, {
+        buffer: state.buffer,
+        bufferSize: state.buffer.length,
+        readyCount: countReady(state.buffer),
+      });
+    }
   }
 
   deposit(
@@ -70,18 +74,18 @@ export class DelayBehaviorStrategy implements NodeBehaviorStrategy {
 
     const delta = clampInt(amount);
     state.buffer.push({
-      id:
-        globalThis.crypto?.randomUUID?.() ??
-        `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      id: `d_${++delayItemSeq}`,
       amount: delta,
       remainingSteps: Math.max(0, Math.floor(delaySteps)),
     });
 
     context.setNodeState(nodeId, state);
-    context.commitNodePatch(nodeId, {
-      buffer: state.buffer,
-      bufferSize: state.buffer.length,
-      readyCount: countReady(state.buffer),
-    });
+    if (context.hasPatchConsumers !== false) {
+      context.commitNodePatch(nodeId, {
+        buffer: state.buffer,
+        bufferSize: state.buffer.length,
+        readyCount: countReady(state.buffer),
+      });
+    }
   }
 }

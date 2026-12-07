@@ -1,8 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, Info } from "lucide-react";
-import { cn } from '@/shared/utils';
+import { memo, useEffect, useMemo, useState } from "react";
+import { Info } from "lucide-react";
 
 import {
   Sheet,
@@ -33,16 +32,7 @@ const formatNodeType = (nodeType?: string | null) => {
   return cleaned ? cleaned.charAt(0).toUpperCase() + cleaned.slice(1) : "Node";
 };
 
-const getNodeDisplayName = (node: { id: string; data?: Record<string, unknown> } | null) => {
-  if (!node) return "Node details";
-  const name = node.data?.name;
-  const label = node.data?.label;
-  if (typeof name === "string" && name.trim()) return name.trim();
-  if (typeof label === "string" && label.trim()) return label.trim();
-  return `Node ${node.id.slice(0, 8)}`;
-};
-
-export const NodeDetailsModal = () => {
+export const NodeDetailsModal = memo(() => {
   const { isOpen, node, nodeType, schema, context, handleChange, closeDetails } = useNodeDetailsPanel();
   const [persistedState, setPersistedState] = useState<{
     node: typeof node;
@@ -51,8 +41,6 @@ export const NodeDetailsModal = () => {
     context: typeof context;
   } | null>(null);
   const [isClosing, setIsClosing] = useState(false);
-  const [showSaved, setShowSaved] = useState(false);
-  const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
     if (isOpen && node && schema) {
@@ -72,29 +60,12 @@ export const NodeDetailsModal = () => {
     }
   }, [isOpen, persistedState]);
 
-  useEffect(() => {
-    return () => {
-      if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
-    };
-  }, []);
-
   const activeNode = node ?? persistedState?.node ?? null;
   const activeSchema = schema ?? persistedState?.schema ?? null;
   const activeContext = context ?? persistedState?.context;
   const activeNodeType = nodeType ?? persistedState?.nodeType ?? null;
 
-  const title = useMemo(() => getNodeDisplayName(activeNode), [activeNode]);
   const typeLabel = useMemo(() => formatNodeType(activeNodeType), [activeNodeType]);
-
-  const handleFormChange = useCallback(
-    (path: string, value: unknown) => {
-      handleChange(path, value);
-      setShowSaved(true);
-      if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
-      saveTimeoutRef.current = setTimeout(() => setShowSaved(false), 1200);
-    },
-    [handleChange]
-  );
 
   const shouldRenderContent = (isOpen || isClosing) && !!activeNode && !!activeSchema;
 
@@ -148,7 +119,7 @@ export const NodeDetailsModal = () => {
                       <NodeDetailsForm
                         schema={activeSchema}
                         data={activeNode.data}
-                        onChange={handleFormChange}
+                        onChange={handleChange}
                         context={activeContext}
                       />
                     )}
@@ -178,4 +149,4 @@ export const NodeDetailsModal = () => {
       )}
     </Sheet>
   );
-};
+});

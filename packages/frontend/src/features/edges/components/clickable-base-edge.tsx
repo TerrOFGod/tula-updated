@@ -1,7 +1,11 @@
 import { forwardRef } from "react";
 import type { BaseEdgeProps } from "@xyflow/react";
 
-const ClickableBaseEdge = forwardRef<SVGPathElement, BaseEdgeProps>(({
+interface ClickableBaseEdgeProps extends BaseEdgeProps {
+  onDoubleClick?: (event: React.MouseEvent) => void;
+}
+
+const ClickableBaseEdge = forwardRef<SVGPathElement, ClickableBaseEdgeProps>(({
   id,
   path,
   style,
@@ -9,6 +13,7 @@ const ClickableBaseEdge = forwardRef<SVGPathElement, BaseEdgeProps>(({
   markerStart,
   interactionWidth = 20,
   onClick,
+  onDoubleClick,
   onContextMenu,
 }, ref) => {
   return (
@@ -31,6 +36,7 @@ const ClickableBaseEdge = forwardRef<SVGPathElement, BaseEdgeProps>(({
           strokeWidth={interactionWidth}
           className="react-flow__edge-interaction"
           onClick={onClick}
+          onDoubleClick={onDoubleClick}
           onContextMenu={onContextMenu}
         />
       )}

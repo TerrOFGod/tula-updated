@@ -13,6 +13,17 @@ export function getProxyHeaders(req: NextRequest): Record<string, string> {
 }
 
 /**
+ * Combines the incoming request abort signal with an optional proxy timeout.
+ */
+export function combineProxySignal(reqSignal: AbortSignal, timeoutMs?: number): AbortSignal {
+  if (timeoutMs == null) return reqSignal;
+  const timeoutSignal = AbortSignal.timeout(timeoutMs);
+  return typeof AbortSignal.any === "function"
+    ? AbortSignal.any([reqSignal, timeoutSignal])
+    : timeoutSignal;
+}
+
+/**
  * Handles a backend fetch response, forwarding the actual status code
  * and parsed JSON/text errors to the client.
  */

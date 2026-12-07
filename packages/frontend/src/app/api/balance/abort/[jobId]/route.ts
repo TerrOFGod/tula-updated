@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getProxyHeaders } from "../../../proxy-helper";
+import { getProxyHeaders, handleProxyResponse } from "../../../proxy-helper";
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ jobId: string }> }) {
   try {
@@ -8,12 +8,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ job
     const backendRes = await fetch(`${backendUrl}/balance/abort/${jobId}`, {
       method: "POST",
       headers: getProxyHeaders(req),
+      signal: req.signal,
     });
-    if (backendRes.ok) {
-      const data = await backendRes.json();
-      return NextResponse.json(data);
-    }
-    return NextResponse.json({ error: "Failed to abort balancing job on backend" }, { status: backendRes.status });
+    return handleProxyResponse(backendRes);
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });
   }

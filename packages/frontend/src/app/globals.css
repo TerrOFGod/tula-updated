@@ -279,18 +279,18 @@ body {
 
 @keyframes edge-pulse {
   0% {
-    stroke-width: 4;
-    opacity: 1;
-    stroke: #ff4444;
+    stroke-width: 3.5;
+    opacity: 0.9;
+    stroke: #e11d48;
   }
   50% {
-    stroke-width: 8;
-    opacity: 0.6;
-    stroke: #ff7777;
+    stroke-width: 5.5;
+    opacity: 0.45;
+    stroke: #fda4af;
   }
   100% {
-    stroke-width: 4;
-    opacity: 1;
-    stroke: #ff4444;
+    stroke-width: 2.5;
+    opacity: 0.9;
+    stroke: #e11d48;
   }
 }

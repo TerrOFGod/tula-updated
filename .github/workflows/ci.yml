@@ -48,11 +48,8 @@ jobs:
     - name: Lint, typecheck, and build apps in parallel
       run: pnpm --parallel --filter tula-backend --filter tula-platform run build && pnpm typecheck && pnpm lint
 
-    - name: Test backend
-      run: pnpm --filter tula-backend test
-
-    - name: Test Coverage
-      run: pnpm test:coverage
+    - name: Test backend (with coverage)
+      run: pnpm --filter tula-backend test -- --coverage
 
     - name: E2E Tests
       run: pnpm test:e2e

@@ -1,6 +1,7 @@
 /**
  * Tarjan's algorithm to find Strongly Connected Components (SCC) in a directed graph.
- * Used for detecting structural deadlocks and loops in game mechanics.
+ * Iterative implementation avoids call-stack overflows on deep graphs while preserving
+ * exact DFS visitation order and SCC output.
  */
 export function findSCCs(adj: Record<string, string[]>): string[][] {
   const indexes = new Map<string, number>();
@@ -10,51 +11,62 @@ export function findSCCs(adj: Record<string, string[]>): string[][] {
   let index = 0;
   const sccs: string[][] = [];
 
-  function strongConnect(v: string) {
-    const vIdx = index++;
-    indexes.set(v, vIdx);
-    lowlinks.set(v, vIdx);
-    stack.push(v);
-    onStack.add(v);
+  const callStack: Array<{ v: string; neighbors: string[]; i: number }> = [];
 
-    const neighbors = adj[v] || [];
-    for (let i = 0; i < neighbors.length; i++) {
-      const w = neighbors[i];
-      const wIdx = indexes.get(w);
-      if (wIdx === undefined) {
-        strongConnect(w);
-        const vLow = lowlinks.get(v)!;
-        const wLow = lowlinks.get(w)!;
-        if (wLow < vLow) lowlinks.set(v, wLow);
-      } else if (onStack.has(w)) {
-        const vLow = lowlinks.get(v)!;
-        if (wIdx < vLow) lowlinks.set(v, wIdx);
-      }
-    }
-
-    if (lowlinks.get(v) === indexes.get(v)) {
-      const scc: string[] = [];
-      let w: string;
-      do {
-        w = stack.pop()!;
-        onStack.delete(w);
-        scc.push(w);
-      } while (w !== v);
-
-      // We are interested in actual cycles, so only return components
-      // of size > 1 OR components of size 1 that have a self-loop.
-      if (scc.length > 1 || (scc.length === 1 && neighbors.includes(scc[0]))) {
-        sccs.push(scc);
-      }
-    }
-  }
-
-  // Iterate over all nodes in the adjacency list to handle disconnected subgraphs
   const keys = Object.keys(adj);
-  for (let i = 0; i < keys.length; i++) {
-    const v = keys[i];
-    if (!indexes.has(v)) {
-      strongConnect(v);
+  for (let k = 0; k < keys.length; k++) {
+    const startNode = keys[k];
+    if (indexes.has(startNode)) continue;
+
+    const startIdx = index++;
+    indexes.set(startNode, startIdx);
+    lowlinks.set(startNode, startIdx);
+    stack.push(startNode);
+    onStack.add(startNode);
+    callStack.push({ v: startNode, neighbors: adj[startNode] || [], i: 0 });
+
+    while (callStack.length > 0) {
+      const frame = callStack[callStack.length - 1];
+      const { v, neighbors } = frame;
+
+      if (frame.i < neighbors.length) {
+        const w = neighbors[frame.i++];
+        const wIdx = indexes.get(w);
+        if (wIdx === undefined) {
+          const nextIdx = index++;
+          indexes.set(w, nextIdx);
+          lowlinks.set(w, nextIdx);
+          stack.push(w);
+          onStack.add(w);
+          callStack.push({ v: w, neighbors: adj[w] || [], i: 0 });
+        } else if (onStack.has(w)) {
+          const vLow = lowlinks.get(v)!;
+          if (wIdx < vLow) lowlinks.set(v, wIdx);
+        }
+      } else {
+        if (lowlinks.get(v) === indexes.get(v)) {
+          const scc: string[] = [];
+          let w: string;
+          do {
+            w = stack.pop()!;
+            onStack.delete(w);
+            scc.push(w);
+          } while (w !== v);
+
+          if (scc.length > 1 || (scc.length === 1 && neighbors.includes(scc[0]))) {
+            sccs.push(scc);
+          }
+        }
+
+        callStack.pop();
+        if (callStack.length > 0) {
+          const parent = callStack[callStack.length - 1].v;
+          const vLow = lowlinks.get(v)!;
+          if (vLow < lowlinks.get(parent)!) {
+            lowlinks.set(parent, vLow);
+          }
+        }
+      }
     }
   }
 

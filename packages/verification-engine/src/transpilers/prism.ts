@@ -117,37 +117,143 @@ export function transpileToPRISM(nodes: Node[], edges: Edge[], formula?: string)
     probBitById.set(probItems[i].id, 1 << i);
   }
 
-  const baseEdgeFormulas = new Map<string, string>();
+  const edgeIdxById = new Map<string, number>();
+  const baseEdgeFormulas: string[] = new Array(resourceEdges.length);
   for (let i = 0; i < resourceEdges.length; i++) {
     const edge = resourceEdges[i];
-    baseEdgeFormulas.set(edge.id, parseFormulaToPRISM(String(edge.data?.value || edge.data?.label || "1")));
+    edgeIdxById.set(edge.id, i);
+    baseEdgeFormulas[i] = parseFormulaToPRISM(String(edge.data?.value || edge.data?.label || "1"));
   }
 
-  const sourceCascadeMeta: Array<{ sourceId: string; isPool: boolean; poolName: string; outEdges: Edge[] }> = [];
+  const staticSourceCascadeMeta: Array<{
+    isPool: boolean;
+    poolName: string;
+    outEdgeMeta: Array<{ edgeIdx: number; edgeBit: number; baseFormula: string }>;
+  }> = [];
+  const probSourceCascadeMeta: Array<{
+    isPool: boolean;
+    poolName: string;
+    outEdgeMeta: Array<{ edgeIdx: number; edgeBit: number; baseFormula: string }>;
+  }> = [];
+  const probCascadeSources = new Set<string>();
+
   for (const [sourceId, outEdges] of edgesBySource.entries()) {
     const sourceNode = nodeMap.get(sourceId);
     const isPool = sourceNode?.type === "poolNode" || sourceNode?.data?.struct === "pool";
-    sourceCascadeMeta.push({
-      sourceId,
+    let hasProbOut = false;
+    const outEdgeMeta = new Array<{ edgeIdx: number; edgeBit: number; baseFormula: string }>(outEdges.length);
+    for (let i = 0; i < outEdges.length; i++) {
+      const e = outEdges[i];
+      const edgeIdx = edgeIdxById.get(e.id)!;
+      const edgeBit = probBitById.get(e.id) ?? 0;
+      if (edgeBit !== 0) hasProbOut = true;
+      outEdgeMeta[i] = { edgeIdx, edgeBit, baseFormula: baseEdgeFormulas[edgeIdx] };
+    }
+    const entry = {
       isPool,
       poolName: isPool ? cleanName(sourceId) : "",
-      outEdges,
-    });
+      outEdgeMeta,
+    };
+    if (hasProbOut) {
+      probCascadeSources.add(sourceId);
+      probSourceCascadeMeta.push(entry);
+    } else {
+      staticSourceCascadeMeta.push(entry);
+    }
   }
 
-  const eventMeta = events.map((ev) => ({
-    id: ev.id,
-    evName: cleanName(ev.id),
-    probBit: probBitById.get(ev.id) ?? 0,
-    evCondition: parseFormulaToPRISM(String(ev.data?.requires || "true")),
-    effectStr: ev.data?.effect ? String(ev.data.effect) : "",
-  }));
+  const eventMeta = events.map((ev) => {
+    const evName = cleanName(ev.id);
+    const evCondition = parseFormulaToPRISM(String(ev.data?.requires || "true"));
+    return {
+      id: ev.id,
+      evName,
+      probBit: probBitById.get(ev.id) ?? 0,
+      evCondition,
+      effectStr: ev.data?.effect ? String(ev.data.effect) : "",
+      firedExpr: `(event_${evName}'=${evCondition} ? 1 : 0)`,
+      notFiredExpr: `(event_${evName}'=0)`,
+    };
+  });
+
+  // Reusable transfer expressions indexed by resource edge index
+  const actualTransfers = new Array<string>(resourceEdges.length);
+  for (let sIdx = 0; sIdx < staticSourceCascadeMeta.length; sIdx++) {
+    const { isPool, poolName, outEdgeMeta } = staticSourceCascadeMeta[sIdx];
+    if (isPool) {
+      let currentPoolStr = poolName;
+      for (let eIdx = 0; eIdx < outEdgeMeta.length; eIdx++) {
+        const { edgeIdx, baseFormula } = outEdgeMeta[eIdx];
+        if (baseFormula === "0") {
+          actualTransfers[edgeIdx] = "0";
+        } else {
+          const actualStr = `min(${currentPoolStr}, ${baseFormula})`;
+          actualTransfers[edgeIdx] = actualStr;
+          currentPoolStr = `(${currentPoolStr} - ${actualStr})`;
+        }
+      }
+    } else {
+      for (let eIdx = 0; eIdx < outEdgeMeta.length; eIdx++) {
+        const { edgeIdx, baseFormula } = outEdgeMeta[eIdx];
+        actualTransfers[edgeIdx] = baseFormula;
+      }
+    }
+  }
+
+  const buildPoolUpdateStr = (
+    poolName: string,
+    poolMax: number,
+    inEdgeIndices: number[],
+    outEdgeIndices: number[],
+    matchingEvents: Array<{ probBit: number; op: string; val: string; evCondition: string }>,
+    mask: number
+  ): string => {
+    let inSum = "0";
+    if (inEdgeIndices.length > 0) {
+      const parts = new Array<string>(inEdgeIndices.length);
+      for (let i = 0; i < inEdgeIndices.length; i++) {
+        parts[i] = actualTransfers[inEdgeIndices[i]];
+      }
+      inSum = parts.join(" + ");
+    }
+    let outSum = "0";
+    if (outEdgeIndices.length > 0) {
+      const parts = new Array<string>(outEdgeIndices.length);
+      for (let i = 0; i < outEdgeIndices.length; i++) {
+        parts[i] = actualTransfers[outEdgeIndices[i]];
+      }
+      outSum = parts.join(" + ");
+    }
+
+    let nextState = `${poolName} + (${inSum}) - (${outSum})`;
+    for (let mIdx = 0; mIdx < matchingEvents.length; mIdx++) {
+      const me = matchingEvents[mIdx];
+      if (me.probBit === 0 || (mask & me.probBit) !== 0) {
+        if (me.op === "=") nextState = `(${me.evCondition} ? ${me.val} : (${nextState}))`;
+        else if (me.op === "+") nextState = `(${nextState}) + (${me.evCondition} ? ${me.val} : 0)`;
+        else if (me.op === "-") nextState = `(${nextState}) - (${me.evCondition} ? ${me.val} : 0)`;
+      }
+    }
+    return `(${poolName}'=max(0, min(${poolMax}, ${nextState})))`;
+  };
 
   const poolMeta = pools.map((pool) => {
     const poolName = cleanName(pool.id);
     const poolMax = pool.data?.range ? (pool.data.range as number[])[1] : 100;
     const inEdges = inEdgesByPool.get(pool.id) ?? [];
     const outEdges = outEdgesByPool.get(pool.id) ?? [];
+
+    let isMaskInvariant = true;
+    const inEdgeIndices = new Array<number>(inEdges.length);
+    for (let i = 0; i < inEdges.length; i++) {
+      inEdgeIndices[i] = edgeIdxById.get(inEdges[i].id)!;
+      if (probCascadeSources.has(inEdges[i].source)) isMaskInvariant = false;
+    }
+    const outEdgeIndices = new Array<number>(outEdges.length);
+    for (let i = 0; i < outEdges.length; i++) {
+      outEdgeIndices[i] = edgeIdxById.get(outEdges[i].id)!;
+      if (probCascadeSources.has(outEdges[i].source)) isMaskInvariant = false;
+    }
 
     const effectRegex = new RegExp(`\\b${pool.data?.name}\\b\\s*([\\+\\-\\=])\\s*(\\d+)`);
     const matchingEvents: Array<{ probBit: number; op: string; val: string; evCondition: string }> = [];
@@ -156,6 +262,7 @@ export function transpileToPRISM(nodes: Node[], edges: Edge[], formula?: string)
       if (!ev.effectStr) continue;
       const match = ev.effectStr.match(effectRegex);
       if (match) {
+        if (ev.probBit !== 0) isMaskInvariant = false;
         matchingEvents.push({
           probBit: ev.probBit,
           op: match[1],
@@ -165,7 +272,11 @@ export function transpileToPRISM(nodes: Node[], edges: Edge[], formula?: string)
       }
     }
 
-    return { poolName, poolMax, inEdges, outEdges, matchingEvents };
+    const staticUpdate = isMaskInvariant
+      ? buildPoolUpdateStr(poolName, poolMax, inEdgeIndices, outEdgeIndices, matchingEvents, 0)
+      : undefined;
+
+    return { poolName, poolMax, inEdgeIndices, outEdgeIndices, matchingEvents, staticUpdate };
   });
 
   // 2. Generate Cartesian Product branches
@@ -186,67 +297,45 @@ export function transpileToPRISM(nodes: Node[], edges: Edge[], formula?: string)
 
     if (branchProb <= 0) continue;
 
-    // A. Calculate Edge Transfers
-    const actualTransfers = new Map<string, string>();
-    for (let sIdx = 0; sIdx < sourceCascadeMeta.length; sIdx++) {
-      const { isPool, poolName, outEdges } = sourceCascadeMeta[sIdx];
+    // A. Calculate Edge Transfers (static sources were already populated above)
+    for (let sIdx = 0; sIdx < probSourceCascadeMeta.length; sIdx++) {
+      const { isPool, poolName, outEdgeMeta } = probSourceCascadeMeta[sIdx];
       if (isPool) {
         let currentPoolStr = poolName;
-        for (let eIdx = 0; eIdx < outEdges.length; eIdx++) {
-          const edge = outEdges[eIdx];
-          const edgeBit = probBitById.get(edge.id) ?? 0;
-          const weightStr = edgeBit !== 0 && (mask & edgeBit) === 0 ? "0" : baseEdgeFormulas.get(edge.id)!;
+        for (let eIdx = 0; eIdx < outEdgeMeta.length; eIdx++) {
+          const { edgeIdx, edgeBit, baseFormula } = outEdgeMeta[eIdx];
+          const weightStr = edgeBit !== 0 && (mask & edgeBit) === 0 ? "0" : baseFormula;
           if (weightStr === "0") {
-            actualTransfers.set(edge.id, "0");
+            actualTransfers[edgeIdx] = "0";
           } else {
             const actualStr = `min(${currentPoolStr}, ${weightStr})`;
-            actualTransfers.set(edge.id, actualStr);
+            actualTransfers[edgeIdx] = actualStr;
             currentPoolStr = `(${currentPoolStr} - ${actualStr})`;
           }
         }
       } else {
         // Source node has infinite resources
-        for (let eIdx = 0; eIdx < outEdges.length; eIdx++) {
-          const edge = outEdges[eIdx];
-          const edgeBit = probBitById.get(edge.id) ?? 0;
-          const weightStr = edgeBit !== 0 && (mask & edgeBit) === 0 ? "0" : baseEdgeFormulas.get(edge.id)!;
-          actualTransfers.set(edge.id, weightStr);
+        for (let eIdx = 0; eIdx < outEdgeMeta.length; eIdx++) {
+          const { edgeIdx, edgeBit, baseFormula } = outEdgeMeta[eIdx];
+          actualTransfers[edgeIdx] = edgeBit !== 0 && (mask & edgeBit) === 0 ? "0" : baseFormula;
         }
       }
     }
 
     // B. Calculate Pool Updates
-    const poolUpdates: string[] = [];
+    const poolUpdates = new Array<string>(poolMeta.length + eventMeta.length);
     for (let pIdx = 0; pIdx < poolMeta.length; pIdx++) {
-      const { poolName, poolMax, inEdges, outEdges, matchingEvents } = poolMeta[pIdx];
-
-      const inSum = inEdges.length > 0 ? inEdges.map((e) => actualTransfers.get(e.id)).join(" + ") : "0";
-      const outSum = outEdges.length > 0 ? outEdges.map((e) => actualTransfers.get(e.id)).join(" + ") : "0";
-
-      let nextState = `${poolName} + (${inSum}) - (${outSum})`;
-
-      // Integrate Event effects
-      for (let mIdx = 0; mIdx < matchingEvents.length; mIdx++) {
-        const me = matchingEvents[mIdx];
-        if (me.probBit === 0 || (mask & me.probBit) !== 0) {
-          if (me.op === "=") nextState = `(${me.evCondition} ? ${me.val} : (${nextState}))`;
-          else if (me.op === "+") nextState = `(${nextState}) + (${me.evCondition} ? ${me.val} : 0)`;
-          else if (me.op === "-") nextState = `(${nextState}) - (${me.evCondition} ? ${me.val} : 0)`;
-        }
-      }
-
-      poolUpdates.push(`(${poolName}'=max(0, min(${poolMax}, ${nextState})))`);
+      const pm = poolMeta[pIdx];
+      poolUpdates[pIdx] =
+        pm.staticUpdate ??
+        buildPoolUpdateStr(pm.poolName, pm.poolMax, pm.inEdgeIndices, pm.outEdgeIndices, pm.matchingEvents, mask);
     }
 
     // C. Calculate Event Updates
     for (let evIdx = 0; evIdx < eventMeta.length; evIdx++) {
       const ev = eventMeta[evIdx];
       const evFires = ev.probBit === 0 || (mask & ev.probBit) !== 0;
-      if (evFires) {
-        poolUpdates.push(`(event_${ev.evName}'=${ev.evCondition} ? 1 : 0)`);
-      } else {
-        poolUpdates.push(`(event_${ev.evName}'=0)`);
-      }
+      poolUpdates[poolMeta.length + evIdx] = evFires ? ev.firedExpr : ev.notFiredExpr;
     }
 
     if (poolUpdates.length > 0) {
@@ -261,17 +350,18 @@ export function transpileToPRISM(nodes: Node[], edges: Edge[], formula?: string)
   // 4. Append property
   if (formula) {
     let cleanFormula = formula;
-    // Normalize pool names and IDs in formula
-    pools.forEach((pool) => {
+    for (let i = 0; i < pools.length; i++) {
+      const pool = pools[i];
       const safeName = cleanName(pool.id);
-      // Replace ID if it was used
-      cleanFormula = cleanFormula.split(pool.id).join(safeName);
-      // Replace name if it was used
-      if (pool.data?.name) {
-        const regex = new RegExp(`\\b${pool.data.name}\\b`, "g");
-        cleanFormula = cleanFormula.replace(regex, safeName);
+      if (cleanFormula.includes(pool.id)) {
+        cleanFormula = cleanFormula.replaceAll(pool.id, safeName);
       }
-    });
+    }
+    for (let i = 0; i < poolFormulaReplacements.length; i++) {
+      const { regex, safeName } = poolFormulaReplacements[i];
+      regex.lastIndex = 0;
+      cleanFormula = cleanFormula.replace(regex, safeName);
+    }
     lines.push(`\n// Property to verify\n// ${cleanFormula}\n`);
   }
 

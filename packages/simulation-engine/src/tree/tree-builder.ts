@@ -13,6 +13,18 @@ const DEFAULT_RANDOM = () => Math.random();
 const EMPTY_EDGES: SimEdge[] = [];
 const EMPTY_NODES: SimNode[] = [];
 
+function getContextWrapper(ctx: EngineTreeBuildContext) {
+  if (!ctx.contextWrapper) {
+    ctx.contextWrapper = {
+      getNodeState: (id: string) => ctx.nodeStates.get(id),
+      getNode: (id: string) => ctx.graph.nodes.get(id),
+      getNodesByName: (name: string) => getNodesByNameCached(ctx, name),
+      parameters: ctx.parameters,
+    };
+  }
+  return ctx.contextWrapper;
+}
+
 function getRandom(ctx: EngineTreeBuildContext): number {
   return ctx.random ? ctx.random() : DEFAULT_RANDOM();
 }
@@ -361,12 +373,7 @@ function buildOutgoingAllocations(
     sourceValue = (typeof sourceNode.data?.value === "number" || typeof sourceNode.data?.value === "string") ? sourceNode.data.value : 0;
   }
 
-  const contextWrapper = {
-    getNodeState: (id: string) => ctx.nodeStates.get(id),
-    getNode: (id: string) => ctx.graph.nodes.get(id),
-    getNodesByName: (name: string) => getNodesByNameCached(ctx, name),
-    parameters: ctx.parameters,
-  };
+  const contextWrapper = getContextWrapper(ctx);
 
   const resourceEdges: SimEdge[] = [];
   const triggerEdges: SimEdge[] = [];
@@ -626,31 +633,62 @@ export function generateTasksFromNode(
     ctx,
     outgoingEdges,
   );
+  if (allocations.length === 0) return [];
 
-  const edgeAmountMap = new Map<string, number>();
-  for (const alloc of allocations) {
-    const existing = edgeAmountMap.get(alloc.edge.id) ?? 0;
-    edgeAmountMap.set(alloc.edge.id, existing + alloc.amount);
+  if (allocations.length === 1) {
+    const alloc = allocations[0];
+    const edge = alloc.edge;
+    const targetNode = ctx.graph.nodes.get(edge.target);
+    if (!targetNode) return [];
+    let taskAmount = alloc.amount;
+    if ((ctx.nodeTypes?.get(targetNode.id) ?? getNodeType(targetNode)) === "consumer") {
+      const limit = resolveEdge(edge, ctx);
+      taskAmount = Math.min(taskAmount, Math.max(1, Math.floor(limit)));
+    }
+    return [
+      {
+        sourceId: sourceNode.id,
+        targetId: targetNode.id,
+        edgeId: edge.id,
+        amount: taskAmount,
+        priority,
+        skipWithdraw: false,
+        isTrigger: isTriggerEdge(edge),
+        depth,
+        ancestry,
+        path,
+        parentTreeId,
+      },
+    ];
+  }
+
+  const edgeAmountMap = new Map<string, { edge: SimEdge; amount: number }>();
+  for (let i = 0; i < allocations.length; i++) {
+    const alloc = allocations[i];
+    const existing = edgeAmountMap.get(alloc.edge.id);
+    if (existing) {
+      existing.amount += alloc.amount;
+    } else {
+      edgeAmountMap.set(alloc.edge.id, { edge: alloc.edge, amount: alloc.amount });
+    }
   }
 
   const tasks: PendingTransferTask[] = [];
-  for (const [edgeId, totalAmount] of edgeAmountMap.entries()) {
-    const edge = ctx.graph.edges.get(edgeId);
-    if (!edge) continue;
+  for (const { edge, amount: totalAmount } of edgeAmountMap.values()) {
     const targetNode = ctx.graph.nodes.get(edge.target);
     if (!targetNode) continue;
-    
-    let finalAmount = totalAmount;
-    if (getNodeType(targetNode) === "consumer") {
+
+    let taskAmount = totalAmount;
+    if ((ctx.nodeTypes?.get(targetNode.id) ?? getNodeType(targetNode)) === "consumer") {
       const limit = resolveEdge(edge, ctx);
-      finalAmount = Math.min(totalAmount, Math.max(1, Math.floor(limit)));
+      taskAmount = Math.min(totalAmount, Math.max(1, Math.floor(limit)));
     }
 
     tasks.push({
       sourceId: sourceNode.id,
       targetId: targetNode.id,
       edgeId: edge.id,
-      amount: finalAmount,
+      amount: taskAmount,
       priority,
       skipWithdraw: false,
       isTrigger: isTriggerEdge(edge),
@@ -672,25 +710,26 @@ export function generateTasksFromSource(
   depth: number,
   parentTreeId?: string,
 ): PendingTransferTask[] {
-  const nodeType = getNodeType(node);
-  let outgoingEdges = getOutgoingEdges(ctx, node.id).filter((e) => !isModifierEdge(e));
-  if (depth === 0 && nodeType === "pool") {
-    outgoingEdges = outgoingEdges.filter((e) => !(isConditionalEdge(e) && !isTriggerEdge(e)));
+  const nodeType = ctx.nodeTypes?.get(node.id) ?? getNodeType(node);
+  const rawOutgoing = getOutgoingEdges(ctx, node.id);
+  const skipConditional = depth === 0 && nodeType === "pool";
+  let hasActiveOutgoing = false;
+  let generatedAmount = 0;
+
+  for (let i = 0; i < rawOutgoing.length; i++) {
+    const e = rawOutgoing[i];
+    if (isModifierEdge(e)) continue;
+    if (skipConditional && isConditionalEdge(e) && !isTriggerEdge(e)) continue;
+    hasActiveOutgoing = true;
+    break;
   }
-  if (outgoingEdges.length === 0) return [];
+  if (!hasActiveOutgoing) return [];
 
   const tasks: PendingTransferTask[] = [];
-  if (nodeType === "pool") {
-    if (depth === 0) {
-      const incoming = getIncomingEdges(ctx, node.id);
-      let isAutomatic = true;
-      for (let i = 0; i < incoming.length; i++) {
-        if (isTriggerEdge(incoming[i])) {
-          isAutomatic = false;
-          break;
-        }
-      }
-      if (!isAutomatic) {
+  if (nodeType === "pool" && depth === 0) {
+    const incoming = getIncomingEdges(ctx, node.id);
+    for (let i = 0; i < incoming.length; i++) {
+      if (isTriggerEdge(incoming[i])) {
         return tasks;
       }
     }
@@ -699,29 +738,30 @@ export function generateTasksFromSource(
   if (nodeType === "delay" && depth === 0) {
     const state = ctx.nodeStates.get(node.id);
     if (state && state.type === "delay") {
-      const readyBuffer = state.buffer.filter(b => b.remainingSteps <= 0 && b.amount > 0);
-      for (const entry of readyBuffer) {
-        if (entry.amount > 0) {
+      for (let i = 0; i < state.buffer.length; i++) {
+        const entry = state.buffer[i];
+        if (entry.remainingSteps <= 0 && entry.amount > 0) {
           const entryTasks = generateTasksFromNode(node, entry.amount, priority, ctx, ancestry, path, depth, parentTreeId);
-          for (const t of entryTasks) {
-            t.bufferEntryId = entry.id;
+          for (let j = 0; j < entryTasks.length; j++) {
+            entryTasks[j].bufferEntryId = entry.id;
+            tasks.push(entryTasks[j]);
           }
-          tasks.push(...entryTasks);
         }
       }
     }
     return tasks;
   }
 
-  const resourceEdges = outgoingEdges.filter(e => !isTriggerEdge(e));
-  let generatedAmount = 0;
-  if (resourceEdges.length > 0) {
-    const edgeAmounts = resourceEdges.map(e => getEdgeGenerationAmount(node, e, ctx));
-    generatedAmount = Math.max(...edgeAmounts, 0);
+  for (let i = 0; i < rawOutgoing.length; i++) {
+    const e = rawOutgoing[i];
+    if (isModifierEdge(e) || isTriggerEdge(e)) continue;
+    if (skipConditional && isConditionalEdge(e)) continue;
+    const amt = getEdgeGenerationAmount(node, e, ctx);
+    if (amt > generatedAmount) generatedAmount = amt;
   }
 
   if (generatedAmount > 0) {
-    tasks.push(...generateTasksFromNode(node, generatedAmount, priority, ctx, ancestry, path, depth, parentTreeId));
+    return generateTasksFromNode(node, generatedAmount, priority, ctx, ancestry, path, depth, parentTreeId);
   }
 
   return tasks;
@@ -731,18 +771,10 @@ export function generateRootTasks(
   ctx: EngineTreeBuildContext,
 ): PendingTransferTask[] {
   const allNodes = ctx.allNodes || Array.from(ctx.graph.nodes.values());
-  const allEdges = ctx.allEdges || Array.from(ctx.graph.edges.values());
-  
   const tasks: PendingTransferTask[] = [];
 
-  // Evaluate continuous triggers for ALL pools
-  const allPools = allNodes.filter(n => getNodeType(n) === "pool");
-  const contextWrapper = {
-    getNodeState: (id: string) => ctx.nodeStates.get(id),
-    getNode: (id: string) => ctx.graph.nodes.get(id),
-    getNodesByName: (name: string) => getNodesByNameCached(ctx, name),
-    parameters: ctx.parameters,
-  };
+  const allPools = ctx.poolNodes ?? allNodes.filter((n) => (ctx.nodeTypes?.get(n.id) ?? getNodeType(n)) === "pool");
+  const contextWrapper = getContextWrapper(ctx);
 
   // PHASE 1: Top priority to conditional edges from pools
   for (const pool of allPools) {
@@ -799,31 +831,48 @@ export function generateRootTasks(
     }
   }
 
-  const unconditionalIncomingByNode = new Map<string, number>();
-  for (let i = 0; i < allEdges.length; i++) {
-    const edge = allEdges[i];
-    if (isTriggerEdge(edge)) {
-      unconditionalIncomingByNode.set(edge.target, (unconditionalIncomingByNode.get(edge.target) ?? 0) + 1);
+  let incomingTriggerSet = ctx.nodesWithIncomingTrigger;
+  if (!incomingTriggerSet) {
+    const allEdges = ctx.allEdges || Array.from(ctx.graph.edges.values());
+    incomingTriggerSet = new Set<string>();
+    for (let i = 0; i < allEdges.length; i++) {
+      const edge = allEdges[i];
+      if (isTriggerEdge(edge)) {
+        incomingTriggerSet.add(edge.target);
+      }
     }
   }
 
-  const roots = allNodes.filter((node) => {
-    const type = getNodeType(node);
-    if (type === "source" && node.data?.distributionType !== "deterministic") return true;
-    if (type !== "pool" && type !== "source" && type !== "delay") return false;
-
-    if ((unconditionalIncomingByNode.get(node.id) ?? 0) > 0) return false;
+  const candidateNodes = ctx.candidateRootNodes ?? allNodes;
+  const roots: SimNode[] = [];
+  const rootIds = new Set<string>();
+  for (let nIdx = 0; nIdx < candidateNodes.length; nIdx++) {
+    const node = candidateNodes[nIdx];
+    const type = ctx.nodeTypes?.get(node.id) ?? getNodeType(node);
+    if (type === "source" && node.data?.distributionType !== "deterministic") {
+      roots.push(node);
+      rootIds.add(node.id);
+      continue;
+    }
+    if (type !== "pool" && type !== "source" && type !== "delay") continue;
+    if (incomingTriggerSet.has(node.id)) continue;
 
     const state = ctx.nodeStates.get(node.id);
-
     if (type === "delay") {
-      return getReadyDelayCount(state) > 0;
+      if (getReadyDelayCount(state) > 0) {
+        roots.push(node);
+        rootIds.add(node.id);
+      }
+      continue;
     }
 
     const value = state && state.type === "pool" ? state.value : (typeof node.data?.value === "number" ? node.data.value : 0);
-
     if (type === "pool") {
-      return value > 0;
+      if (value > 0) {
+        roots.push(node);
+        rootIds.add(node.id);
+      }
+      continue;
     }
 
     const outgoing = getOutgoingEdges(ctx, node.id);
@@ -834,10 +883,11 @@ export function generateRootTasks(
         totalDesired += isTriggerEdge(e) ? 1 : resolveEdge(e, ctx);
       }
     }
-    return (totalDesired > 0 && value > 0);
-  });
-
-  const rootIds = new Set(roots.map((r) => r.id));
+    if (totalDesired > 0 && value > 0) {
+      roots.push(node);
+      rootIds.add(node.id);
+    }
+  }
 
   for (const pool of allPools) {
     if (rootIds.has(pool.id)) continue; // Roots generate their own triggers via generateTasksFromSource
@@ -900,13 +950,8 @@ export function processWaveTask(
   if (isConditionalEdge(edge)) {
     const srcState = ctx.nodeStates.get(sourceNode.id);
     const srcValue = srcState && srcState.type === "pool" ? srcState.value : (typeof sourceNode.data?.value === "number" ? sourceNode.data.value : 0);
-    const contextWrapper = {
-      getNodeState: (id: string) => ctx.nodeStates.get(id),
-      getNode: (id: string) => ctx.graph.nodes.get(id),
-      getNodesByName: (name: string) => getNodesByNameCached(ctx, name),
-      parameters: ctx.parameters,
-    };
-    if (!evaluateEdgeCondition(edge, srcValue, getNodeType(sourceNode), contextWrapper)) {
+    const contextWrapper = getContextWrapper(ctx);
+    if (!evaluateEdgeCondition(edge, srcValue, ctx.nodeTypes?.get(sourceNode.id) ?? getNodeType(sourceNode), contextWrapper)) {
       if (ctx.missedEdges) ctx.missedEdges.push(edge.id);
       return { treeNode: null, nextTasks: [] };
     }

@@ -13,4 +13,14 @@ export interface EngineTreeBuildContext extends Omit<SharedTreeBuildContext, 'gr
   resolveIndex?: import("@tula/shared-utils").EdgeResolveIndex;
   getPoolValueFn?: (poolId: string) => number;
   resolveParamFn?: (paramName: string) => number | undefined;
+  poolNodes?: any[];
+  candidateRootNodes?: any[];
+  nodesWithIncomingTrigger?: Set<string>;
+  nodeTypes?: Map<string, string>;
+  contextWrapper?: {
+    getNodeState: (id: string) => any;
+    getNode: (id: string) => any;
+    getNodesByName: (name: string) => Array<{ id: string; state: any }>;
+    parameters?: import('@tula/shared-types').Parameter[];
+  };
 }

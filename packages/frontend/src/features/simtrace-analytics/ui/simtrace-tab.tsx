@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useStore } from '@/state/store/store';
 import { useShallow } from 'zustand/react/shallow';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/shared/ui/card';
@@ -56,12 +56,23 @@ export const SimTraceTab: React.FC = () => {
   );
   
   const [isRunning, setIsRunning] = useState(false);
+  const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, []);
 
   const handleRunAnalysis = async () => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
     setIsRunning(true);
     try {
       const { nodes, edges, parameters } = useStore.getState();
-      const data = await runSimTraceAnalysis(nodes, edges, kSteps, nIterations, parameters);
+      const data = await runSimTraceAnalysis(nodes, edges, kSteps, nIterations, parameters, controller.signal);
+      if (controller.signal.aborted) return;
       setSimTraceResults(
         data.frequencies,
         data.endProbabilities,
@@ -69,10 +80,14 @@ export const SimTraceTab: React.FC = () => {
         data.accuracyData,
         data.scalabilityData
       );
-    } catch (e) {
-      console.error(e);
+    } catch (e: unknown) {
+      if ((e as { name?: string })?.name !== 'AbortError') {
+        console.error(e);
+      }
     } finally {
-      setIsRunning(false);
+      if (!controller.signal.aborted) {
+        setIsRunning(false);
+      }
     }
   };
 

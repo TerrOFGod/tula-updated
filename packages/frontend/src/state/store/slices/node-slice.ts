@@ -56,19 +56,18 @@ export const createNodeSlice: StateCreator<NodeSlice> = (set, get, api) => ({
   setTurnLimit: (val) => set({ turnLimit: val }),
   setPendingTasks: (tasks) => set({ pendingTasks: tasks }),
   addNodes: (payload: Node | Node[]) => {
-    console.log("🟢 GLOBAL addNodes called", payload);
     const newNodes = Array.isArray(payload) ? payload : [payload];
+    if (newNodes.length === 0) return;
     set((state) => ({
       nodes: [...state.nodes, ...newNodes],
     }));
   },
-  setNodes: (updater) =>{
-    console.log("🔴 GLOBAL setNodes called", updater);
+  setNodes: (updater) => {
     set((state) => {
       const newNodes = typeof updater === "function" ? updater(state.nodes) : updater;
-      return { 
-        nodes: newNodes, 
-        edges: recalculateEdgesOptimalHandles(newNodes, state.edges) 
+      return {
+        nodes: newNodes,
+        edges: recalculateEdgesOptimalHandles(newNodes, state.edges),
       };
     });
   },
@@ -265,39 +264,55 @@ export const createNodeSlice: StateCreator<NodeSlice> = (set, get, api) => ({
   },
 
   setNodeLabel: (id, count) => {
-    set((state) => ({
-      nodes: state.nodes.map((node) => {
+    set((state) => {
+      let changed = false;
+      const nodes = state.nodes.map((node) => {
         if (node.id !== id) return node;
         const isPool = node.type === "poolNode" || node.data?.struct === "pool";
         if (isPool) {
+          const nextLabel = String(count);
+          if (node.data?.label === nextLabel && node.data?.value === count) return node;
+          changed = true;
           return {
             ...node,
             data: {
               ...node.data,
-              label: String(count),
+              label: nextLabel,
               value: count,
             },
           };
         }
+        if (node.data?.label === count) return node;
+        changed = true;
         return { ...node, data: { ...node.data, label: count } };
-      }),
-    }));
+      });
+      return changed ? { nodes } : {};
+    });
   },
 
   setNodeName: (id, name) => {
-    set((state) => ({
-      nodes: state.nodes.map((node) =>
-        node.id === id ? { ...node, data: { ...node.data, name: name } } : node,
-      ),
-    }));
+    set((state) => {
+      let changed = false;
+      const nodes = state.nodes.map((node) => {
+        if (node.id !== id || node.data?.name === name) return node;
+        changed = true;
+        return { ...node, data: { ...node.data, name } };
+      });
+      return changed ? { nodes } : {};
+    });
   },
 
   updateNodePosition: (nodeId, position) => {
-    set((state) => ({
-      nodes: state.nodes.map((node) =>
-        node.id === nodeId ? { ...node, position } : node,
-      ),
-    }));
+    set((state) => {
+      let changed = false;
+      const nodes = state.nodes.map((node) => {
+        if (node.id !== nodeId) return node;
+        if (node.position.x === position.x && node.position.y === position.y) return node;
+        changed = true;
+        return { ...node, position };
+      });
+      return changed ? { nodes } : {};
+    });
   },
 
   updateNodes: (updates) => {
@@ -330,22 +345,27 @@ export const createNodeSlice: StateCreator<NodeSlice> = (set, get, api) => ({
   applyDeadlockHighlight: (deadlockedNodeIds: string[], deadlockedEdgeIds: string[]) => {
     const nodeSet = new Set(deadlockedNodeIds);
     const edgeSet = new Set(deadlockedEdgeIds);
-    set((state) => ({
-      nodes: state.nodes.map((node) => ({
-        ...node,
-        data: {
-          ...node.data,
-          deadlocked: nodeSet.has(node.id),
-        },
-      })),
-      edges: state.edges.map((edge) => ({
-        ...edge,
-        data: {
-          ...edge.data,
-          deadlocked: edgeSet.has(edge.id),
-        },
-      })),
-    }));
+    set((state) => {
+      let nodesChanged = false;
+      const nodes = state.nodes.map((node) => {
+        const nextVal = nodeSet.has(node.id);
+        if (Boolean(node.data?.deadlocked) === nextVal) return node;
+        nodesChanged = true;
+        return { ...node, data: { ...node.data, deadlocked: nextVal } };
+      });
+      let edgesChanged = false;
+      const edges = state.edges.map((edge) => {
+        const nextVal = edgeSet.has(edge.id);
+        if (Boolean(edge.data?.deadlocked) === nextVal) return edge;
+        edgesChanged = true;
+        return { ...edge, data: { ...edge.data, deadlocked: nextVal } };
+      });
+      if (!nodesChanged && !edgesChanged) return {};
+      return {
+        ...(nodesChanged ? { nodes } : {}),
+        ...(edgesChanged ? { edges } : {}),
+      };
+    });
   },
 
   clearDeadlockHighlight: () => {
@@ -371,15 +391,16 @@ export const createNodeSlice: StateCreator<NodeSlice> = (set, get, api) => ({
   },
 
   applyLouvainClustering: (clusterColors: Record<string, string>) => {
-    set((state) => ({
-      nodes: state.nodes.map((node) => ({
-        ...node,
-        data: {
-          ...node.data,
-          clusterColor: clusterColors[node.id] || null,
-        },
-      })),
-    }));
+    set((state) => {
+      let changed = false;
+      const nodes = state.nodes.map((node) => {
+        const nextColor = clusterColors[node.id] || null;
+        if ((node.data?.clusterColor || null) === nextColor) return node;
+        changed = true;
+        return { ...node, data: { ...node.data, clusterColor: nextColor } };
+      });
+      return changed ? { nodes } : {};
+    });
   },
 
   clearLouvainClustering: () => {
@@ -397,22 +418,27 @@ export const createNodeSlice: StateCreator<NodeSlice> = (set, get, api) => ({
   highlightVerificationPath: (nodeIds, edgeIds) => {
     const nodeSet = new Set(nodeIds);
     const edgeSet = new Set(edgeIds);
-    set((state) => ({
-      nodes: state.nodes.map((node) => ({
-        ...node,
-        data: {
-          ...node.data,
-          highlighted: nodeSet.has(node.id),
-        },
-      })),
-      edges: state.edges.map((edge) => ({
-        ...edge,
-        data: {
-          ...edge.data,
-          highlighted: edgeSet.has(edge.id),
-        },
-      })),
-    }));
+    set((state) => {
+      let nodesChanged = false;
+      const nodes = state.nodes.map((node) => {
+        const nextVal = nodeSet.has(node.id);
+        if (Boolean(node.data?.highlighted) === nextVal) return node;
+        nodesChanged = true;
+        return { ...node, data: { ...node.data, highlighted: nextVal } };
+      });
+      let edgesChanged = false;
+      const edges = state.edges.map((edge) => {
+        const nextVal = edgeSet.has(edge.id);
+        if (Boolean(edge.data?.highlighted) === nextVal) return edge;
+        edgesChanged = true;
+        return { ...edge, data: { ...edge.data, highlighted: nextVal } };
+      });
+      if (!nodesChanged && !edgesChanged) return {};
+      return {
+        ...(nodesChanged ? { nodes } : {}),
+        ...(edgesChanged ? { edges } : {}),
+      };
+    });
   },
 
   clearVerificationHighlight: () => {

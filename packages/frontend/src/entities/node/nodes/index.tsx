@@ -6,19 +6,18 @@ import { SpecNodeView } from './components/spec-node-view';
 
 import React, { memo } from 'react';
 
+const ZERO_POS = { x: 0, y: 0 };
+
 // Wrapper passing props as { node, selected }
 const wrapNode = (Component: React.ComponentType<{ node: AnyNode; selected: boolean }>) => {
   const Wrapped = memo((props: NodeProps<AnyNode>) => {
-    // props contains { id, data, selected, ... } from ReactFlow
-    // We need to pass node={props} and selected={props.selected ?? false}
     const node: AnyNode = {
       id: props.id,
-      position: { x: props.positionAbsoluteX ?? 0, y: props.positionAbsoluteY ?? 0 },
+      position: ZERO_POS,
       data: props.data,
       type: props.type,
       selected: props.selected,
       parentId: props.parentId,
-      dragging: props.dragging,
     };
     return <Component node={node} selected={props.selected ?? false} />;
   }, (prevProps, nextProps) => {
@@ -26,21 +25,19 @@ const wrapNode = (Component: React.ComponentType<{ node: AnyNode; selected: bool
     if (prevProps.selected !== nextProps.selected) return false;
     if (prevProps.type !== nextProps.type) return false;
     if (prevProps.parentId !== nextProps.parentId) return false;
-    if (prevProps.dragging !== nextProps.dragging) return false;
-    if (prevProps.positionAbsoluteX !== nextProps.positionAbsoluteX) return false;
-    if (prevProps.positionAbsoluteY !== nextProps.positionAbsoluteY) return false;
 
-    // Shallow check data object keys to detect any changes
     const prevData = prevProps.data;
     const nextData = nextProps.data;
     if (prevData === nextData) return true;
     if (!prevData || !nextData) return false;
 
-    const keys = new Set([...Object.keys(prevData), ...Object.keys(nextData)]);
-    for (const key of keys) {
-      if (prevData[key] !== nextData[key]) {
-        return false;
-      }
+    const prevKeys = Object.keys(prevData);
+    const nextKeys = Object.keys(nextData);
+    if (prevKeys.length !== nextKeys.length) return false;
+    for (let i = 0; i < prevKeys.length; i++) {
+      const key = prevKeys[i];
+      if (!Object.prototype.hasOwnProperty.call(nextData, key)) return false;
+      if (prevData[key] !== nextData[key]) return false;
     }
     return true;
   });

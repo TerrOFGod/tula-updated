@@ -13,8 +13,6 @@ import { StateCreator } from "zustand";
 import { recalculateEdgesOptimalHandles } from "../helpers";
 
 export interface EdgeSlice {
-  nodes: Node[];
-  edges: Edge[];
   resolvedEdgeValues: Record<string, number>;
   setEdges: (payload: Edge[] | ((nodes: Edge[]) => Edge[])) => void;
   onConnect: (connection: Connection) => void;
@@ -26,9 +24,9 @@ export interface EdgeSlice {
   setResolvedEdgeValues: (values: Record<string, number>) => void;
 }
 
-export const createEdgeSlice: StateCreator<EdgeSlice> = (set, get) => ({
-  nodes: [],
-  edges: [],
+type EdgeSliceState = EdgeSlice & { nodes: Node[]; edges: Edge[] };
+
+export const createEdgeSlice: StateCreator<EdgeSliceState, [], [], EdgeSlice> = (set, get) => ({
   resolvedEdgeValues: {},
 
   setResolvedEdgeValues: (values) => set({ resolvedEdgeValues: values }),
@@ -134,8 +132,12 @@ export const createEdgeSlice: StateCreator<EdgeSlice> = (set, get) => ({
     }));
   },
 
-  removeEdgesById: (ids: string[]) =>
-    set((state) => ({
-      edges: state.edges.filter((e) => !ids.includes(e.id)),
-    })),
+  removeEdgesById: (ids: string[]) => {
+    if (ids.length === 0) return;
+    const idSet = new Set(ids);
+    set((state) => {
+      const next = state.edges.filter((e) => !idSet.has(e.id));
+      return next.length === state.edges.length ? {} : { edges: next };
+    });
+  },
 });

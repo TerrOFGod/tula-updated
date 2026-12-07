@@ -37,17 +37,30 @@ export function Dashboard({ onSelectGraph }: DashboardProps) {
   
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const loadAbortRef = useRef<AbortController | null>(null);
+
   const loadGraphs = async () => {
+    if (loadAbortRef.current) {
+      loadAbortRef.current.abort();
+    }
+    const controller = new AbortController();
+    loadAbortRef.current = controller;
     setLoading(true);
     try {
-      const res = await authenticatedFetch('/api/graphs');
+      const res = await authenticatedFetch('/api/graphs', { signal: controller.signal });
+      if (controller.signal.aborted) return;
       if (res.ok) {
         setGraphs(await res.json());
       }
-    } catch (e) {
-      console.error(e);
+    } catch (e: unknown) {
+      if ((e as { name?: string })?.name !== 'AbortError') {
+        console.error(e);
+      }
+    } finally {
+      if (!controller.signal.aborted) {
+        setLoading(false);
+      }
     }
-    setLoading(false);
   };
 
   useEffect(() => {
@@ -65,7 +78,10 @@ export function Dashboard({ onSelectGraph }: DashboardProps) {
     
     const handleAuth = () => loadGraphs();
     window.addEventListener('authenticated', handleAuth);
-    return () => window.removeEventListener('authenticated', handleAuth);
+    return () => {
+      window.removeEventListener('authenticated', handleAuth);
+      loadAbortRef.current?.abort();
+    };
   }, []);
 
   const handleLogout = () => {

@@ -1,11 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getProxyHeaders, handleProxyResponse } from "../../proxy-helper";
+import { combineProxySignal, getProxyHeaders, handleProxyResponse } from "../../proxy-helper";
 
 export async function POST(req: NextRequest) {
   try {
-    const { nodes, edges, parameters } = await req.json();
+    const rawBody = await req.text();
+    let parsed: { nodes?: unknown; edges?: unknown } | null = null;
+    try {
+      parsed = JSON.parse(rawBody);
+    } catch {
+      return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
+    }
 
-    if (!nodes || !edges) {
+    if (!parsed?.nodes || !parsed?.edges) {
       return NextResponse.json(
         { error: "Missing required fields: nodes or edges" },
         { status: 400 }
@@ -16,8 +22,8 @@ export async function POST(req: NextRequest) {
     const backendRes = await fetch(`${backendUrl}/simulation/clustering`, {
       method: "POST",
       headers: getProxyHeaders(req),
-      body: JSON.stringify({ nodes, edges, parameters }),
-      signal: AbortSignal.timeout(3000),
+      body: rawBody,
+      signal: combineProxySignal(req.signal, 3000),
     });
 
     return handleProxyResponse(backendRes);

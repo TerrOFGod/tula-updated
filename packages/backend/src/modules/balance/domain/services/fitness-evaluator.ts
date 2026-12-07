@@ -6,6 +6,7 @@ export interface FitnessPrecomputedContext {
   nodeParamsMap: Map<string, ParameterConfig>;
   edgeParamsMap: Map<string, ParameterConfig>;
   targetPoolIds: string[];
+  targetsByStep: Map<number, TargetConfig[]>;
   effectiveSteps: number;
 }
 
@@ -34,15 +35,29 @@ export function buildFitnessContext(
   }
 
   const targetPoolIds: string[] = [];
+  const targetPoolSet = new Set<string>();
   for (let i = 0; i < nodes.length; i++) {
     const node = nodes[i];
     if (targetIdSet.has(node.id) && node.type?.replace(/Node$/, '').toLowerCase() === 'pool') {
       targetPoolIds.push(node.id);
+      targetPoolSet.add(node.id);
     }
   }
 
   const effectiveSteps = targets.length > 0 ? Math.max(0, Math.min(steps, maxTargetStep)) : 0;
-  return { nodeParamsMap, edgeParamsMap, targetPoolIds, effectiveSteps };
+  const targetsByStep = new Map<number, TargetConfig[]>();
+  for (let i = 0; i < targets.length; i++) {
+    const tgt = targets[i];
+    const stepKey = Math.max(0, Math.min(tgt.step, effectiveSteps));
+    let list = targetsByStep.get(stepKey);
+    if (!list) {
+      list = [];
+      targetsByStep.set(stepKey, list);
+    }
+    list.push(tgt);
+  }
+
+  return { nodeParamsMap, edgeParamsMap, targetPoolIds, targetsByStep, effectiveSteps };
 }
 
 @Injectable()
@@ -62,7 +77,7 @@ export class FitnessEvaluator {
     precomputed?: FitnessPrecomputedContext,
   ): number {
     const ctx = precomputed ?? buildFitnessContext(nodes, parameters, targets, steps);
-    const { nodeParamsMap, edgeParamsMap, targetPoolIds, effectiveSteps } = ctx;
+    const { nodeParamsMap, edgeParamsMap, targetsByStep, effectiveSteps } = ctx;
 
     const clonedNodes = nodes.map(n => {
       const pConfig = nodeParamsMap.get(n.id);
@@ -87,16 +102,17 @@ export class FitnessEvaluator {
     });
 
     const engine = this.engineFactory.create(clonedNodes, clonedEdges);
-    const history: Record<string, number[]> = {};
-    for (let i = 0; i < targetPoolIds.length; i++) {
-      history[targetPoolIds[i]] = new Array(effectiveSteps + 1);
-    }
+    let totalError = 0;
 
     for (let s = 0; s <= effectiveSteps; s++) {
-      for (let i = 0; i < targetPoolIds.length; i++) {
-        const poolId = targetPoolIds[i];
-        const state = engine.getNodeState(poolId);
-        history[poolId][s] = state && state.type === 'pool' ? state.value : 0;
+      const stepTargets = targetsByStep.get(s);
+      if (stepTargets) {
+        for (let i = 0; i < stepTargets.length; i++) {
+          const tgt = stepTargets[i];
+          const state = engine.getNodeState(tgt.nodeId);
+          const actualVal = state && state.type === 'pool' ? state.value : 0;
+          totalError += Math.abs(actualVal - tgt.targetValue) * tgt.weight;
+        }
       }
 
       if (s < effectiveSteps) {
@@ -109,17 +125,6 @@ export class FitnessEvaluator {
           microSteps++;
         } while (pending.length > 0 && microSteps < 20);
       }
-    }
-
-    let totalError = 0;
-    for (let i = 0; i < targets.length; i++) {
-      const tgt = targets[i];
-      const poolHistory = history[tgt.nodeId];
-      const actualVal = poolHistory
-        ? (poolHistory[Math.min(tgt.step, poolHistory.length - 1)] ?? 0)
-        : 0;
-      const diff = Math.abs(actualVal - tgt.targetValue);
-      totalError += diff * tgt.weight;
     }
 
     let regTerm = 0;

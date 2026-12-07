@@ -1,5 +1,5 @@
 import { Panel } from "@xyflow/react";
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { useStore } from "@/state/store/store";
 import {
   Collapsible,
@@ -18,7 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/shared/ui/switch";
 import { Label } from "@/shared/ui/label";
 
-export const ParametersPanel = () => {
+export const ParametersPanel = memo(function ParametersPanel() {
   const [isOpen, setIsOpen] = useState(false);
   const parameters = useStore((state) => state.parameters);
   const addParameter = useStore((state) => state.addParameter);
@@ -208,4 +208,4 @@ export const ParametersPanel = () => {
       </Card>
     </Panel>
   );
-};
+});

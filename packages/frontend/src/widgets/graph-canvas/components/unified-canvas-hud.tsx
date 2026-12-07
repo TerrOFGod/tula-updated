@@ -6,7 +6,7 @@ import { useAutoLayout } from "../hooks/use-auto-layout";
 import { Button } from '@/shared/ui/button';
 import { Switch } from '@/shared/ui/switch';
 import { Label } from '@/shared/ui/label';
-import { useRef } from "react";
+import { useRef, memo } from "react";
 import {
   Play,
   Square, 
@@ -19,7 +19,12 @@ import {
   Wand2,
   Bug,
   Download,
-  Upload
+  Upload,
+  Camera,
+  LayoutGrid,
+  Crosshair,
+  ArrowRight,
+  ArrowDown
 } from "lucide-react";
 import { useGraphIO } from "@/features/graph-import/use-graph-io";
 import { useStore } from "@/state/store/store";
@@ -27,7 +32,6 @@ import { cn } from '@/shared/utils';
 import {
   Tooltip,
   TooltipContent,
-  TooltipProvider,
   TooltipTrigger,
 } from '@/shared/ui/tooltip';
 import { useLocale } from '@/shared/i18n/locale-context';
@@ -35,14 +39,28 @@ import { useLocale } from '@/shared/i18n/locale-context';
 interface UnifiedCanvasHudProps {
   canvasMode: 'pan' | 'select' | 'eraser';
   setCanvasMode: (mode: 'pan' | 'select' | 'eraser') => void;
+  showGrid?: boolean;
+  onToggleGrid?: () => void;
+  focusMode?: boolean;
+  onToggleFocusMode?: () => void;
+  layoutDir?: 'RIGHT' | 'DOWN';
+  onToggleLayoutDir?: () => void;
+  onOpenSvgExport?: () => void;
   className?: string;
 }
 
-export const UnifiedCanvasHud = ({
+export const UnifiedCanvasHud = memo(function UnifiedCanvasHud({
   canvasMode,
   setCanvasMode,
+  showGrid = false,
+  onToggleGrid,
+  focusMode = false,
+  onToggleFocusMode,
+  layoutDir = 'RIGHT',
+  onToggleLayoutDir,
+  onOpenSvgExport,
   className,
-}: UnifiedCanvasHudProps) => {
+}: UnifiedCanvasHudProps) {
   const { start, stop, step, reset, isRunning, isAnimating } = useSimulation();
   const { applyLayout } = useAutoLayout();
   const { locale, setLocale, t } = useLocale();
@@ -69,7 +87,7 @@ export const UnifiedCanvasHud = ({
   };
 
   return (
-    <Panel position="bottom-center" className={cn("z-50 mb-2 transition-transform duration-500 translate-y-[calc(100%-12px)] hover:translate-y-0 pb-4", className)}>
+    <Panel position="bottom-center" className={cn("z-50 mb-3", className)}>
       <div className="flex items-center gap-4 rounded-full border border-neutral-200/80 bg-white/75 px-4 py-2 shadow-[0_8px_30px_rgb(0,0,0,0.06)] backdrop-blur-md transition-colors duration-300 hover:bg-white/95">
         
         {/* SECTION 1: Canvas Mode Toggle & Layout */}
@@ -82,7 +100,6 @@ export const UnifiedCanvasHud = ({
             className="hidden"
           />
 
-          <TooltipProvider delayDuration={150}>
             {/* Import Button */}
             <Tooltip>
               <TooltipTrigger asChild>
@@ -95,12 +112,12 @@ export const UnifiedCanvasHud = ({
                   <Upload className="h-4 w-4" />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent side="bottom" className="text-xs">
+              <TooltipContent side="top" className="text-xs">
                 <span>Import Graph</span>
               </TooltipContent>
             </Tooltip>
 
-            {/* Export Button */}
+            {/* Export JSON Button */}
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
@@ -112,28 +129,109 @@ export const UnifiedCanvasHud = ({
                   <Download className="h-4 w-4" />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent side="bottom" className="text-xs">
-                <span>Export Graph</span>
+              <TooltipContent side="top" className="text-xs">
+                <span>{locale === "ru" ? "Экспорт JSON" : "Export JSON"}</span>
               </TooltipContent>
             </Tooltip>
 
+            {/* Export Publication SVG Button */}
+            {onOpenSvgExport && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={onOpenSvgExport}
+                    className="h-8 w-8 rounded-full hover:bg-indigo-50 hover:text-indigo-600"
+                  >
+                    <Camera className="h-4 w-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="top" className="text-xs">
+                  <span>{locale === "ru" ? "Экспорт SVG островков" : "Export SVG Snapshots"}</span>
+                </TooltipContent>
+              </Tooltip>
+            )}
 
-            {/* Auto-Layout Button */}
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => applyLayout()}
-                  className="h-8 w-8 rounded-full hover:bg-indigo-50 hover:text-indigo-600"
-                >
-                  <Wand2 className="h-4 w-4" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="bottom" className="text-xs">
-                <span>Auto-Layout (Magic)</span>
-              </TooltipContent>
-            </Tooltip>
+            {/* Auto-Layout Button & Direction Toggle */}
+            <div className="flex items-center">
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => applyLayout(layoutDir)}
+                    className="h-8 w-8 rounded-full hover:bg-indigo-50 hover:text-indigo-600"
+                  >
+                    <Wand2 className="h-4 w-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="top" className="text-xs">
+                  <span>{locale === "ru" ? `Авто-раскладка (${layoutDir === 'RIGHT' ? 'слева направо' : 'сверху вниз'})` : `Auto-Layout (${layoutDir === 'RIGHT' ? 'Left → Right' : 'Top → Bottom'})`}</span>
+                </TooltipContent>
+              </Tooltip>
+              {onToggleLayoutDir && (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={onToggleLayoutDir}
+                      className="h-7 w-7 rounded-full hover:bg-indigo-50 hover:text-indigo-600 text-neutral-500"
+                    >
+                      {layoutDir === 'RIGHT' ? <ArrowRight className="h-3.5 w-3.5" /> : <ArrowDown className="h-3.5 w-3.5" />}
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent side="top" className="text-xs">
+                    <span>{locale === "ru" ? "Направление авто-раскладки" : "Toggle layout direction"}</span>
+                  </TooltipContent>
+                </Tooltip>
+              )}
+            </div>
+
+            {/* Background Grid Toggle (off by default for clean article screenshots) */}
+            {onToggleGrid && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={onToggleGrid}
+                    className={cn(
+                      "h-8 w-8 rounded-full",
+                      showGrid ? "bg-indigo-50 text-indigo-600" : "text-neutral-500 hover:bg-neutral-100"
+                    )}
+                  >
+                    <LayoutGrid className="h-4 w-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="top" className="text-xs">
+                  <span>{locale === "ru" ? "Сетка фона" : "Toggle background grid"}</span>
+                </TooltipContent>
+              </Tooltip>
+            )}
+
+            {/* 1-Hop Neighborhood Focus Mode */}
+            {onToggleFocusMode && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={onToggleFocusMode}
+                    className={cn(
+                      "h-8 w-8 rounded-full",
+                      focusMode ? "bg-indigo-50 text-indigo-600" : "text-neutral-500 hover:bg-neutral-100"
+                    )}
+                  >
+                    <Crosshair className="h-4 w-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="top" className="text-xs">
+                  <span>{locale === "ru" ? "Фокус на соседях (1-hop)" : "Focus 1-hop neighborhood"}</span>
+                </TooltipContent>
+              </Tooltip>
+            )}
 
             {/* Canvas Mode Toggle */}
             <Tooltip>
@@ -168,11 +266,10 @@ export const UnifiedCanvasHud = ({
                   </Button>
                 </div>
               </TooltipTrigger>
-              <TooltipContent side="bottom" className="text-xs">
+              <TooltipContent side="top" className="text-xs">
                 <span>{t("toggleCanvasMode")}</span>
               </TooltipContent>
             </Tooltip>
-          </TooltipProvider>
         </div>
 
         {/* SECTION 2: Simulation Loop Controls */}
@@ -188,10 +285,9 @@ export const UnifiedCanvasHud = ({
             )}></span>
           </div>
 
-          <TooltipProvider delayDuration={150}>
-            {/* Micro Step Counter */}
+          {/* Micro Step Counter */}
             <div className="flex items-center text-xs font-medium text-neutral-600 mr-2 bg-neutral-100 px-2 py-1 rounded-md">
-              W: {microStepCount}
+              Step: {microStepCount}
             </div>
 
             {/* Micro Step Button */}
@@ -207,13 +303,14 @@ export const UnifiedCanvasHud = ({
                   <StepForward className="h-4 w-4" />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent side="bottom" className="text-xs">
+              <TooltipContent side="top" className="text-xs">
                 <span>Micro Step</span>
               </TooltipContent>
             </Tooltip>
 
             {/* Turn Limit Input */}
             <div className="flex items-center gap-1 ml-1 mr-1">
+              <span className="text-[10px] font-medium text-neutral-500">{locale === "ru" ? "Ходы:" : "Turns:"}</span>
               <input
                 type="number"
                 min="1"
@@ -237,7 +334,7 @@ export const UnifiedCanvasHud = ({
                   <FastForward className="h-4 w-4" />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent side="bottom" className="text-xs">
+              <TooltipContent side="top" className="text-xs">
                 <span>Execute Turn</span>
               </TooltipContent>
             </Tooltip>
@@ -260,7 +357,7 @@ export const UnifiedCanvasHud = ({
                   <Play className={cn("h-4 w-4", isRunning && "fill-current")} />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent side="bottom" className="text-xs">
+              <TooltipContent side="top" className="text-xs">
                 <span>{t("startContinuous")}</span>
               </TooltipContent>
             </Tooltip>
@@ -278,7 +375,7 @@ export const UnifiedCanvasHud = ({
                   <Square className="h-3.5 w-3.5 fill-current" />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent side="bottom" className="text-xs">
+              <TooltipContent side="top" className="text-xs">
                 <span>{t("stopSimulation")}</span>
               </TooltipContent>
             </Tooltip>
@@ -296,7 +393,7 @@ export const UnifiedCanvasHud = ({
                   <RotateCcw className="h-3.5 w-3.5" />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent side="bottom" className="text-xs">
+              <TooltipContent side="top" className="text-xs">
                 <span>{t("resetSimulation")}</span>
               </TooltipContent>
             </Tooltip>
@@ -318,11 +415,10 @@ export const UnifiedCanvasHud = ({
                   <Bug className="h-4 w-4" />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent side="bottom" className="text-xs">
+              <TooltipContent side="top" className="text-xs">
                 <span>Debug Mode</span>
               </TooltipContent>
             </Tooltip>
-          </TooltipProvider>
 
           {/* Language Switcher */}
           <Button
@@ -338,4 +434,4 @@ export const UnifiedCanvasHud = ({
       </div>
     </Panel>
   );
-};
+});

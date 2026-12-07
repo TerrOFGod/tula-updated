@@ -10,6 +10,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     method: "PATCH",
     headers: getProxyHeaders(req),
     body,
+    signal: req.signal,
   });
   return handleProxyResponse(backendRes);
 }

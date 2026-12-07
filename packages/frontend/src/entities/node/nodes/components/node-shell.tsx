@@ -11,7 +11,7 @@ interface NodeShellProps {
   struct: StructType;
   styleClasses: string;
   sizeStyle: React.CSSProperties;
-  modifierStyle?: React.CSSProperties;
+  clusterColor?: string;
   children: React.ReactNode;
   showTarget?: boolean;
   showSource?: boolean;
@@ -19,10 +19,9 @@ interface NodeShellProps {
 
 export const NodeShell: React.FC<NodeShellProps> = ({
   nodeId,
-  struct,
   styleClasses,
   sizeStyle,
-  modifierStyle,
+  clusterColor,
   children,
   showTarget = true,
   showSource = true,
@@ -42,50 +41,46 @@ export const NodeShell: React.FC<NodeShellProps> = ({
                         : isHoveredTarget ? "ring-4 ring-yellow-400 ring-offset-2 shadow-[0_0_15px_rgba(250,204,21,0.5)] z-50 scale-105 transition-all duration-200" 
                         : "";
 
+  // Non-destructive heatmap overlay: outer halo glow + crisp corner percentage badge
   const heatmapStyle: React.CSSProperties = {};
   if (simTraceFreq !== undefined) {
-    const hue = 140;
-    // Base lightness 80% (visible light green) to 35% (deep green)
-    const lightness = 80 - (simTraceFreq * 45);
-    heatmapStyle.backgroundColor = `hsl(${hue}, 80%, ${lightness}%)`;
-    heatmapStyle.borderColor = `hsl(${hue}, 80%, ${lightness - 20}%)`;
-    // If lightness <= 65%, make text and icons white for better contrast
-    if (lightness <= 65) {
-      heatmapStyle.color = "white";
-    }
+    const alpha = (0.25 + simTraceFreq * 0.65).toFixed(2);
+    heatmapStyle.boxShadow = `0 0 0 3px rgba(16, 185, 129, ${alpha}), 0 4px 14px rgba(16, 185, 129, ${(0.12 + simTraceFreq * 0.35).toFixed(2)})`;
   }
+
+  const showHandles = showSource || showTarget;
+  const handleType = showSource ? "source" : "target";
+  const handleClass =
+    "w-3 h-3 bg-white border-2 border-slate-400 transition-opacity duration-150 opacity-0 group-hover:opacity-100 hover:!bg-indigo-600 hover:!border-white hover:scale-125";
 
   return (
     <>
-      {/* Top Handle */}
-      <Handle 
-        id="top"
-        type="source" 
-        position={Position.Top} 
-        className="w-3 h-3 bg-neutral-300 border-2 border-white transition-all opacity-0 group-hover:opacity-100 hover:!bg-blue-500 hover:scale-125"
-      />
-      {/* Bottom Handle */}
-      <Handle 
-        id="bottom"
-        type="source" 
-        position={Position.Bottom} 
-        className="w-3 h-3 bg-neutral-300 border-2 border-white transition-all opacity-0 group-hover:opacity-100 hover:!bg-blue-500 hover:scale-125"
-      />
-      {/* Left Handle */}
-      <Handle 
-        id="left"
-        type="source" 
-        position={Position.Left} 
-        className="w-3 h-3 bg-neutral-300 border-2 border-white transition-all opacity-0 group-hover:opacity-100 hover:!bg-blue-500 hover:scale-125"
-      />
-      {/* Right Handle */}
-      <Handle 
-        id="right"
-        type="source" 
-        position={Position.Right} 
-        className="w-3 h-3 bg-neutral-300 border-2 border-white transition-all opacity-0 group-hover:opacity-100 hover:!bg-blue-500 hover:scale-125"
-      />
-      <div className={cn(styleClasses, activeHighlight, "relative transition-all duration-500")} style={{ ...sizeStyle, ...modifierStyle, ...heatmapStyle }}>
+      {showHandles && (
+        <>
+          <Handle id="top" type={handleType} position={Position.Top} className={handleClass} />
+          <Handle id="bottom" type={handleType} position={Position.Bottom} className={handleClass} />
+          <Handle id="left" type={handleType} position={Position.Left} className={handleClass} />
+          <Handle id="right" type={handleType} position={Position.Right} className={handleClass} />
+        </>
+      )}
+      <div
+        className={cn(styleClasses, activeHighlight, "relative")}
+        style={{ ...sizeStyle, ...heatmapStyle }}
+      >
+        {clusterColor && (
+          <div
+            className="absolute top-0 left-3 right-3 h-1 rounded-b-full pointer-events-none"
+            style={{ backgroundColor: clusterColor }}
+          />
+        )}
+        {simTraceFreq !== undefined && (
+          <div
+            className="absolute -top-2 left-1.5 z-40 px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[9px] font-bold leading-none shadow-sm border border-white pointer-events-none"
+            title={`Traversal frequency: ${(simTraceFreq * 100).toFixed(0)}%`}
+          >
+            {Math.round(simTraceFreq * 100)}%
+          </div>
+        )}
         {dotColor && (
           <div className="absolute -top-1.5 -right-1.5 z-50">
             <Tooltip delayDuration={100}>

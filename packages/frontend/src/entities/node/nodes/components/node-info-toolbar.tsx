@@ -1,14 +1,18 @@
-// app/components/nodes/common/node-info-toolbar.tsx
+// Debug toolbar: computes info fields lazily only when Debug Mode is enabled
+import { useMemo } from 'react';
 import { NodeToolbar, Position } from '@xyflow/react';
-import { ChevronDown, ChevronRight } from 'lucide-react';
-import { InfoField } from '@/entities/node/node-info-fields';
+import { StructType } from '@tula/shared-types';
+import { AnyNodeData } from '../model/node.types';
+import { getNodeInfoFields } from '../model/node.model';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/shared/ui/collapsible';
 
 interface NodeInfoToolbarProps {
-  fields: InfoField[];
+  struct: StructType;
+  data: AnyNodeData;
 }
 
-export const NodeInfoToolbar = ({ fields }: NodeInfoToolbarProps) => {
+export const NodeInfoToolbar = ({ struct, data }: NodeInfoToolbarProps) => {
+  const fields = useMemo(() => getNodeInfoFields(struct, data), [struct, data]);
   if (fields.length === 0) return null;
 
   return (

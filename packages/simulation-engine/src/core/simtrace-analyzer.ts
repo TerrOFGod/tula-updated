@@ -36,7 +36,8 @@ export class SimTraceAnalyzer {
     const edgeMap = new Map(this.edges.map(e => [e.id, e]));
     
     const checkpoints = [10, 50, 100, 500, 1000, 5000].filter(c => c <= N);
-    if (!checkpoints.includes(N)) checkpoints.push(N);
+    if (checkpoints[checkpoints.length - 1] !== N) checkpoints.push(N);
+    let nextCheckpointIdx = 0;
 
     const startTime = performance.now();
     let firstTraceExample: { steps: { time: number }[] } | null = null;
@@ -102,25 +103,28 @@ export class SimTraceAnalyzer {
       }
 
       // Record end node hits
-      endNodes.forEach(endNode => {
-        if (runNodes.has(endNode.id)) {
-          endHits[endNode.id] = (endHits[endNode.id] || 0) + 1;
+      for (let i = 0; i < endNodes.length; i++) {
+        const endId = endNodes[i].id;
+        if (runNodes.has(endId)) {
+          endHits[endId] = (endHits[endId] || 0) + 1;
         }
-      });
+      }
 
       // Record path
       if (runEdges.size > 0) {
-        const pathKey = Array.from(runEdges).sort().join(',');
+        const rawEdges = Array.from(runEdges);
+        const pathKey = rawEdges.slice().sort().join(',');
         pathCounts[pathKey] = (pathCounts[pathKey] || 0) + 1;
         if (!pathMap[pathKey]) {
-          pathMap[pathKey] = Array.from(runEdges);
+          pathMap[pathKey] = rawEdges;
         }
       }
 
       // Checkpoints for Accuracy
       // The theoretical accuracy of Monte Carlo is 100 - c/sqrt(N).
       // We use a constant to match the typical 95-99% convergence seen in the article.
-      if (checkpoints.includes(run)) {
+      if (nextCheckpointIdx < checkpoints.length && run === checkpoints[nextCheckpointIdx]) {
+        nextCheckpointIdx++;
         // Theoretical accuracy percentage: 100 - 100 / sqrt(run)
         const theoreticalAccuracy = Math.max(0, 100 - (100 / Math.sqrt(run)));
         accuracyData.push({ N: run, correctRuns: Number(theoreticalAccuracy.toFixed(2)) });
