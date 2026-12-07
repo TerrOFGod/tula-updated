@@ -24,14 +24,11 @@ function createUnitId(edgeId: string, index: number): string {
 export class TreeAnimator {
   constructor(
     private readonly callbacks: AnimationCallbacks,
-    private readonly edgeAnimationMs = 1000,
   ) {}
 
   async animateTree(tree: TransferTreeNode): Promise<void> {
     const units = clampAmount(tree.amount);
-    
-    console.log(`[TREE ANIMATOR] animateTree called for edgeId=${tree.edgeId}, units=${units}, isTrigger=${tree.isTrigger}, targetType=${tree.targetType}`);
-    
+
     if (units <= 0) return;
 
     for (let index = 0; index < units; index += 1) {

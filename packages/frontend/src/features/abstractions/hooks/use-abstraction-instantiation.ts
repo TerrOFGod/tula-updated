@@ -16,9 +16,9 @@ import { buildEventGraph } from "../services/build-event-graph";
 export const useAbstractionInstantiation = () => {
   const abstractions = useStore((state) => state.abstractions);
   const addNodes = useStore((state) => state.addNodes);
-  const addEdge = useStore((state) => state.addEdge);
+  const addEdges = useStore((state) => state.addEdges);
   const updateNodeData = useStore((state) => state.updateNodeData);
-  const addParameter = useStore((state) => state.addParameter);
+  const addParameters = useStore((state) => state.addParameters);
 
   const { screenToFlowPosition } =
     useReactFlow();
@@ -85,9 +85,9 @@ export const useAbstractionInstantiation = () => {
         const graph = builder.build();
 
         addNodes(graph.nodes);
-        graph.edges.forEach(addEdge);
+        addEdges(graph.edges);
         if (graph.parameters) {
-          graph.parameters.forEach(addParameter);
+          addParameters(graph.parameters);
         }
 
         if (
@@ -102,8 +102,8 @@ export const useAbstractionInstantiation = () => {
       [
         abstractions,
         addNodes,
-        addEdge,
-        addParameter,
+        addEdges,
+        addParameters,
         updateNodeData,
         screenToFlowPosition,
       ],

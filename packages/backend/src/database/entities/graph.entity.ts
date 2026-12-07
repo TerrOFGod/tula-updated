@@ -1,9 +1,10 @@
-import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, UpdateDateColumn, ManyToOne, OneToMany } from 'typeorm';
+import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, UpdateDateColumn, ManyToOne, OneToMany, Index } from 'typeorm';
 import { User } from './user.entity';
 import { SimNodeEntity } from './sim-node.entity';
 import { SimEdgeEntity } from './sim-edge.entity';
 
 @Entity('graphs')
+@Index(['user', 'updatedAt'])
 export class Graph {
   @PrimaryGeneratedColumn('uuid')
   id: string;

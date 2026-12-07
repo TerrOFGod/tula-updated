@@ -22,9 +22,11 @@ export const PositionableEdge = memo<EdgeProps>((props) => {
 
   // ----- SVG-пути сегментов ребра -----
   const pathRefs = useRef<(SVGPathElement | null)[]>([]);
+  const cachedPathLengthsRef = useRef<{ segments: unknown; lengths: number[]; total: number } | null>(null);
 
   const setPathRef = useCallback((el: SVGPathElement | null, index: number) => {
     pathRefs.current[index] = el;
+    cachedPathLengthsRef.current = null;
   }, []);
 
   // Функция получения точки по прогрессу (0..1) вдоль реального SVG-пути
@@ -33,14 +35,24 @@ export const PositionableEdge = memo<EdgeProps>((props) => {
       const paths = pathRefs.current.filter((p): p is SVGPathElement => p !== null);
       if (paths.length > 0) {
         try {
-          const lengths = paths.map((p) => p.getTotalLength());
-          const totalLength = lengths.reduce((sum, l) => sum + l, 0);
-          const targetLength = progress * totalLength;
+          let cached = cachedPathLengthsRef.current;
+          if (!cached || cached.segments !== model.segments || cached.lengths.length !== paths.length) {
+            const lengths = new Array<number>(paths.length);
+            let total = 0;
+            for (let i = 0; i < paths.length; i++) {
+              const len = paths[i].getTotalLength();
+              lengths[i] = len;
+              total += len;
+            }
+            cached = { segments: model.segments, lengths, total };
+            cachedPathLengthsRef.current = cached;
+          }
+          const targetLength = progress * cached.total;
 
           let accumulatedLength = 0;
           for (let i = 0; i < paths.length; i++) {
             const path = paths[i];
-            const len = lengths[i];
+            const len = cached.lengths[i];
             if (accumulatedLength + len >= targetLength || i === paths.length - 1) {
               const segmentProgress = len > 0 ? (targetLength - accumulatedLength) / len : 0;
               const pt = path.getPointAtLength(segmentProgress * len);
@@ -55,7 +67,7 @@ export const PositionableEdge = memo<EdgeProps>((props) => {
       // Запасной вариант – по ломаной (если путь ещё не отрендерился)
       return getPointAlongPoints(progress, model.points);
     },
-    [model.points]
+    [model.points, model.segments]
   );
 
   // Стиль с подсветкой активности
@@ -75,6 +87,10 @@ export const PositionableEdge = memo<EdgeProps>((props) => {
   );
 
   const markerId = useMemo(() => `arrow-${props.id.replace(/[^a-zA-Z0-9_-]/g, '_')}`, [props.id]);
+  const visibleParticles = useMemo(
+    () => animation.particles.filter((p) => !p.missed),
+    [animation.particles]
+  );
 
   return (
     <>
@@ -124,7 +140,7 @@ export const PositionableEdge = memo<EdgeProps>((props) => {
         edgeSubtype={model.edgeSubtype}
         edgeData={model.data || {}}
         onUpdateEdgeData={handlers.updateEdgeData}
-        particles={animation.particles.filter(p => !p.missed)}
+        particles={visibleParticles}
         edgeId={props.id}
         strokeColor={edgeStyle.stroke as string}
         getPointAtProgress={getPointAtProgress}

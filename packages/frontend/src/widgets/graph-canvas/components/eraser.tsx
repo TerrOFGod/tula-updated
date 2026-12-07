@@ -15,7 +15,7 @@ export function Eraser() {
     resetTrail,
   } = useEraser();
 
-  const { startAnimation } = useEraserRenderer(
+  const { startAnimation, stopAnimation } = useEraserRenderer(
     canvasRef,
     trailPointsRef,
     isDrawingRef,
@@ -24,11 +24,21 @@ export function Eraser() {
   );
 
   useEffect(() => {
-    startAnimation();
     return () => {
+      stopAnimation();
       resetTrail();
     };
-  }, [startAnimation, resetTrail]);
+  }, [stopAnimation, resetTrail]);
+
+  const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    handlePointerDown(e);
+    startAnimation();
+  };
+
+  const onPointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    handlePointerUp(e);
+    stopAnimation();
+  };
 
   return (
     <canvas
@@ -36,9 +46,9 @@ export function Eraser() {
       width={width}
       height={height}
       className="nopan nodrag tool-overlay"
-      onPointerDown={handlePointerDown}
+      onPointerDown={onPointerDown}
       onPointerMove={handlePointerMove}
-      onPointerUp={handlePointerUp}
+      onPointerUp={onPointerUp}
     />
   );
 }

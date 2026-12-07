@@ -23,14 +23,17 @@ export function RightSidebarProvider({
     setOpen((prev) => !prev);
   }, []);
 
+  const value = React.useMemo(
+    () => ({
+      open,
+      setOpen,
+      toggle,
+    }),
+    [open, toggle],
+  );
+
   return (
-    <RightSidebarContext.Provider
-      value={{
-        open,
-        setOpen,
-        toggle,
-      }}
-    >
+    <RightSidebarContext.Provider value={value}>
       {children}
     </RightSidebarContext.Provider>
   );

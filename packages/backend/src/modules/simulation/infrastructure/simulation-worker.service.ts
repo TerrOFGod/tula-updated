@@ -1,5 +1,6 @@
 import { Injectable, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
 import { Node, Edge } from '@xyflow/react';
+import * as os from 'os';
 import * as path from 'path';
 const Piscina = require('piscina');
 
@@ -14,6 +15,10 @@ export class SimulationWorkerService implements OnModuleInit, OnModuleDestroy {
 
     this.piscina = new Piscina({
       filename: workerPath,
+      minThreads: 1,
+      maxThreads: Math.max(1, Math.min(os.cpus().length - 1, 4)),
+      idleTimeout: 30000,
+      maxQueue: 100,
       execArgv: isTsNode ? ['-r', 'ts-node/register', '-r', 'tsconfig-paths/register'] : undefined,
     });
   }

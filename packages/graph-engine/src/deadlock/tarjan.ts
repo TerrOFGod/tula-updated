@@ -3,39 +3,44 @@
  * Used for detecting structural deadlocks and loops in game mechanics.
  */
 export function findSCCs(adj: Record<string, string[]>): string[][] {
-  const indexes: Record<string, number> = {};
-  const lowlinks: Record<string, number> = {};
-  const onStack: Record<string, boolean> = {};
+  const indexes = new Map<string, number>();
+  const lowlinks = new Map<string, number>();
+  const onStack = new Set<string>();
   const stack: string[] = [];
   let index = 0;
   const sccs: string[][] = [];
 
   function strongConnect(v: string) {
-    indexes[v] = index;
-    lowlinks[v] = index;
-    index++;
+    const vIdx = index++;
+    indexes.set(v, vIdx);
+    lowlinks.set(v, vIdx);
     stack.push(v);
-    onStack[v] = true;
+    onStack.add(v);
 
     const neighbors = adj[v] || [];
-    for (const w of neighbors) {
-      if (indexes[w] === undefined) {
+    for (let i = 0; i < neighbors.length; i++) {
+      const w = neighbors[i];
+      const wIdx = indexes.get(w);
+      if (wIdx === undefined) {
         strongConnect(w);
-        lowlinks[v] = Math.min(lowlinks[v], lowlinks[w]);
-      } else if (onStack[w]) {
-        lowlinks[v] = Math.min(lowlinks[v], indexes[w]);
+        const vLow = lowlinks.get(v)!;
+        const wLow = lowlinks.get(w)!;
+        if (wLow < vLow) lowlinks.set(v, wLow);
+      } else if (onStack.has(w)) {
+        const vLow = lowlinks.get(v)!;
+        if (wIdx < vLow) lowlinks.set(v, wIdx);
       }
     }
 
-    if (lowlinks[v] === indexes[v]) {
+    if (lowlinks.get(v) === indexes.get(v)) {
       const scc: string[] = [];
       let w: string;
       do {
         w = stack.pop()!;
-        onStack[w] = false;
+        onStack.delete(w);
         scc.push(w);
       } while (w !== v);
-      
+
       // We are interested in actual cycles, so only return components
       // of size > 1 OR components of size 1 that have a self-loop.
       if (scc.length > 1 || (scc.length === 1 && neighbors.includes(scc[0]))) {
@@ -45,8 +50,10 @@ export function findSCCs(adj: Record<string, string[]>): string[][] {
   }
 
   // Iterate over all nodes in the adjacency list to handle disconnected subgraphs
-  for (const v of Object.keys(adj)) {
-    if (indexes[v] === undefined) {
+  const keys = Object.keys(adj);
+  for (let i = 0; i < keys.length; i++) {
+    const v = keys[i];
+    if (!indexes.has(v)) {
       strongConnect(v);
     }
   }

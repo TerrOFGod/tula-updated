@@ -4,6 +4,15 @@ import {
 } from "./node-behavior.interface";
 import { clampInt } from "../../utils";
 
+function countReady(buffer: Array<{ amount: number; remainingSteps: number }>): number {
+  let count = 0;
+  for (let i = 0; i < buffer.length; i++) {
+    const e = buffer[i];
+    if (e.remainingSteps <= 0 && e.amount > 0) count++;
+  }
+  return count;
+}
+
 export class DelayBehaviorStrategy implements NodeBehaviorStrategy {
   withdraw(
     context: NodeBehaviorEngineContext,
@@ -19,22 +28,22 @@ export class DelayBehaviorStrategy implements NodeBehaviorStrategy {
     const state = context.getNodeState(nodeId);
     if (!state || state.type !== "delay") return;
 
-    const entry = state.buffer.find((e) => e.id === bufferEntryId);
-    if (!entry || entry.amount <= 0 || entry.remainingSteps > 0) return;
+    const idx = state.buffer.findIndex((e) => e.id === bufferEntryId);
+    if (idx === -1) return;
+    const entry = state.buffer[idx];
+    if (entry.amount <= 0 || entry.remainingSteps > 0) return;
 
     const delta = clampInt(amount);
     entry.amount -= delta;
     if (entry.amount <= 0) {
-      state.buffer = state.buffer.filter((e) => e.id !== bufferEntryId);
+      state.buffer.splice(idx, 1);
     }
 
     context.setNodeState(nodeId, state);
     context.commitNodePatch(nodeId, {
       buffer: state.buffer,
       bufferSize: state.buffer.length,
-      readyCount: state.buffer.filter(
-        (e) => e.remainingSteps <= 0 && e.amount > 0
-      ).length,
+      readyCount: countReady(state.buffer),
     });
   }
 
@@ -72,9 +81,7 @@ export class DelayBehaviorStrategy implements NodeBehaviorStrategy {
     context.commitNodePatch(nodeId, {
       buffer: state.buffer,
       bufferSize: state.buffer.length,
-      readyCount: state.buffer.filter(
-        (e) => e.remainingSteps <= 0 && e.amount > 0
-      ).length,
+      readyCount: countReady(state.buffer),
     });
   }
 }

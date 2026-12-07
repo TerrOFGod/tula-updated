@@ -29,6 +29,19 @@
  * 
  * Groups nodes into subsystems (clusters) and assigns a unique pastel color to each subsystem.
  */
+const COMMUNITY_PALETTE = [
+  "#ef4444", // Red-500
+  "#3b82f6", // Blue-500
+  "#10b981", // Emerald-500
+  "#f59e0b", // Amber-500
+  "#8b5cf6", // Violet-500
+  "#ec4899", // Pink-500
+  "#06b6d4", // Cyan-500
+  "#14b8a6", // Teal-500
+  "#f97316", // Orange-500
+  "#64748b", // Slate-500
+];
+
 export function runCommunityDetection(
   nodes: { id: string }[],
   edges: { source: string; target: string }[]
@@ -36,16 +49,18 @@ export function runCommunityDetection(
   const communities: Record<string, string> = {};
 
   // 1. Initial status: each node is in its own community
-  for (const node of nodes) {
-    communities[node.id] = node.id;
+  for (let i = 0; i < nodes.length; i++) {
+    const id = nodes[i].id;
+    communities[id] = id;
   }
 
   // 2. Build undirected adjacency list for clustering
   const adj: Record<string, string[]> = {};
-  for (const node of nodes) {
-    adj[node.id] = [];
+  for (let i = 0; i < nodes.length; i++) {
+    adj[nodes[i].id] = [];
   }
-  for (const edge of edges) {
+  for (let i = 0; i < edges.length; i++) {
+    const edge = edges[i];
     if (adj[edge.source] && adj[edge.target]) {
       adj[edge.source].push(edge.target);
       adj[edge.target].push(edge.source);
@@ -53,30 +68,38 @@ export function runCommunityDetection(
   }
 
   const nodeIds = nodes.map((n) => n.id);
+  const shuffled = [...nodeIds];
+  const counts = new Map<string, number>();
   const maxIterations = 10;
 
   for (let iter = 0; iter < maxIterations; iter++) {
     let changed = false;
-    
-    // Shuffle nodes to prevent bias
-    const shuffled = [...nodeIds].sort(() => Math.random() - 0.5);
 
-    for (const nodeId of shuffled) {
-      const neighbors = adj[nodeId] || [];
-      if (neighbors.length === 0) continue;
+    // Fisher-Yates O(V) shuffle to prevent bias
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = shuffled[i];
+      shuffled[i] = shuffled[j];
+      shuffled[j] = tmp;
+    }
+
+    for (let sIdx = 0; sIdx < shuffled.length; sIdx++) {
+      const nodeId = shuffled[sIdx];
+      const neighbors = adj[nodeId];
+      if (!neighbors || neighbors.length === 0) continue;
 
       // Count neighbor community distribution
-      const counts: Record<string, number> = {};
-      for (const neighborId of neighbors) {
-        const comm = communities[neighborId];
-        counts[comm] = (counts[comm] || 0) + 1;
+      counts.clear();
+      for (let nIdx = 0; nIdx < neighbors.length; nIdx++) {
+        const comm = communities[neighbors[nIdx]];
+        counts.set(comm, (counts.get(comm) ?? 0) + 1);
       }
 
       // Pick the community with the highest frequency
       let maxComm = communities[nodeId];
       let maxCount = -1;
 
-      for (const [comm, count] of Object.entries(counts)) {
+      for (const [comm, count] of counts) {
         if (count > maxCount) {
           maxCount = count;
           maxComm = comm;
@@ -93,30 +116,20 @@ export function runCommunityDetection(
   }
 
   // 3. Map community IDs to pastel color codes
-  const palette = [
-    "#ef4444", // Red-500
-    "#3b82f6", // Blue-500
-    "#10b981", // Emerald-500
-    "#f59e0b", // Amber-500
-    "#8b5cf6", // Violet-500
-    "#ec4899", // Pink-500
-    "#06b6d4", // Cyan-500
-    "#14b8a6", // Teal-500
-    "#f97316", // Orange-500
-    "#64748b", // Slate-500
-  ];
-
-  const uniqueCommunities = Array.from(new Set(Object.values(communities)));
   const communityColors: Record<string, string> = {};
-
-  uniqueCommunities.forEach((comm, idx) => {
-    communityColors[comm] = palette[idx % palette.length];
-  });
+  let colorIdx = 0;
+  for (let i = 0; i < nodeIds.length; i++) {
+    const comm = communities[nodeIds[i]];
+    if (communityColors[comm] === undefined) {
+      communityColors[comm] = COMMUNITY_PALETTE[colorIdx % COMMUNITY_PALETTE.length];
+      colorIdx++;
+    }
+  }
 
   const nodeColors: Record<string, string> = {};
-  for (const nodeId of nodeIds) {
-    const comm = communities[nodeId];
-    nodeColors[nodeId] = communityColors[comm];
+  for (let i = 0; i < nodeIds.length; i++) {
+    const nodeId = nodeIds[i];
+    nodeColors[nodeId] = communityColors[communities[nodeId]];
   }
 
   return nodeColors;

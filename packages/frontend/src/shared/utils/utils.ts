@@ -97,43 +97,67 @@ function distanceBetweenPoints(p1: Point, p2: Point): number {
   return Math.sqrt((x2 - x1) ** 2 + (y2 - y1) ** 2);
 }
 
-// Calculate the closest point on a line segment to a given point
-function closestPointOnSegment(
-  point: Point,
-  segmentStart: Point,
-  segmentEnd: Point,
-): Point {
-  const [px, py] = point;
-  const [x1, y1] = segmentStart;
-  const [x2, y2] = segmentEnd;
-
+// Calculate squared distance from a point to a line segment (zero allocations)
+function pointToSegmentDistSq(
+  px: number,
+  py: number,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+): number {
   const dx = x2 - x1;
   const dy = y2 - y1;
-  const lengthSquared = dx * dx + dy * dy;
-
-  if (lengthSquared === 0) return segmentStart; // Segment is a point
-
-  const t = Math.max(
-    0,
-    Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lengthSquared),
-  );
-  return [x1 + t * dx, y1 + t * dy];
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq === 0) {
+    const ex = px - x1;
+    const ey = py - y1;
+    return ex * ex + ey * ey;
+  }
+  const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
+  const cx = x1 + t * dx - px;
+  const cy = y1 + t * dy - py;
+  return cx * cx + cy * cy;
 }
 
-// Check if two paths intersect using a more efficient approach
+// Check if two paths intersect using AABB pre-check and zero-allocation proximity check
 export function pathsIntersect(
   path1: Point[],
   path2: Point[],
   threshold: number = 1,
+  path2Bounds?: { minX: number; minY: number; maxX: number; maxY: number },
 ): boolean {
   if (path1.length < 2 || path2.length < 2) return false;
 
+  if (path2Bounds) {
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (let i = 0; i < path1.length; i++) {
+      const x = path1[i][0];
+      const y = path1[i][1];
+      if (x < minX) minX = x;
+      if (y < minY) minY = y;
+      if (x > maxX) maxX = x;
+      if (y > maxY) maxY = y;
+    }
+    if (
+      maxX + threshold < path2Bounds.minX ||
+      minX - threshold > path2Bounds.maxX ||
+      maxY + threshold < path2Bounds.minY ||
+      minY - threshold > path2Bounds.maxY
+    ) {
+      return false;
+    }
+  }
+
   // First, do the more precise line segment intersection check
   for (let i = 0; i < path1.length - 1; i++) {
+    const a = path1[i];
+    const b = path1[i + 1];
     for (let j = 0; j < path2.length - 1; j++) {
-      if (
-        lineSegmentsIntersect(path1[i], path1[i + 1], path2[j], path2[j + 1])
-      ) {
+      if (lineSegmentsIntersect(a, b, path2[j], path2[j + 1])) {
         return true;
       }
     }
@@ -141,35 +165,21 @@ export function pathsIntersect(
 
   // If no exact intersection, check for proximity based on threshold
   if (threshold > 0) {
+    const thresholdSq = threshold * threshold;
     for (let i = 0; i < path1.length - 1; i++) {
-      const segment1Start = path1[i];
-      const segment1End = path1[i + 1];
+      const [x1, y1] = path1[i];
+      const [x2, y2] = path1[i + 1];
 
       for (let j = 0; j < path2.length - 1; j++) {
-        const segment2Start = path2[j];
-        const segment2End = path2[j + 1];
+        const [x3, y3] = path2[j];
+        const [x4, y4] = path2[j + 1];
 
-        // Check distance between segment endpoints and closest points
-        const distances = [
-          distanceBetweenPoints(
-            segment1Start,
-            closestPointOnSegment(segment1Start, segment2Start, segment2End),
-          ),
-          distanceBetweenPoints(
-            segment1End,
-            closestPointOnSegment(segment1End, segment2Start, segment2End),
-          ),
-          distanceBetweenPoints(
-            segment2Start,
-            closestPointOnSegment(segment2Start, segment1Start, segment1End),
-          ),
-          distanceBetweenPoints(
-            segment2End,
-            closestPointOnSegment(segment2End, segment1Start, segment1End),
-          ),
-        ];
-
-        if (Math.min(...distances) <= threshold) {
+        if (
+          pointToSegmentDistSq(x1, y1, x3, y3, x4, y4) <= thresholdSq ||
+          pointToSegmentDistSq(x2, y2, x3, y3, x4, y4) <= thresholdSq ||
+          pointToSegmentDistSq(x3, y3, x1, y1, x2, y2) <= thresholdSq ||
+          pointToSegmentDistSq(x4, y4, x1, y1, x2, y2) <= thresholdSq
+        ) {
           return true;
         }
       }

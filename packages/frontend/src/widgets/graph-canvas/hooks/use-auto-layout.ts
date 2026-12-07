@@ -1,12 +1,18 @@
 import { useCallback } from "react";
 import { useStore } from "@/state/store/store";
 
-export const useAutoLayout = () => {
-  const nodes = useStore((state) => state.nodes);
-  const edges = useStore((state) => state.edges);
-  const updateNodes = useStore((state) => state.updateNodes);
+let elkInstancePromise: Promise<any> | null = null;
+function getElkInstance() {
+  if (!elkInstancePromise) {
+    elkInstancePromise = import('elkjs/lib/elk.bundled.js').then((mod) => new mod.default());
+  }
+  return elkInstancePromise;
+}
 
+export const useAutoLayout = () => {
   const applyLayout = useCallback(async () => {
+    const { nodes, edges, updateNodes } = useStore.getState();
+
     // Helper to build hierarchy
     const buildHierarchy = (parentId: string | undefined): any[] => {
       const children = nodes.filter(n => n.parentId === parentId && n.type !== 'group');
@@ -51,8 +57,7 @@ export const useAutoLayout = () => {
     };
 
     try {
-      const ELK = (await import('elkjs/lib/elk.bundled.js')).default;
-      const elk = new ELK();
+      const elk = await getElkInstance();
       const layout = await elk.layout(graph);
 
       const updates: any[] = [];
@@ -78,7 +83,7 @@ export const useAutoLayout = () => {
     } catch (err) {
       console.error("ELK layout failed", err);
     }
-  }, [nodes, edges, updateNodes]);
+  }, []);
 
   return { applyLayout };
 };

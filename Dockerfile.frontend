@@ -5,32 +5,46 @@ RUN npm install -g pnpm@9
 FROM base AS builder
 WORKDIR /app
 
-# Copy all files
-COPY . .
+# Copy lockfile and workspace manifests first for layer caching
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
+COPY packages/backend/package.json ./packages/backend/package.json
+COPY packages/frontend/package.json ./packages/frontend/package.json
+COPY packages/graph-engine/package.json ./packages/graph-engine/package.json
+COPY packages/shared-schema/package.json ./packages/shared-schema/package.json
+COPY packages/shared-types/package.json ./packages/shared-types/package.json
+COPY packages/shared-utils/package.json ./packages/shared-utils/package.json
+COPY packages/simulation-engine/package.json ./packages/simulation-engine/package.json
+COPY packages/verification-engine/package.json ./packages/verification-engine/package.json
 
-# Install dependencies
-RUN pnpm install
+# Install dependencies using BuildKit pnpm store cache
+RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store pnpm install --frozen-lockfile
 
-# Disable Next.js telemetry
+# Copy workspace sources
+COPY packages ./packages
+
 ENV NEXT_TELEMETRY_DISABLED=1
+ENV NEXT_OUTPUT_STANDALONE=true
 
-# Build internal packages and frontend
-RUN pnpm --filter "@tula/*" run build
-RUN pnpm --filter tula-platform run build
+# Build internal packages and standalone frontend
+RUN pnpm --filter "@tula/*" run build && pnpm --filter tula-platform run build
 
-FROM base AS runner
+FROM node:20-alpine AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production
 ENV PORT=3000
+ENV HOSTNAME="0.0.0.0"
 ENV NEXT_TELEMETRY_DISABLED=1
 
-# Copy necessary files
-COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app/package.json ./package.json
-COPY --from=builder /app/pnpm-workspace.yaml ./pnpm-workspace.yaml
-COPY --from=builder /app/packages ./packages
+# Copy standalone build output
+COPY --from=builder --chown=node:node /app/packages/frontend/.next/standalone ./
+COPY --from=builder --chown=node:node /app/packages/frontend/.next/static ./packages/frontend/.next/static
+
+USER node
 
 EXPOSE 3000
 
-CMD ["pnpm", "--filter", "tula-platform", "run", "start"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:' + (process.env.PORT || 3000)).then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+
+CMD ["node", "packages/frontend/server.js"]

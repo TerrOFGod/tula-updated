@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
+import * as crypto from 'crypto';
 import { Result } from '../../../core/domain/result';
-import { VerifyExecutionResult } from './nusmv.executor';
 import { ExecutionFailedError } from '../../../core/domain/errors';
 import { TemporaryFileService } from '../../../infrastructure/filesystem/temporary-file.service';
 import { CommandExecutor } from '../../../infrastructure/process/command-executor';
@@ -13,22 +13,23 @@ export class PrismExecutor {
   ) {}
 
   async execute(code: string, formulas?: string[]): Promise<Result<any>> {
-    const tempDir = this.tempFileService.createTempDir('tula-prism-verify');
-    const pmFilePath = this.tempFileService.writeFile(tempDir, `model_${Date.now()}.pm`, code);
+    const tempDir = await this.tempFileService.createTempDir('tula-prism-verify');
+    const runId = crypto.randomUUID();
+    const pmFilePath = await this.tempFileService.writeFile(tempDir, `model_${runId}.pm`, code);
     let propFilePath = '';
 
     try {
       let command = `prism "${pmFilePath}"`;
       if (formulas && formulas.length > 0) {
          const propsContent = formulas.join(';\n') + ';';
-         propFilePath = this.tempFileService.writeFile(tempDir, `model_${Date.now()}.props`, propsContent);
+         propFilePath = await this.tempFileService.writeFile(tempDir, `model_${runId}.props`, propsContent);
          command += ` "${propFilePath}"`;
       } else {
         // Fallback: Extract property from comment
         const propMatch = code.match(/\/\/ PRISM PCTL Property:\n\/\/ (.*)/);
         const property = propMatch ? propMatch[1].trim() : '';
         if (property) {
-           propFilePath = this.tempFileService.writeFile(tempDir, `model_${Date.now()}.props`, property);
+           propFilePath = await this.tempFileService.writeFile(tempDir, `model_${runId}.props`, property);
            command += ` "${propFilePath}"`;
         }
       }
@@ -69,10 +70,10 @@ export class PrismExecutor {
     } catch (err: unknown) {
       return Result.fail(new ExecutionFailedError((err as Error).message || 'PRISM Execution Failed'));
     } finally {
-      this.tempFileService.safeDelete(pmFilePath);
-      if (propFilePath) {
-        this.tempFileService.safeDelete(propFilePath);
-      }
+      await Promise.all([
+        this.tempFileService.safeDelete(pmFilePath),
+        propFilePath ? this.tempFileService.safeDelete(propFilePath) : Promise.resolve(),
+      ]);
     }
   }
 }

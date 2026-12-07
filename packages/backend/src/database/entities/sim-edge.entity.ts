@@ -1,4 +1,4 @@
-import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, CreateDateColumn, UpdateDateColumn } from 'typeorm';
+import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, CreateDateColumn, UpdateDateColumn, Index } from 'typeorm';
 import { Graph } from './graph.entity';
 
 @Entity('sim_edges')
@@ -18,6 +18,7 @@ export class SimEdgeEntity {
   @Column({ type: 'jsonb', default: {} })
   data: Record<string, unknown>;
 
+  @Index()
   @ManyToOne(() => Graph, graph => graph.edges, { onDelete: 'CASCADE' })
   graph: Graph;
 

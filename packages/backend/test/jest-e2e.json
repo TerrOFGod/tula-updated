@@ -4,10 +4,6 @@
   "testEnvironment": "node",
   "testRegex": ".e2e-spec.ts$",
   "transform": {
-    "^.+\\.(t|j)s$": "ts-jest"
-  },
-  "moduleNameMapper": {
-    "^shared$": "<rootDir>/../shared/src/index.ts",
-    "^shared/(.*)$": "<rootDir>/../shared/src/$1"
+    "^.+\\.ts$": "ts-jest"
   }
 }

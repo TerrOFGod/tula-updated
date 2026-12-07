@@ -1,4 +1,6 @@
-import { Node, Edge } from "@xyflow/react";
+import type { Node, Edge } from "@xyflow/react";
+
+const CONDITION_REGEX = /([a-zA-Z0-9_\.]+)\s*(>=|<=|>|<|==|!=)\s*(\d+)/;
 
 export function simulateSafetyProperty(
   nodes: Node[],
@@ -11,17 +13,18 @@ export function simulateSafetyProperty(
   const counterexampleEdges: string[] = [];
 
   const f = formula.trim();
-  const match = f.match(/([a-zA-Z0-9_\.]+)\s*(>=|<=|>|<|==|!=)\s*(\d+)/);
+  const match = f.match(CONDITION_REGEX);
   if (match) {
     const varName = match[1];
+    const lowerVarName = varName.toLowerCase();
     const op = match[2];
     const val = Number(match[3]);
 
     const targetNode = nodes.find((n) => {
       const data = n.data as any;
       return (
-        data?.name?.toLowerCase() === varName.toLowerCase() ||
-        data?.label?.toLowerCase() === varName.toLowerCase()
+        data?.name?.toLowerCase() === lowerVarName ||
+        data?.label?.toLowerCase() === lowerVarName
       );
     });
 

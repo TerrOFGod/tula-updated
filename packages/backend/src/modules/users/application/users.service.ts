@@ -18,20 +18,31 @@ export class UsersService {
     return user || undefined;
   }
 
+  async existsByEmail(email: string): Promise<boolean> {
+    return this.userRepository.existsByEmail(email);
+  }
+
   async create(email: string, pass: string, name?: string): Promise<User> {
-    const existing = await this.userRepository.findByEmail(email);
+    const existing = await this.userRepository.existsByEmail(email);
     if (existing) {
       throw new ConflictException('User with this email already exists');
     }
 
-    const user = await this.userRepository.save({
-      email,
-      password: pass,
-      name,
-    });
+    try {
+      const user = await this.userRepository.save({
+        email,
+        password: pass,
+        name,
+      });
 
-    // Return user without password
-    const { password, ...result } = user;
-    return result as User;
+      // Return user without password
+      const { password, ...result } = user;
+      return result as User;
+    } catch (err: any) {
+      if (err?.code === '23505') {
+        throw new ConflictException('User with this email already exists');
+      }
+      throw err;
+    }
   }
 }

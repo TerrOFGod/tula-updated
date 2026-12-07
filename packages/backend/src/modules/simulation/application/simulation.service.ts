@@ -1,17 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { TreeBasedEngine } from '@tula/simulation-engine';
-import { groupTreesByPriority } from '@tula/simulation-engine';
-import { SimNode, SimEdge } from '@tula/simulation-engine';
-import { TransferTreeNode } from '@tula/simulation-engine';
-import { resolveEdgeValue } from '@tula/simulation-engine';
+import { TreeBasedEngine, groupTreesByPriority, SimNode, SimEdge, TransferTreeNode } from '@tula/simulation-engine';
+import { resolveAllEdgeValues, resolveEdgeValue } from '@tula/shared-utils';
 
-// Core imports migrated from lib/
-import { detectDeadlocks } from '@tula/graph-engine';
-import { runCommunityDetection } from '@tula/graph-engine';
-import { parseScenario } from '@tula/graph-engine';
-import { analyzeReachability } from '@tula/graph-engine';
-
-import { Node, Edge } from '@xyflow/react';
 @Injectable()
 export class SimulationService {
   /**
@@ -125,10 +115,10 @@ export class SimulationService {
     const events = engine.consumeEvents();
     
     const resolvedEdgeValues: Record<string, number> = {};
-    const cache = new Map<string, number>();
-    edges.forEach((edge) => {
-      resolvedEdgeValues[edge.id] = resolveEdgeValue(edge, edges, nodes, new Set(), cache);
-    });
+    const resolvedMap = resolveAllEdgeValues(edges as any, nodes as any);
+    for (const [edgeId, val] of resolvedMap.entries()) {
+      resolvedEdgeValues[edgeId] = val;
+    }
 
     const finalGroups = groupTreesByPriority(allTrees);
 
@@ -156,20 +146,21 @@ export class SimulationService {
    */
   run(nodes: SimNode[], edges: SimEdge[], steps = 30, parameters: any[] = []) {
     const engine = new TreeBasedEngine(nodes, edges);
-    const poolNodes = nodes.filter((n) => n.type === "pool" || String(n.data?.struct || "").toLowerCase() === "pool");
+    const poolDescriptors = nodes
+      .filter((n) => n.type === "pool" || String(n.data?.struct || "").toLowerCase() === "pool")
+      .map((node) => ({
+        id: node.id,
+        name: String(node.data?.name || node.data?.label || node.id),
+      }));
     const data: Record<string, number | string | boolean | undefined>[] = [];
-
-    const getPoolValue = (nodeId: string): number => {
-      const state = engine.getNodeState(nodeId);
-      return state?.type === "pool" ? state.value : 0;
-    };
 
     for (let s = 0; s <= steps; s++) {
       const entry: Record<string, number | string | boolean | undefined> = { step: s };
-      poolNodes.forEach((node) => {
-        const nodeName = String(node.data?.name || node.data?.label || node.id);
-        entry[nodeName] = getPoolValue(node.id);
-      });
+      for (let i = 0; i < poolDescriptors.length; i++) {
+        const { id, name } = poolDescriptors[i];
+        const state = engine.getNodeState(id);
+        entry[name] = state?.type === "pool" ? state.value : 0;
+      }
       data.push(entry);
 
       if (s < steps) {

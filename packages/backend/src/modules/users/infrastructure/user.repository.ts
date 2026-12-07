@@ -17,6 +17,10 @@ export class UserRepository {
     });
   }
 
+  async existsByEmail(email: string): Promise<boolean> {
+    return this.userRepository.existsBy({ email });
+  }
+
   async findById(id: string): Promise<User | null> {
     return this.userRepository.findOne({ where: { id } });
   }

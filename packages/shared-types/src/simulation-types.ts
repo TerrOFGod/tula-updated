@@ -207,6 +207,7 @@ export interface SimulationStepRequest {
 export interface TreeEngineOptions {
   commitStore?: TreeStoreCommitCallback;
   random?: () => number;
+  recordEvents?: boolean;
 }
 
 export interface Graph {

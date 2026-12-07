@@ -63,27 +63,34 @@ export const useEraserRenderer = (
     ctxRef.current.globalAlpha = 1.0;
   };
 
-  const animate = () => {
+  const animate = useCallback(() => {
     removeOldPoints();
     drawTrail();
+    if (!isDrawingRef.current && trailPointsRef.current.length === 0) {
+      animationFrame.current = 0;
+      return;
+    }
     animationFrame.current = requestAnimationFrame(animate);
-  };
+  }, []);
 
   const startAnimation = useCallback(() => {
-    if (animationFrame.current) cancelAnimationFrame(animationFrame.current);
+    if (animationFrame.current) return;
     animate();
-  }, []);
+  }, [animate]);
 
   const stopAnimation = useCallback(() => {
     if (animationFrame.current) {
       cancelAnimationFrame(animationFrame.current);
       animationFrame.current = 0;
     }
-  }, []);
+    if (ctxRef.current && canvasRef.current) {
+      ctxRef.current.clearRect(0, 0, canvasRef.current.width, canvasRef.current.height);
+    }
+  }, [canvasRef]);
 
   useEffect(() => {
     return () => stopAnimation();
-  }, []);
+  }, [stopAnimation]);
 
   return { startAnimation, stopAnimation };
 };

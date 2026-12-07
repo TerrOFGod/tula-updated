@@ -94,40 +94,52 @@ export const createNodeSlice: StateCreator<NodeSlice> = (set, get, api) => ({
              iterations++;
 
              for (let i = 0; i < newNodes.length; i++) {
-               const nodeA = newNodes[i];
-               for (let j = 0; j < newNodes.length; j++) {
-                 if (i === j) continue;
+               let nodeA = newNodes[i];
+               let wA = nodeA.measured?.width ?? Number(nodeA.data?.width ?? 60);
+               let hA = nodeA.measured?.height ?? Number(nodeA.data?.height ?? 60);
+               let lA = nodeA.position.x;
+               let tA = nodeA.position.y;
+               let rA = lA + wA;
+               let bA = tA + hA;
+               const aDragging = draggingIds.has(nodeA.id);
+
+               for (let j = i + 1; j < newNodes.length; j++) {
                  const nodeB = newNodes[j];
 
                  // Only resolve collisions between nodes on the same hierarchical level
                  if (nodeA.parentId !== nodeB.parentId) continue;
 
-                 const wA = nodeA.measured?.width ?? Number(nodeA.data?.width ?? 60);
-                 const hA = nodeA.measured?.height ?? Number(nodeA.data?.height ?? 60);
                  const wB = nodeB.measured?.width ?? Number(nodeB.data?.width ?? 60);
                  const hB = nodeB.measured?.height ?? Number(nodeB.data?.height ?? 60);
+                 const lB = nodeB.position.x;
+                 const tB = nodeB.position.y;
+                 const rB = lB + wB;
+                 const bB = tB + hB;
 
-                 const boxA = { l: nodeA.position.x, t: nodeA.position.y, r: nodeA.position.x + wA, b: nodeA.position.y + hA };
-                 const boxB = { l: nodeB.position.x, t: nodeB.position.y, r: nodeB.position.x + wB, b: nodeB.position.y + hB };
-
-                 const overlapX = Math.min(boxA.r, boxB.r) - Math.max(boxA.l, boxB.l);
-                 const overlapY = Math.min(boxA.b, boxB.b) - Math.max(boxA.t, boxB.t);
+                 const overlapX = Math.min(rA, rB) - Math.max(lA, lB);
+                 const overlapY = Math.min(bA, bB) - Math.max(tA, tB);
 
                  if (overlapX > 0 && overlapY > 0) {
                    resolved = false;
                    if (overlapX < overlapY) {
-                     const dir = boxB.l < boxA.l ? -1 : 1;
+                     const dir = lB < lA ? -1 : 1;
                      if (!draggingIds.has(nodeB.id)) {
                        newNodes[j] = { ...nodeB, position: { ...nodeB.position, x: nodeB.position.x + overlapX * dir } };
-                     } else if (!draggingIds.has(nodeA.id)) {
-                       newNodes[i] = { ...nodeA, position: { ...nodeA.position, x: nodeA.position.x - overlapX * dir } };
+                     } else if (!aDragging) {
+                       nodeA = { ...nodeA, position: { ...nodeA.position, x: nodeA.position.x - overlapX * dir } };
+                       newNodes[i] = nodeA;
+                       lA = nodeA.position.x;
+                       rA = lA + wA;
                      }
                    } else {
-                     const dir = boxB.t < boxA.t ? -1 : 1;
+                     const dir = tB < tA ? -1 : 1;
                      if (!draggingIds.has(nodeB.id)) {
                        newNodes[j] = { ...nodeB, position: { ...nodeB.position, y: nodeB.position.y + overlapY * dir } };
-                     } else if (!draggingIds.has(nodeA.id)) {
-                       newNodes[i] = { ...nodeA, position: { ...nodeA.position, y: nodeA.position.y - overlapY * dir } };
+                     } else if (!aDragging) {
+                       nodeA = { ...nodeA, position: { ...nodeA.position, y: nodeA.position.y - overlapY * dir } };
+                       newNodes[i] = nodeA;
+                       tA = nodeA.position.y;
+                       bA = tA + hA;
                      }
                    }
                  }
@@ -188,12 +200,12 @@ export const createNodeSlice: StateCreator<NodeSlice> = (set, get, api) => ({
   getNodes: () => get().nodes,
 
   updateNodeData: (nodeId, newData) => {
-    console.log("🔍 updateNodeData called for", nodeId, "with", newData);
-    set((state) => ({
-      nodes: state.nodes.map((node) => {
+    set((state) => {
+      let changed = false;
+      const newNodes = state.nodes.map((node) => {
         if (node.id !== nodeId) return node;
         const syncedData = syncPoolData(node, newData);
-        
+
         let hasChanges = false;
         for (const key in syncedData) {
           if (node.data[key] !== syncedData[key]) {
@@ -201,7 +213,7 @@ export const createNodeSlice: StateCreator<NodeSlice> = (set, get, api) => ({
             break;
           }
         }
-        
+
         let nodeLevelUpdates: any = {};
         if (syncedData.isHiddenInstance === false && node.hidden !== false) {
           nodeLevelUpdates.hidden = false;
@@ -209,19 +221,26 @@ export const createNodeSlice: StateCreator<NodeSlice> = (set, get, api) => ({
         }
 
         if (!hasChanges) return node;
+        changed = true;
         return { ...node, ...nodeLevelUpdates, data: { ...node.data, ...syncedData } };
-      }),
-    }));
+      });
+      return changed ? { nodes: newNodes } : {};
+    });
   },
 
   updateNodesData: (updates) => {
+    if (updates.length === 0) return;
     set((state) => {
+      const updateMap = new Map<string, Record<string, unknown>>();
+      for (let i = 0; i < updates.length; i++) {
+        updateMap.set(updates[i].nodeId, updates[i].newData);
+      }
       let changed = false;
       const newNodes = state.nodes.map((node) => {
-        const update = updates.find((u) => u.nodeId === node.id);
-        if (!update) return node;
+        const updateData = updateMap.get(node.id);
+        if (!updateData) return node;
 
-        const syncedData = syncPoolData(node, update.newData);
+        const syncedData = syncPoolData(node, updateData);
 
         let hasChanges = false;
         for (const key in syncedData) {
@@ -230,7 +249,7 @@ export const createNodeSlice: StateCreator<NodeSlice> = (set, get, api) => ({
             break;
           }
         }
-        
+
         let nodeLevelUpdates: any = {};
         if (syncedData.isHiddenInstance === false && node.hidden !== false) {
           nodeLevelUpdates.hidden = false;
@@ -282,9 +301,14 @@ export const createNodeSlice: StateCreator<NodeSlice> = (set, get, api) => ({
   },
 
   updateNodes: (updates) => {
+    if (updates.length === 0) return;
     set((state) => {
+      const updateMap = new Map<string, { id: string; position?: XYPosition; data?: Record<string, unknown> }>();
+      for (let i = 0; i < updates.length; i++) {
+        updateMap.set(updates[i].id, updates[i]);
+      }
       const newNodes = state.nodes.map((node) => {
-        const update = updates.find((u) => u.id === node.id);
+        const update = updateMap.get(node.id);
         if (update) {
           return {
             ...node,
@@ -296,9 +320,9 @@ export const createNodeSlice: StateCreator<NodeSlice> = (set, get, api) => ({
         }
         return node;
       });
-      return { 
+      return {
         nodes: newNodes,
-        edges: recalculateEdgesOptimalHandles(newNodes, state.edges)
+        edges: recalculateEdgesOptimalHandles(newNodes, state.edges),
       };
     });
   },
@@ -325,22 +349,25 @@ export const createNodeSlice: StateCreator<NodeSlice> = (set, get, api) => ({
   },
 
   clearDeadlockHighlight: () => {
-    set((state) => ({
-      nodes: state.nodes.map((node) => ({
-        ...node,
-        data: {
-          ...node.data,
-          deadlocked: false,
-        },
-      })),
-      edges: state.edges.map((edge) => ({
-        ...edge,
-        data: {
-          ...edge.data,
-          deadlocked: false,
-        },
-      })),
-    }));
+    set((state) => {
+      let nodesChanged = false;
+      const nodes = state.nodes.map((node) => {
+        if (!node.data?.deadlocked) return node;
+        nodesChanged = true;
+        return { ...node, data: { ...node.data, deadlocked: false } };
+      });
+      let edgesChanged = false;
+      const edges = state.edges.map((edge) => {
+        if (!edge.data?.deadlocked) return edge;
+        edgesChanged = true;
+        return { ...edge, data: { ...edge.data, deadlocked: false } };
+      });
+      if (!nodesChanged && !edgesChanged) return {};
+      return {
+        ...(nodesChanged ? { nodes } : {}),
+        ...(edgesChanged ? { edges } : {}),
+      };
+    });
   },
 
   applyLouvainClustering: (clusterColors: Record<string, string>) => {
@@ -356,15 +383,15 @@ export const createNodeSlice: StateCreator<NodeSlice> = (set, get, api) => ({
   },
 
   clearLouvainClustering: () => {
-    set((state) => ({
-      nodes: state.nodes.map((node) => ({
-        ...node,
-        data: {
-          ...node.data,
-          clusterColor: null,
-        },
-      })),
-    }));
+    set((state) => {
+      let changed = false;
+      const nodes = state.nodes.map((node) => {
+        if (!node.data?.clusterColor) return node;
+        changed = true;
+        return { ...node, data: { ...node.data, clusterColor: null } };
+      });
+      return changed ? { nodes } : {};
+    });
   },
 
   highlightVerificationPath: (nodeIds, edgeIds) => {
@@ -389,21 +416,24 @@ export const createNodeSlice: StateCreator<NodeSlice> = (set, get, api) => ({
   },
 
   clearVerificationHighlight: () => {
-    set((state) => ({
-      nodes: state.nodes.map((node) => ({
-        ...node,
-        data: {
-          ...node.data,
-          highlighted: false,
-        },
-      })),
-      edges: state.edges.map((edge) => ({
-        ...edge,
-        data: {
-          ...edge.data,
-          highlighted: false,
-        },
-      })),
-    }));
+    set((state) => {
+      let nodesChanged = false;
+      const nodes = state.nodes.map((node) => {
+        if (!node.data?.highlighted) return node;
+        nodesChanged = true;
+        return { ...node, data: { ...node.data, highlighted: false } };
+      });
+      let edgesChanged = false;
+      const edges = state.edges.map((edge) => {
+        if (!edge.data?.highlighted) return edge;
+        edgesChanged = true;
+        return { ...edge, data: { ...edge.data, highlighted: false } };
+      });
+      if (!nodesChanged && !edgesChanged) return {};
+      return {
+        ...(nodesChanged ? { nodes } : {}),
+        ...(edgesChanged ? { edges } : {}),
+      };
+    });
   },
 });

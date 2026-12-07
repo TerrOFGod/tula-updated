@@ -3,6 +3,7 @@ import React, {
   useCallback,
   useContext,
   useMemo,
+  useRef,
 } from "react";
 import { Edge, Node } from "@xyflow/react";
 
@@ -46,6 +47,9 @@ export const NodeEditorProvider: React.FC<Props> = ({
   setEdges,
   children,
 }) => {
+  const nodesRef = useRef(nodes);
+  nodesRef.current = nodes;
+  const getNodes = useCallback(() => nodesRef.current, []);
   const updateNodeData = useCallback(
     (nodeId: string, data: Record<string, unknown>) => {
       setNodes((prev) =>
@@ -121,7 +125,7 @@ export const NodeEditorProvider: React.FC<Props> = ({
   const value = useMemo<NodeEditorContextValue>(
     () => ({
       isTemplateEditor: true,
-      getNodes: () => nodes,
+      getNodes,
       updateNodeData,
       updateNodeName,
       deleteNode,
@@ -129,7 +133,7 @@ export const NodeEditorProvider: React.FC<Props> = ({
       setEdges,
     }),
     [
-      nodes,
+      getNodes,
       updateNodeData,
       updateNodeName,
       deleteNode,

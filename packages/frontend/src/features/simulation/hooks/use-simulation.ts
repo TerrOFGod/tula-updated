@@ -137,9 +137,14 @@ export function useSimulation() {
 
       if (plan.processedTrees === 0) {
         // Apply state patches immediately (like time changes)
-        plan.statePatches?.forEach((patch: any) => {
-          useStore.getState().updateNodeData(patch.nodeId, patch.data);
-        });
+        if (plan.statePatches && plan.statePatches.length > 0) {
+          useStore.getState().updateNodesData(
+            plan.statePatches.map((patch: any) => ({
+              nodeId: patch.nodeId,
+              newData: patch.data,
+            }))
+          );
+        }
         return plan;
       }
 
@@ -181,13 +186,19 @@ export function useSimulation() {
       })();
 
       // Initialize visualValue for all Pool nodes to their current value
-      nodes.forEach((node) => {
+      const initialVisualUpdates: Array<{ nodeId: string; newData: Record<string, unknown> }> = [];
+      for (let i = 0; i < nodes.length; i++) {
+        const node = nodes[i];
         if (node.type === "poolNode" || node.data?.struct === "pool") {
-          useStore.getState().updateNodeData(node.id, {
-            visualValue: Number(node.data?.value) || 0,
+          initialVisualUpdates.push({
+            nodeId: node.id,
+            newData: { visualValue: Number(node.data?.value) || 0 },
           });
         }
-      });
+      }
+      if (initialVisualUpdates.length > 0) {
+        useStore.getState().updateNodesData(initialVisualUpdates);
+      }
 
       // 2. Setup the animator with purely visual callbacks
       const animator = new TreeAnimator(
@@ -226,8 +237,7 @@ export function useSimulation() {
           finalizeTree: async () => {
             // Visual finalization callback
           },
-        },
-        ANIMATION_DURATION
+        }
       );
 
       // 3. Emit "miss" animations for probabilistic edges that didn't trigger
@@ -245,18 +255,30 @@ export function useSimulation() {
         useStore.getState().setMicroStepCount(c => c + 1);
       }
       // 4. Clear visualValue from all nodes to revert display to authoritative value
-      useStore.getState().nodes.forEach((node) => {
+      const clearVisualUpdates: Array<{ nodeId: string; newData: Record<string, unknown> }> = [];
+      const currentNodes = useStore.getState().nodes;
+      for (let i = 0; i < currentNodes.length; i++) {
+        const node = currentNodes[i];
         if (node.data?.visualValue !== undefined) {
-          useStore.getState().updateNodeData(node.id, {
-            visualValue: undefined,
+          clearVisualUpdates.push({
+            nodeId: node.id,
+            newData: { visualValue: undefined },
           });
         }
-      });
+      }
+      if (clearVisualUpdates.length > 0) {
+        useStore.getState().updateNodesData(clearVisualUpdates);
+      }
 
       // 5. Apply the authoritative state patches from the server to guarantee consistency
-      plan.statePatches?.forEach((patch: any) => {
-        useStore.getState().updateNodeData(patch.nodeId, patch.data);
-      });
+      if (plan.statePatches && plan.statePatches.length > 0) {
+        useStore.getState().updateNodesData(
+          plan.statePatches.map((patch: any) => ({
+            nodeId: patch.nodeId,
+            newData: patch.data,
+          }))
+        );
+      }
 
       const lastEndEvent = plan.events?.find(
         (event: any) => event.type === "GAME_END"

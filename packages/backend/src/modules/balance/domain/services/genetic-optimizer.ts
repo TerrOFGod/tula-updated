@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { FitnessEvaluator } from './fitness-evaluator';
-import { ParameterConfig, TargetConfig, EvolutionConfig, EvolutionResult } from '../balance.types';
+import { FitnessEvaluator, buildFitnessContext } from './fitness-evaluator';
+import { EvolutionConfig, EvolutionResult } from '../balance.types';
+
+const yieldToEventLoop = () => new Promise<void>((resolve) => setImmediate(resolve));
+
 @Injectable()
 export class GeneticOptimizer {
   constructor(private readonly fitnessEvaluator: FitnessEvaluator) {}
@@ -23,6 +26,7 @@ export class GeneticOptimizer {
       offspringSize = 24,
     } = config;
 
+    const fitnessCtx = buildFitnessContext(nodes, parameters, targets, steps);
     let population: Array<{ params: Record<string, number>; fitness: number }> = [];
     const reports: Array<{ generation: number; bestFitness: number; avgFitness: number }> = [];
 
@@ -35,8 +39,9 @@ export class GeneticOptimizer {
         const val = p.min + Math.random() * (p.max - p.min);
         pVector[p.id] = Math.round(val);
       });
-      const fitness = this.fitnessEvaluator.evaluate(nodes, edges, parameters, targets, pVector, steps);
+      const fitness = this.fitnessEvaluator.evaluate(nodes, edges, parameters, targets, pVector, steps, fitnessCtx);
       population.push({ params: pVector, fitness });
+      await yieldToEventLoop();
     }
 
     population.sort((a, b) => a.fitness - b.fitness);
@@ -73,13 +78,17 @@ export class GeneticOptimizer {
           }
         });
 
-        const fitness = this.fitnessEvaluator.evaluate(nodes, edges, parameters, targets, mutatedParams, steps);
+        const fitness = this.fitnessEvaluator.evaluate(nodes, edges, parameters, targets, mutatedParams, steps, fitnessCtx);
         offspring.push({ params: mutatedParams, fitness });
+        if ((o & 3) === 3) {
+          await yieldToEventLoop();
+        }
       }
 
       const combined = [...population, ...offspring];
       combined.sort((a, b) => a.fitness - b.fitness);
       population = combined.slice(0, popSize);
+      await yieldToEventLoop();
     }
 
     if (options?.onProgress) {

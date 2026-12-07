@@ -9,7 +9,7 @@ import { nanoid } from 'nanoid/non-secure';
 
 export function useNodeActions() {
   const addNodes = useStore(state => state.addNodes);
-  const addEdges = useStore(state => state.addEdge); // Wait, need to check if addEdge takes array or single
+  const addEdges = useStore(state => state.addEdges);
   const getNodes = useStore(state => state.getNodes);
 
   const addNode = useCallback((struct: StructType, position?: XYPosition) => {
@@ -53,8 +53,7 @@ export function useNodeActions() {
     const existingNodes = getNodes();
     const { newNodes, newEdges } = generateEventSubgraph(params, parentEntityId, basePosition, existingNodes);
     addNodes(newNodes);
-    // Assuming addEdge exists in store
-    newEdges.forEach(edge => addEdges(edge));
+    addEdges(newEdges);
   }, [addNodes, addEdges, getNodes]);
 
   return {

@@ -34,12 +34,14 @@ export class BalanceUseCase {
   }
 
   async getJobStatus(jobId: string): Promise<Result<BalanceJobStatus>> {
-    const job = await this.optimizationQueue.getStatus(jobId);
+    const [job, isAborted] = await Promise.all([
+      this.optimizationQueue.getStatus(jobId),
+      this.abortService.isAborted(jobId),
+    ]);
     if (!job) {
       return Result.fail(new EntityNotFoundError(`Job ${jobId} not found`));
     }
 
-    const isAborted = await this.abortService.isAborted(jobId);
     if (isAborted) {
       return Result.ok({ id: jobId, status: 'aborted', progress: Number(job.progress) || 0 });
     }

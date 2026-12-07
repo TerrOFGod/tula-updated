@@ -12,7 +12,7 @@ import { nanoid } from "nanoid/non-secure";
 import { StructType } from '@tula/shared-types';
 import { Node } from "@xyflow/react";
 import { ErasableNodeData } from "@/shared/types/xyflow";
-import { useCallback } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { nodeConfig } from "@/shared/config/node-config";
 import { isInsideFlow } from "@/shared/utils/flow-position";
 import { Card, CardContent } from '@/shared/ui/card';
@@ -25,19 +25,36 @@ type PoolNode = Node<
 >;
 
 export const NodeLibraryPanel = () => {
-  const nodes = useStore((state) => state.nodes);
+  const [isOpen, setIsOpen] = useState(false);
+  const poolsKey = useStore((state) => {
+    if (!isOpen) return "";
+    const parts: string[] = [];
+    for (let i = 0; i < state.nodes.length; i++) {
+      const n = state.nodes[i];
+      if (n.type === "poolNode" && !n.data?.hidden) {
+        const rawName = (n.data as { name?: string })?.name;
+        const name = typeof rawName === "string" && rawName.trim() ? rawName : n.id.slice(0, 6);
+        parts.push(`${n.id}:${name}`);
+      }
+    }
+    return parts.join("\0");
+  });
+  const pools = useMemo(() => {
+    if (!poolsKey) return [];
+    return poolsKey.split("\0").map((entry) => {
+      const sep = entry.indexOf(":");
+      return { id: entry.slice(0, sep), name: entry.slice(sep + 1) };
+    });
+  }, [poolsKey]);
+
   const { screenToFlowPosition } = useReactFlow();
   const addNodes = useStore((state) => state.addNodes);
   const getNode = useStore((state) => state.getNode);
 
-  const pools = nodes.filter(
-    (n): n is PoolNode => n.type === "poolNode" && !n.data?.hidden,
-  );
-
-  const getPoolName = (pool: PoolNode) => {
+  const getPoolName = useCallback((pool: PoolNode) => {
     const name = pool.data?.name;
     return typeof name === "string" && name.trim() ? name : pool.id.slice(0, 6);
-  };
+  }, []);
 
   const handleDropReference = useCallback(
     (targetNodeId: string, screenPosition: XYPosition) => {
@@ -67,7 +84,7 @@ export const NodeLibraryPanel = () => {
     <Panel position="top-right" className="z-50 transition-transform duration-500 translate-x-[calc(100%-12px)] hover:translate-x-0 pr-4 mt-16">
       <Card className="w-64 shadow-xl pointer-events-auto">
         <CardContent className="p-0">
-          <Collapsible className="p-2" defaultOpen={false}>
+          <Collapsible className="p-2" open={isOpen} onOpenChange={setIsOpen}>
             <CollapsibleTrigger asChild>
               <Button variant="ghost" className="w-full flex-col h-auto py-2 items-start text-left">
                 <div className="flex w-full items-center justify-between">
@@ -87,7 +104,7 @@ export const NodeLibraryPanel = () => {
                   </div>
                 ) : (
                   pools.map((pool) => {
-                    const poolName = getPoolName(pool);
+                    const poolName = pool.name;
                     return (
                       <DraggableNode
                         key={pool.id}

@@ -1,16 +1,19 @@
-import './otel';
+import { shutdownOtel } from './otel';
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { ValidationPipe } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { PinoLoggerService } from './logger/pino-logger.service';
+import compression = require('compression');
 import { json, urlencoded } from 'express';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
     logger: new PinoLoggerService(),
   });
+  app.enableShutdownHooks();
+  app.use(compression());
   app.enableCors({
     origin: process.env.NODE_ENV === 'production' ? process.env.FRONTEND_URL || 'http://localhost:3000' : 'http://localhost:3000',
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
@@ -39,5 +42,13 @@ async function bootstrap() {
   await app.listen(port);
   console.log(`NestJS Backend Server is running on: http://localhost:${port}`);
   console.log(`Swagger documentation is available at: http://localhost:${port}/api/docs`);
+
+  const handleSignal = async () => {
+    await app.close();
+    await shutdownOtel();
+    process.exit(0);
+  };
+  process.once('SIGTERM', () => void handleSignal());
+  process.once('SIGINT', () => void handleSignal());
 }
 bootstrap();

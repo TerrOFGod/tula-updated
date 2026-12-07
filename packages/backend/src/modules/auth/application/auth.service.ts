@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { Injectable, UnauthorizedException, ConflictException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { UsersService } from '../../users/application/users.service';
 import { PasswordHasherService } from '../infrastructure/password-hasher.service';
@@ -12,6 +12,10 @@ export class AuthService {
   ) {}
 
   async register(email: string, pass: string, name?: string) {
+    const exists = await this.usersService.existsByEmail(email);
+    if (exists) {
+      throw new ConflictException('User with this email already exists');
+    }
     const hashedPassword = await this.passwordHasher.hash(pass);
     const user = await this.usersService.create(email, hashedPassword, name);
     const payload = { username: user.email, sub: user.id };

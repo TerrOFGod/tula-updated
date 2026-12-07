@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Graph } from '../../../database/entities/graph.entity';
@@ -36,6 +36,17 @@ export class GraphRepository {
     return this.graphRepo.findOne({
       where: { id, user: { id: userId } },
       relations: { nodes: true, edges: true },
+      relationLoadStrategy: 'query',
+    });
+  }
+
+  async existsForUser(id: string, userId: string): Promise<boolean> {
+    return this.graphRepo.existsBy({ id, user: { id: userId } });
+  }
+
+  async findOneMeta(id: string, userId: string): Promise<Graph | null> {
+    return this.graphRepo.findOne({
+      where: { id, user: { id: userId } },
     });
   }
 
@@ -43,99 +54,130 @@ export class GraphRepository {
     return this.graphRepo.save(graph);
   }
 
+  async deleteForUser(id: string, userId: string): Promise<boolean> {
+    const res = await this.graphRepo.delete({ id, user: { id: userId } });
+    return (res.affected ?? 0) > 0;
+  }
+
   async updateGraphElements(id: string, nodesData: GraphNodeDto[], edgesData: GraphEdgeDto[], parametersData?: any[], abstractionsData?: any[]) {
-    // Fetch existing nodes and edges for this graph
-    const existingNodes = await this.nodeRepo.find({ where: { graph: { id } } });
-    const existingEdges = await this.edgeRepo.find({ where: { graph: { id } } });
+    await this.graphRepo.manager.transaction(async (manager) => {
+      const [existingNodes, existingEdges] = await Promise.all([
+        manager.find(SimNodeEntity, { where: { graph: { id } } }),
+        manager.find(SimEdgeEntity, { where: { graph: { id } } }),
+      ]);
 
-    // Identify nodes to delete, update, and create
-    const newNodeIds = new Set(nodesData.map(n => n.id));
-    const nodesToDelete = existingNodes.filter(n => !newNodeIds.has(n.nodeId));
-    const nodesToUpdate = existingNodes.filter(n => newNodeIds.has(n.nodeId));
-    const existingNodeIds = new Set(existingNodes.map(n => n.nodeId));
-    const nodesToCreate = nodesData.filter(n => !existingNodeIds.has(n.id));
+      const inputNodeMap = new Map<string, GraphNodeDto>();
+      for (let i = 0; i < nodesData.length; i++) {
+        inputNodeMap.set(nodesData[i].id, nodesData[i]);
+      }
+      const existingNodeIds = new Set<string>();
+      const nodeIdsToDelete: string[] = [];
+      const dirtyNodes: SimNodeEntity[] = [];
 
-    // Identify edges to delete, update, and create
-    const newEdgeIds = new Set(edgesData.map(e => e.id));
-    const edgesToDelete = existingEdges.filter(e => !newEdgeIds.has(e.edgeId));
-    const edgesToUpdate = existingEdges.filter(e => newEdgeIds.has(e.edgeId));
-    const existingEdgeIds = new Set(existingEdges.map(e => e.edgeId));
-    const edgesToCreate = edgesData.filter(e => !existingEdgeIds.has(e.id));
-
-    // Perform deletions
-    if (nodesToDelete.length > 0) {
-      await this.nodeRepo.remove(nodesToDelete);
-    }
-    if (edgesToDelete.length > 0) {
-      await this.edgeRepo.remove(edgesToDelete);
-    }
-
-    // Perform updates
-    for (const dbNode of nodesToUpdate) {
-      const inputNode = nodesData.find(n => n.id === dbNode.nodeId);
-      if (inputNode) {
-        dbNode.type = inputNode.type;
-        const nodeData = inputNode.data || {};
-        if (inputNode.position) {
-          nodeData.position = inputNode.position;
+      for (let i = 0; i < existingNodes.length; i++) {
+        const dbNode = existingNodes[i];
+        existingNodeIds.add(dbNode.nodeId);
+        const inputNode = inputNodeMap.get(dbNode.nodeId);
+        if (!inputNode) {
+          nodeIdsToDelete.push(dbNode.id);
+        } else {
+          const nextData = inputNode.position
+            ? { ...(inputNode.data || {}), position: inputNode.position }
+            : (inputNode.data || {});
+          if (
+            dbNode.type !== inputNode.type ||
+            JSON.stringify(dbNode.data) !== JSON.stringify(nextData)
+          ) {
+            dbNode.type = inputNode.type;
+            dbNode.data = nextData;
+            dirtyNodes.push(dbNode);
+          }
         }
-        dbNode.data = nodeData;
       }
-    }
-    if (nodesToUpdate.length > 0) {
-      await this.nodeRepo.save(nodesToUpdate);
-    }
 
-    for (const dbEdge of edgesToUpdate) {
-      const inputEdge = edgesData.find(e => e.id === dbEdge.edgeId);
-      if (inputEdge) {
-        dbEdge.sourceNodeId = inputEdge.source;
-        dbEdge.targetNodeId = inputEdge.target;
-        dbEdge.data = inputEdge.data || {};
+      const newDbNodes: Partial<SimNodeEntity>[] = [];
+      for (let i = 0; i < nodesData.length; i++) {
+        const n = nodesData[i];
+        if (!existingNodeIds.has(n.id)) {
+          const nodeData = n.position
+            ? { ...(n.data || {}), position: n.position }
+            : (n.data || {});
+          newDbNodes.push({
+            nodeId: n.id,
+            type: n.type,
+            data: nodeData,
+            graph: { id } as Graph,
+          });
+        }
       }
-    }
-    if (edgesToUpdate.length > 0) {
-      await this.edgeRepo.save(edgesToUpdate);
-    }
 
-    // Perform creations
-    const newDbNodes = nodesToCreate.map(n => {
-      const nodeData = n.data || {};
-      if (n.position) {
-        nodeData.position = n.position;
+      const inputEdgeMap = new Map<string, GraphEdgeDto>();
+      for (let i = 0; i < edgesData.length; i++) {
+        inputEdgeMap.set(edgesData[i].id, edgesData[i]);
       }
-      return this.nodeRepo.create({
-        nodeId: n.id,
-        type: n.type,
-        data: nodeData,
-        graph: { id },
-      });
-    });
-    if (newDbNodes.length > 0) {
-      await this.nodeRepo.save(newDbNodes);
-    }
+      const existingEdgeIds = new Set<string>();
+      const edgeIdsToDelete: string[] = [];
+      const dirtyEdges: SimEdgeEntity[] = [];
 
-    const newDbEdges = edgesToCreate.map(e => {
-      return this.edgeRepo.create({
-        edgeId: e.id,
-        sourceNodeId: e.source,
-        targetNodeId: e.target,
-        data: e.data || {},
-        graph: { id },
-      });
-    });
-    if (newDbEdges.length > 0) {
-      await this.edgeRepo.save(newDbEdges);
-    }
+      for (let i = 0; i < existingEdges.length; i++) {
+        const dbEdge = existingEdges[i];
+        existingEdgeIds.add(dbEdge.edgeId);
+        const inputEdge = inputEdgeMap.get(dbEdge.edgeId);
+        if (!inputEdge) {
+          edgeIdsToDelete.push(dbEdge.id);
+        } else {
+          const nextData = inputEdge.data || {};
+          if (
+            dbEdge.sourceNodeId !== inputEdge.source ||
+            dbEdge.targetNodeId !== inputEdge.target ||
+            JSON.stringify(dbEdge.data) !== JSON.stringify(nextData)
+          ) {
+            dbEdge.sourceNodeId = inputEdge.source;
+            dbEdge.targetNodeId = inputEdge.target;
+            dbEdge.data = nextData;
+            dirtyEdges.push(dbEdge);
+          }
+        }
+      }
 
-    if (parametersData !== undefined || abstractionsData !== undefined) {
+      const newDbEdges: Partial<SimEdgeEntity>[] = [];
+      for (let i = 0; i < edgesData.length; i++) {
+        const e = edgesData[i];
+        if (!existingEdgeIds.has(e.id)) {
+          newDbEdges.push({
+            edgeId: e.id,
+            sourceNodeId: e.source,
+            targetNodeId: e.target,
+            data: e.data || {},
+            graph: { id } as Graph,
+          });
+        }
+      }
+
+      if (nodeIdsToDelete.length > 0) {
+        await manager.delete(SimNodeEntity, nodeIdsToDelete);
+      }
+      if (edgeIdsToDelete.length > 0) {
+        await manager.delete(SimEdgeEntity, edgeIdsToDelete);
+      }
+      if (dirtyNodes.length > 0) {
+        await manager.save(SimNodeEntity, dirtyNodes);
+      }
+      if (dirtyEdges.length > 0) {
+        await manager.save(SimEdgeEntity, dirtyEdges);
+      }
+      if (newDbNodes.length > 0) {
+        await manager.insert(SimNodeEntity, newDbNodes);
+      }
+      if (newDbEdges.length > 0) {
+        await manager.insert(SimEdgeEntity, newDbEdges);
+      }
+
       const updateData: any = { updatedAt: new Date() };
       if (parametersData !== undefined) updateData.parameters = parametersData;
       if (abstractionsData !== undefined) updateData.abstractions = abstractionsData;
-      await this.graphRepo.update(id, updateData);
-    } else {
-      await this.graphRepo.update(id, { updatedAt: new Date() });
-    }
+      await manager.update(Graph, id, updateData);
+    });
   }
 
   async removeGraph(graph: Graph): Promise<void> {

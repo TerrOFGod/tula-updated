@@ -15,11 +15,11 @@ interface SpecNodeViewProps {
 }
 
 export const SpecNodeView: React.FC<SpecNodeViewProps> = ({ node, selected }) => {
-  const { updateNodesData, getNodes, abstractions } = useStore();
   const struct = node.data.struct as StructType;
-
   const templateId = node.data?.templateId as string | undefined;
-  const abstraction = templateId ? abstractions.find(a => a.id === templateId) : undefined;
+  const abstraction = useStore((s) =>
+    templateId ? s.abstractions.find((a) => a.id === templateId) : undefined
+  );
 
   // Determine if this node type can be expanded (has internal nodes)
   const isExpandable = [StructType.Entity, StructType.State, StructType.Event, StructType.Rule].includes(struct);
@@ -28,7 +28,8 @@ export const SpecNodeView: React.FC<SpecNodeViewProps> = ({ node, selected }) =>
   const handleExpandCollapse = () => {
     if (!isExpandable) return;
     const newExpanded = !isExpanded;
-    
+
+    const { getNodes, updateNodesData } = useStore.getState();
     const allNodes = getNodes();
     const updates: Array<{ nodeId: string; newData: Record<string, unknown> }> = [
       { nodeId: node.id, newData: { expanded: newExpanded } }

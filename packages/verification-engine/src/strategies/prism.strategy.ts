@@ -1,4 +1,4 @@
-import { Node, Edge } from "@xyflow/react";
+import type { Node, Edge } from "@xyflow/react";
 import { VerificationStrategy } from "./types";
 import { transpileToPRISM } from "../transpilers/prism";
 import { simulateSafetyProperty } from "./utils";

@@ -1,10 +1,15 @@
 import { Node, Edge } from "@xyflow/react";
 
 export function recalculateEdgesOptimalHandles(nodes: Node[], edges: Edge[]): Edge[] {
+  if (edges.length === 0 || nodes.length === 0) return edges;
+  const nodeMap = new Map<string, Node>();
+  for (let i = 0; i < nodes.length; i++) {
+    nodeMap.set(nodes[i].id, nodes[i]);
+  }
   let edgesUpdated = false;
   const newEdges = edges.map(edge => {
-    const sourceNode = nodes.find(n => n.id === edge.source);
-    const targetNode = nodes.find(n => n.id === edge.target);
+    const sourceNode = nodeMap.get(edge.source);
+    const targetNode = nodeMap.get(edge.target);
     
     if (sourceNode && targetNode) {
       const dx = (targetNode.position.x) - (sourceNode.position.x);

@@ -16,9 +16,14 @@ import { ScrollArea } from '@/shared/ui/scroll-area';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card';
 
+import dynamic from "next/dynamic";
 import { NodeDetailsAnalytics } from "./components/node-details-analytics";
-import { NodeDetailsForm } from "./components/node-details-form";
 import { useNodeDetailsPanel } from "./hooks/use-node-details-panel";
+
+const NodeDetailsForm = dynamic(
+  () => import("./components/node-details-form").then((m) => m.NodeDetailsForm),
+  { ssr: false }
+);
 
 const EXIT_ANIMATION_DURATION = 180;
 

@@ -4,6 +4,7 @@ import { Parameter } from "@tula/shared-types";
 export interface ParameterSlice {
   parameters: Parameter[];
   addParameter: (param: Parameter) => void;
+  addParameters: (params: Parameter[]) => void;
   updateParameter: (id: string, updates: Partial<Parameter>) => void;
   removeParameter: (id: string) => void;
   showParamNames: boolean;
@@ -19,6 +20,13 @@ export const createParameterSlice: StateCreator<ParameterSlice> = (set) => ({
     set((state) => ({
       parameters: [...state.parameters, param],
     })),
+
+  addParameters: (params) => {
+    if (params.length === 0) return;
+    set((state) => ({
+      parameters: [...state.parameters, ...params],
+    }));
+  },
 
   updateParameter: (id, updates) =>
     set((state) => ({

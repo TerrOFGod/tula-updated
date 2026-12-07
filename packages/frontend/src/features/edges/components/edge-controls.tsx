@@ -27,9 +27,6 @@ const EdgeControlPoint: React.FC<EdgeControlPointProps> = ({
 
   const handleMouseMove = (event: React.MouseEvent) => {
     if (active === -1) return;
-    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-    // Координаты должны передаваться извне – упростим: пусть onDragMove сам получает позицию
-    // Для простоты передадим event.clientX/clientY
     onDragMove(index, event.clientX, event.clientY);
   };
 

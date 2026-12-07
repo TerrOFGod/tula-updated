@@ -1,4 +1,4 @@
-import { Node, Edge } from "@xyflow/react";
+import type { Node, Edge } from "@xyflow/react";
 import { VerificationStrategy } from "./types";
 import { transpileToSMV } from "../transpilers/smv";
 import { simulateSafetyProperty } from "./utils";

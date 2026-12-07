@@ -1,21 +1,19 @@
 import { useEffect } from 'react';
 import { useReactFlow } from '@xyflow/react';
 import { useStore } from '@/state/store/store';
-import { useShallow } from 'zustand/react/shallow';
 
 export const useParentBoundingBox = (parentId: string, enabled: boolean, padding = 20) => {
   const updateNodeData = useStore((state) => state.updateNodeData);
   const { getNode } = useReactFlow();
 
   // Trigger effect when any child of this parent moves or resizes
-  const childrenDeps = useStore(
-    useShallow((state) => 
-      state.nodes
-        .filter((n) => n.parentId === parentId)
-        .map((n) => `${n.id}-${n.position.x}-${n.position.y}-${n.measured?.width}-${n.measured?.height}`)
-        .join(',')
-    )
-  );
+  const childrenDeps = useStore((state) => {
+    if (!enabled) return '';
+    return state.nodes
+      .filter((n) => n.parentId === parentId)
+      .map((n) => `${n.id}-${n.position.x}-${n.position.y}-${n.measured?.width}-${n.measured?.height}`)
+      .join(',');
+  });
 
   useEffect(() => {
     if (!enabled) return;

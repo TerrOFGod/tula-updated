@@ -3,16 +3,21 @@
   "version": "0.1.0",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
   "scripts": {
-    "build": "tsc"
+    "build": "tsc",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@tula/shared-types": "workspace:*",
     "@tula/shared-utils": "workspace:*",
-    "@xyflow/react": "^12.4.2",
     "peggy": "^4.0.2"
   },
   "devDependencies": {
+    "@xyflow/react": "^12.4.2",
     "typescript": "^5.7.2"
   }
 }

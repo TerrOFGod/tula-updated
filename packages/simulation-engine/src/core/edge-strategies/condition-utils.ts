@@ -3,7 +3,8 @@ import { NodeBehaviorEngineContext } from "../../tree/strategies/node-behavior.i
 import { resolveParameterValue } from "./parameter-resolver";
 import { Parameter } from "@tula/shared-types";
 
-const compiledExpressionsCache: Record<string, { compiled: any; words: string[]; mathExpr: string }> = {};
+const RESERVED_WORDS = new Set(['and', 'or', 'true', 'false', 'mod', 'not', 'in']);
+const compiledExpressionsCache = new Map<string, { compiled: any; words: string[]; wordSet: Set<string>; mathExpr: string }>();
 
 /**
  * Checks whether the condition on the edge is satisfied for the given value.
@@ -25,80 +26,101 @@ export function evaluateEdgeCondition(
   let operator = (edge.data?.conditionOperator as string | undefined) ?? '==';
 
   const parameters = context?.parameters || [];
-  
-  // Helper to get pool value for bound parameters
-  const getPoolVal = (poolId: string) => {
-    if (context && 'getNode' in context && context.getNode) {
-      const node = context.getNode(poolId);
-      if (node && (node.type === "referenceNode" || (node.data as any)?.type === "referenceNode")) {
-        const targetId = node.data?.targetNodeId;
-        if (targetId && typeof targetId === "string") {
-          const state = context.getNodeState(targetId);
-          return state && state.type === 'pool' ? state.value : 0;
+  let getPoolValFn: ((poolId: string) => number) | undefined;
+  const getGetPoolVal = () => {
+    if (!getPoolValFn) {
+      getPoolValFn = (poolId: string) => {
+        if (context && 'getNode' in context && context.getNode) {
+          const node = context.getNode(poolId);
+          if (node && (node.type === "referenceNode" || (node.data as any)?.type === "referenceNode")) {
+            const targetId = node.data?.targetNodeId;
+            if (targetId && typeof targetId === "string") {
+              const state = context.getNodeState(targetId);
+              return state && state.type === 'pool' ? state.value : 0;
+            }
+          }
         }
-      }
+        const state = context?.getNodeState(poolId);
+        return state && state.type === 'pool' ? state.value : 0;
+      };
     }
-    const state = context?.getNodeState(poolId);
-    return state && state.type === 'pool' ? state.value : 0;
+    return getPoolValFn;
   };
 
   // Check if the condition value matches a parameter entirely (for simple operators)
-  const paramVal = resolveParameterValue(conditionVal, parameters, getPoolVal);
+  const paramVal = parameters.length > 0
+    ? resolveParameterValue(conditionVal, parameters, getGetPoolVal())
+    : undefined;
 
   // If complex expression (has && or variables), parse it
   if (conditionVal.includes('&&') || /[a-zA-Z_]/.test(conditionVal) && paramVal === undefined) {
     try {
-      const scope: Record<string, number> = {};
-      
-      // Populate scope with parameters
-      for (const p of parameters) {
-         const pVal = resolveParameterValue(p.id, parameters, getPoolVal);
-         if (pVal !== undefined) scope[p.name] = pVal;
+      let cached = compiledExpressionsCache.get(conditionVal);
+      if (!cached) {
+        const words = conditionVal.match(/[a-zA-Z_][a-zA-Z0-9_]*/g) || [];
+        const wordSet = new Set<string>();
+        const filteredWords: string[] = [];
+        for (let i = 0; i < words.length; i++) {
+          const w = words[i];
+          if (!RESERVED_WORDS.has(w) && !wordSet.has(w)) {
+            wordSet.add(w);
+            filteredWords.push(w);
+          }
+        }
+
+        let jsExpr = conditionVal
+          .replace(/\band\b/gi, '&&')
+          .replace(/\bor\b/gi, '||')
+          .replace(/\bmod\b/gi, '%')
+          .replace(/\bnot\b/gi, '!');
+
+        for (const w of filteredWords) {
+          const regex = new RegExp(`\\b${w}\\b`, 'g');
+          jsExpr = jsExpr.replace(regex, `scope["${w}"]`);
+        }
+
+        const compiledFn = new Function('scope', `return !!(${jsExpr});`);
+
+        cached = {
+          compiled: compiledFn,
+          words: filteredWords,
+          wordSet,
+          mathExpr: jsExpr
+        };
+        compiledExpressionsCache.set(conditionVal, cached);
       }
 
-      let cached = compiledExpressionsCache[conditionVal];
-      if (!cached) {
-         const words = conditionVal.match(/[a-zA-Z_][a-zA-Z0-9_]*/g) || [];
-         const filteredWords = Array.from(new Set(words.filter(w => !['and', 'or', 'true', 'false', 'mod', 'not', 'in'].includes(w))));
-         
-         let jsExpr = conditionVal
-            .replace(/\band\b/gi, '&&')
-            .replace(/\bor\b/gi, '||')
-            .replace(/\bmod\b/gi, '%')
-            .replace(/\bnot\b/gi, '!');
-            
-         for (const w of filteredWords) {
-             const regex = new RegExp(`\\b${w}\\b`, 'g');
-             jsExpr = jsExpr.replace(regex, `scope["${w}"]`);
-         }
-            
-         const compiledFn = new Function('scope', `return !!(${jsExpr});`);
-         
-         cached = {
-             compiled: compiledFn,
-             words: filteredWords,
-             mathExpr: jsExpr
-         };
-         compiledExpressionsCache[conditionVal] = cached;
+      const scope: Record<string, number> = {};
+
+      // Populate scope only for parameters referenced in the expression
+      if (parameters.length > 0) {
+        const getPoolVal = getGetPoolVal();
+        for (let i = 0; i < parameters.length; i++) {
+          const p = parameters[i];
+          if (cached.wordSet.has(p.name)) {
+            const pVal = resolveParameterValue(p.id, parameters, getPoolVal);
+            if (pVal !== undefined) scope[p.name] = pVal;
+          }
+        }
       }
 
       for (const word of cached.words) {
-         if (scope[word] === undefined) {
-            let found = false;
-            if (context && 'getNodesByName' in context) {
-               const nodes = context.getNodesByName(word);
-               if (nodes.length > 0) {
-                 const state = nodes[0].state;
-                 if (state?.type === 'pool') {
-                   scope[word] = state.value;
-                   found = true;
-                 }
-               }
+        if (scope[word] === undefined) {
+          let found = false;
+          if (context && 'getNodesByName' in context) {
+            const nodes = context.getNodesByName(word);
+            if (nodes.length > 0) {
+              const state = nodes[0].state;
+              if (state?.type === 'pool') {
+                scope[word] = state.value;
+                found = true;
+              }
             }
-            if (!found) {
-               scope[word] = typeof value === 'number' ? value : parseFloat(String(value)) || 0;
-            }
-         }
+          }
+          if (!found) {
+            scope[word] = typeof value === 'number' ? value : parseFloat(String(value)) || 0;
+          }
+        }
       }
 
       const result = cached.compiled(scope);

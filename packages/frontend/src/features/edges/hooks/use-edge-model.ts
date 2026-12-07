@@ -5,10 +5,12 @@ import { buildEdgePoints, buildEdgeSegments, getEdgeCenter, getEdgeStyle } from 
 import { EdgeBlock, EdgeSubtype } from '@tula/shared-types';
 import { useStore } from '@/state/store/store';
 
+const EMPTY_HANDLERS: NonNullable<PositionableEdgeData['positionHandlers']> = [];
+
 export const useEdgeModel = (props: EdgeProps, isActiveTransfer: boolean) => {
   const data = props.data as PositionableEdgeData | undefined;
   const type = data?.type ?? 'bezier';
-  const handlers = data?.positionHandlers ?? [];
+  const handlers = data?.positionHandlers ?? EMPTY_HANDLERS;
   const edgeBlock = (data?.edgeBlock ?? EdgeBlock.Resource) as EdgeBlock;
   const edgeSubtype = (data?.edgeSubtype ?? EdgeSubtype.Default) as EdgeSubtype;
   const toBeDeleted = data?.toBeDeleted ?? false;

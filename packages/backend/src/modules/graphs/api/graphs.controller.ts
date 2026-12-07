@@ -38,7 +38,6 @@ export class GraphsController {
   @Put(':id')
   @ApiOperation({ summary: 'Update graph nodes and edges (Auto-save)' })
   update(@Request() req, @Param('id') id: string, @Body() body: UpdateGraphDto) {
-    console.log('UpdateGraphDto body:', JSON.stringify(body, null, 2));
     return this.graphsService.update(id, req.user.id, body.nodes, body.edges, body.parameters, body.abstractions);
   }
 

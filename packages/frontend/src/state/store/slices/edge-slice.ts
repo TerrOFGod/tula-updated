@@ -21,6 +21,7 @@ export interface EdgeSlice {
   onReconnect: (oldEdge: Edge, newConnection: Connection) => void;
   onEdgesChange: OnEdgesChange;
   addEdge: (edge: Edge) => void;
+  addEdges: (edges: Edge[]) => void;
   removeEdgesById: (ids: string[]) => void;
   setResolvedEdgeValues: (values: Record<string, number>) => void;
 }
@@ -125,6 +126,13 @@ export const createEdgeSlice: StateCreator<EdgeSlice> = (set, get) => ({
     set((state) => ({
       edges: [...state.edges, edge],
     })),
+
+  addEdges: (newEdges: Edge[]) => {
+    if (newEdges.length === 0) return;
+    set((state) => ({
+      edges: [...state.edges, ...newEdges],
+    }));
+  },
 
   removeEdgesById: (ids: string[]) =>
     set((state) => ({

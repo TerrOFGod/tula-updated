@@ -1,5 +1,5 @@
 import { Panel } from "@xyflow/react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useStore } from "@/state/store/store";
 import {
   Collapsible,
@@ -19,6 +19,7 @@ import { Switch } from "@/shared/ui/switch";
 import { Label } from "@/shared/ui/label";
 
 export const ParametersPanel = () => {
+  const [isOpen, setIsOpen] = useState(false);
   const parameters = useStore((state) => state.parameters);
   const addParameter = useStore((state) => state.addParameter);
   const updateParameter = useStore((state) => state.updateParameter);
@@ -26,11 +27,26 @@ export const ParametersPanel = () => {
   const showParamNames = useStore((state) => state.showParamNames);
   const setShowParamNames = useStore((state) => state.setShowParamNames);
 
-  // To allow binding, we need to list all available pools
-  const nodes = useStore((state) => state.nodes);
-  const pools = nodes.filter(
-    (n) => (n.type === "poolNode" || (n.data as any)?.struct === "pool" || n.type === "referenceNode") && !n.data?.hidden
-  );
+  // To allow binding, list available pools only when panel is open
+  const poolsKey = useStore((state) => {
+    if (!isOpen) return "";
+    const parts: string[] = [];
+    for (let i = 0; i < state.nodes.length; i++) {
+      const n = state.nodes[i];
+      if ((n.type === "poolNode" || (n.data as any)?.struct === "pool" || n.type === "referenceNode") && !n.data?.hidden) {
+        const name = (n.data as any)?.name || n.id.slice(0, 6);
+        parts.push(`${n.id}:${name}`);
+      }
+    }
+    return parts.join("\0");
+  });
+  const pools = useMemo(() => {
+    if (!poolsKey) return [];
+    return poolsKey.split("\0").map((entry) => {
+      const sep = entry.indexOf(":");
+      return { id: entry.slice(0, sep), name: entry.slice(sep + 1) };
+    });
+  }, [poolsKey]);
 
   const [openDropdowns, setOpenDropdowns] = useState(0);
 
@@ -49,7 +65,7 @@ export const ParametersPanel = () => {
     <Panel position="bottom-right" className={cn("z-50 transition-transform duration-500 pr-4 mb-2", openDropdowns === 0 && "translate-x-[calc(100%-12px)] hover:translate-x-0")}>
       <Card className="w-80 shadow-xl pointer-events-auto">
         <CardContent className="p-0">
-          <Collapsible className="p-2" defaultOpen={false}>
+          <Collapsible className="p-2" open={isOpen} onOpenChange={setIsOpen}>
             <CollapsibleTrigger asChild>
               <Button variant="ghost" className="w-full flex-col h-auto py-2 items-start text-left">
                 <div className="flex w-full items-center justify-between">
@@ -142,7 +158,7 @@ export const ParametersPanel = () => {
                               <SelectContent>
                                 {pools.map(pool => (
                                   <SelectItem key={pool.id} value={pool.id}>
-                                    {(pool.data as any)?.name || pool.id.slice(0, 6)}
+                                    {pool.name}
                                   </SelectItem>
                                 ))}
                               </SelectContent>

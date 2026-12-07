@@ -11,6 +11,8 @@ export interface ReachabilityReport {
 /**
  * Performs reachability diagnostics on a scenario graph.
  */
+const ENDING_KEYWORD_RE = /end|finish|win|lose|fail/i;
+
 export function analyzeReachability(
   graph: ScenarioGraph,
   entryStateName = "Start"
@@ -32,65 +34,52 @@ export function analyzeReachability(
   // 1. BFS to find all reachable states
   const queue: string[] = [startState];
   const visited = new Set<string>([startState]);
+  let head = 0;
 
-  while (queue.length > 0) {
-    const current = queue.shift()!;
+  while (head < queue.length) {
+    const current = queue[head++];
     reachableStates.push(current);
 
     const choices = graph[current] || [];
-    for (const choice of choices) {
-      if (!visited.has(choice.target) && graph[choice.target]) {
-        visited.add(choice.target);
-        queue.push(choice.target);
+    for (let i = 0; i < choices.length; i++) {
+      const target = choices[i].target;
+      if (!visited.has(target) && graph[target]) {
+        visited.add(target);
+        queue.push(target);
       }
     }
   }
 
-  // 2. Identify unreachable states
-  allStates.forEach((state) => {
+  // 2 & 3. Identify unreachable states and traps in a single pass
+  for (let i = 0; i < allStates.length; i++) {
+    const state = allStates[i];
     if (!visited.has(state)) {
       unreachableStates.push(state);
     }
-  });
-
-  // 3. Identify traps (states with no choices / outgoing targets)
-  allStates.forEach((state) => {
     const choices = graph[state] || [];
-    if (choices.length === 0) {
-      // If it is reachable and has no choices, it's an ending node (or a trap)
-      // We flag it if its name doesn't contain end/finish/failed/win/lose keywords
-      const lower = state.toLowerCase();
-      const isEndingKeyword =
-        lower.includes("end") ||
-        lower.includes("finish") ||
-        lower.includes("win") ||
-        lower.includes("lose") ||
-        lower.includes("fail");
-      
-      if (!isEndingKeyword) {
-        traps.push(state);
-      }
+    if (choices.length === 0 && !ENDING_KEYWORD_RE.test(state)) {
+      traps.push(state);
     }
-  });
+  }
 
   // 4. Identify deadlocks (escapeless cycles) using SCC analysis on reachable states
   const reachableAdj: Record<string, string[]> = {};
-  for (const state of reachableStates) {
+  for (let i = 0; i < reachableStates.length; i++) {
+    const state = reachableStates[i];
     reachableAdj[state] = (graph[state] || []).map((choice) => choice.target);
   }
 
   const sccs = findSCCs(reachableAdj);
-  for (const scc of sccs) {
-    // Check if scc is a cycle (size > 1 OR size 1 with self loop)
-    const isCycle = scc.length > 1 || (scc.length === 1 && (reachableAdj[scc[0]] || []).includes(scc[0]));
-    if (!isCycle) continue;
+  for (let i = 0; i < sccs.length; i++) {
+    const scc = sccs[i];
+    const sccSet = new Set(scc);
 
     // Check if there is any transition to a state outside the SCC
     let hasExit = false;
-    for (const node of scc) {
-      const targets = reachableAdj[node] || [];
-      for (const target of targets) {
-        if (!scc.includes(target)) {
+    for (let j = 0; j < scc.length; j++) {
+      const targets = reachableAdj[scc[j]] || [];
+      for (let k = 0; k < targets.length; k++) {
+        if (!sccSet.has(targets[k])) {
           hasExit = true;
           break;
         }

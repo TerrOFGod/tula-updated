@@ -1,5 +1,5 @@
 import { TreeBasedEngine } from '../tree/tree-engine';
-import { SimNode, SimEdge, TransferTreeNode, NodeState } from './types';
+import { SimNode, SimEdge } from './types';
 import { getNodeType } from '../utils';
 
 export interface EndProbability {
@@ -14,15 +14,6 @@ export interface SimTraceResult {
   accuracyData: { N: number; correctRuns: number }[];
   scalabilityData: { V: number; SimTrace: number }[];
   firstTraceExample?: any;
-}
-
-function extractEdgesFromTree(tree: TransferTreeNode): string[] {
-  const edges: string[] = [];
-  if (tree.edgeId) edges.push(tree.edgeId);
-  for (const child of tree.children) {
-    edges.push(...extractEdgesFromTree(child));
-  }
-  return edges;
 }
 
 export class SimTraceAnalyzer {
@@ -49,9 +40,12 @@ export class SimTraceAnalyzer {
 
     const startTime = performance.now();
     let firstTraceExample: { steps: { time: number }[] } | null = null;
+    const engine = new TreeBasedEngine(this.nodes, this.edges, { recordEvents: false });
 
     for (let run = 1; run <= N; run++) {
-      const engine = new TreeBasedEngine(this.nodes, this.edges);
+      if (run > 1) {
+        engine.reset();
+      }
       
       const runEdges = new Set<string>();
       const runNodes = new Set<string>();
@@ -148,7 +142,12 @@ export class SimTraceAnalyzer {
     });
 
     // Normalize frequencies relative to the most traversed path
-    const maxFreq = Math.max(...Object.values(frequencies), 1);
+    let maxFreq = 1;
+    for (const nId in frequencies) {
+      if (frequencies[nId] > maxFreq) {
+        maxFreq = frequencies[nId];
+      }
+    }
     for (const nId in frequencies) {
       frequencies[nId] = frequencies[nId] / maxFreq;
     }

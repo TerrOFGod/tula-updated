@@ -10,7 +10,7 @@ import {
 import { Server, Socket } from 'socket.io';
 import { SimulationService } from '../application/simulation.service';
 import { SimNode, SimEdge } from '@tula/simulation-engine';
-import { Logger } from '@nestjs/common';
+import { Logger, OnModuleDestroy } from '@nestjs/common';
 
 @WebSocketGateway({
   cors: {
@@ -18,9 +18,9 @@ import { Logger } from '@nestjs/common';
   },
   namespace: 'simulation',
 })
-export class SimulationGateway implements OnGatewayConnection, OnGatewayDisconnect {
+export class SimulationGateway implements OnGatewayConnection, OnGatewayDisconnect, OnModuleDestroy {
   private readonly logger = new Logger(SimulationGateway.name);
-  private activeStreams = new Map<string, { intervalId: NodeJS.Timeout; nodes: SimNode[]; edges: SimEdge[] }>();
+  private activeStreams = new Map<string, NodeJS.Timeout>();
 
   @WebSocketServer()
   server: Server;
@@ -70,14 +70,19 @@ export class SimulationGateway implements OnGatewayConnection, OnGatewayDisconne
 
         // Update local state for next step
         if (result.statePatches && result.statePatches.length > 0) {
+          const patchMap = new Map<string, Record<string, any>>();
+          for (let i = 0; i < result.statePatches.length; i++) {
+            const p = result.statePatches[i];
+            patchMap.set(p.nodeId, p.data);
+          }
           currentNodes = currentNodes.map((node) => {
-            const patch = result.statePatches.find((p) => p.nodeId === node.id);
-            if (patch) {
+            const patchData = patchMap.get(node.id);
+            if (patchData) {
               return {
                 ...node,
                 data: {
                   ...node.data,
-                  ...patch.data,
+                  ...patchData,
                 },
               };
             }
@@ -92,7 +97,7 @@ export class SimulationGateway implements OnGatewayConnection, OnGatewayDisconne
       }
     }, intervalMs);
 
-    this.activeStreams.set(client.id, { intervalId, nodes, edges });
+    this.activeStreams.set(client.id, intervalId);
   }
 
   @SubscribeMessage('stopStream')
@@ -101,10 +106,17 @@ export class SimulationGateway implements OnGatewayConnection, OnGatewayDisconne
     this.stopStream(client.id);
   }
 
+  onModuleDestroy() {
+    for (const intervalId of this.activeStreams.values()) {
+      clearInterval(intervalId);
+    }
+    this.activeStreams.clear();
+  }
+
   private stopStream(clientId: string) {
-    const stream = this.activeStreams.get(clientId);
-    if (stream) {
-      clearInterval(stream.intervalId);
+    const intervalId = this.activeStreams.get(clientId);
+    if (intervalId) {
+      clearInterval(intervalId);
       this.activeStreams.delete(clientId);
     }
   }

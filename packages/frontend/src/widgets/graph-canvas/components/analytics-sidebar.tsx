@@ -22,7 +22,12 @@ interface ScenarioReport {
   unreachableStates: string[];
   traps: string[];
 }
-import { SimTraceTab } from "@/features/simtrace-analytics/ui/simtrace-tab";
+import dynamic from "next/dynamic";
+import { useShallow } from "zustand/react/shallow";
+const SimTraceTab = dynamic(
+  () => import("@/features/simtrace-analytics/ui/simtrace-tab").then((m) => m.SimTraceTab),
+  { ssr: false }
+);
 import { useStore } from "@/state/store/store";
 import { useLocale } from '@/shared/i18n/locale-context';
 import { authenticatedFetch } from '@/infrastructure/api/api-client';
@@ -131,13 +136,26 @@ export const AnalyticsSidebar: React.FC = () => {
     clearLouvainClustering,
     highlightVerificationPath,
     clearVerificationHighlight,
-    updateNodes,
-    updateNodeData,
     setAutoVerificationResults,
     clearAutoVerificationResults,
     autoVerificationResults,
     parameters,
-  } = useStore();
+  } = useStore(
+    useShallow((s) => ({
+      nodes: s.nodes,
+      edges: s.edges,
+      applyDeadlockHighlight: s.applyDeadlockHighlight,
+      clearDeadlockHighlight: s.clearDeadlockHighlight,
+      applyLouvainClustering: s.applyLouvainClustering,
+      clearLouvainClustering: s.clearLouvainClustering,
+      highlightVerificationPath: s.highlightVerificationPath,
+      clearVerificationHighlight: s.clearVerificationHighlight,
+      setAutoVerificationResults: s.setAutoVerificationResults,
+      clearAutoVerificationResults: s.clearAutoVerificationResults,
+      autoVerificationResults: s.autoVerificationResults,
+      parameters: s.parameters,
+    }))
+  );
 
   const [activeTab, setActiveTab] = useState("deadlocks");
   const simTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -431,12 +449,37 @@ export const AnalyticsSidebar: React.FC = () => {
   const [forecastPool, setForecastPool] = useState("");
   const [showForecast, setShowForecast] = useState(false);
 
-  const runChartSimulation = async () => {
+  const simSignature = useMemo(() => {
+    const nSig = nodes.map((n) => {
+      const d = (n.data ?? {}) as Record<string, unknown>;
+      const {
+        isDeadlocked: _d1,
+        clusterId: _c1,
+        clusterColor: _c2,
+        isVerificationCounterexample: _v1,
+        ...restData
+      } = d;
+      return [n.id, n.type, restData];
+    });
+    const eSig = edges.map((e) => {
+      const d = (e.data ?? {}) as Record<string, unknown>;
+      const {
+        isDeadlocked: _d1,
+        isVerificationCounterexample: _v1,
+        ...restData
+      } = d;
+      return [e.id, e.source, e.target, restData];
+    });
+    return JSON.stringify([nSig, eSig, parameters]);
+  }, [nodes, edges, parameters]);
+
+  const runChartSimulation = async (signal?: AbortSignal) => {
     if (poolNodes.length === 0) return;
     try {
       const res = await authenticatedFetch("/api/simulation/run", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal,
         body: JSON.stringify({
           nodes: toSimNodes(nodes as any),
           edges: toSimEdges(edges as any),
@@ -444,31 +487,36 @@ export const AnalyticsSidebar: React.FC = () => {
           parameters
         }),
       });
+      if (signal?.aborted) return;
       const data = await res.json();
       if (res.ok && data.data) {
         setSimChartData(data.data);
       }
-    } catch (e) {
+    } catch (e: unknown) {
+      if ((e as { name?: string })?.name === "AbortError") return;
       console.error(e);
     }
   };
 
-  // Auto run simulation when pool nodes change (debounced to avoid spamming backend)
+  // Auto run simulation when Forecast tab is active and simulation-relevant graph state changes
   useEffect(() => {
-    if (poolNodes.length > 0) {
-      if (simTimeoutRef.current) {
-        clearTimeout(simTimeoutRef.current);
-      }
-      simTimeoutRef.current = setTimeout(() => {
-        runChartSimulation();
-      }, 250);
+    if (activeTab !== "forecast" || poolNodes.length === 0) {
+      return;
     }
+    const controller = new AbortController();
+    if (simTimeoutRef.current) {
+      clearTimeout(simTimeoutRef.current);
+    }
+    simTimeoutRef.current = setTimeout(() => {
+      runChartSimulation(controller.signal);
+    }, 250);
     return () => {
+      controller.abort();
       if (simTimeoutRef.current) {
         clearTimeout(simTimeoutRef.current);
       }
     };
-  }, [nodes, edges]);
+  }, [activeTab, simSignature]);
 
   // Compute Forecast line using ARIMA
   const finalChartData = useMemo(() => {

@@ -7,18 +7,49 @@ export function clampInt(value: number): number {
 
 export function getNodeType(node: SimNode | undefined): string {
   if (!node) return "";
-  let t = String(node.type ?? "").replace(/Node$/, "").toLowerCase();
-  
+  const rawType = String(node.type ?? "");
+  const stripped = rawType.endsWith("Node") ? rawType.slice(0, -4) : rawType;
+  const t = stripped.toLowerCase();
+
   if (t === "int" || t === "float" || t === "custom") {
-     const struct = String(node.data?.struct ?? "").toLowerCase();
-     if (struct) return struct;
+    const struct = String(node.data?.struct ?? "").toLowerCase();
+    if (struct) return struct;
   }
-  
+
   if (t === "" && node.data?.struct) {
-     return String(node.data.struct).toLowerCase();
+    return String(node.data.struct).toLowerCase();
   }
 
   return t;
+}
+
+const EDITABLE_NODE_TYPES = new Set([
+  "sourceNode",
+  "poolNode",
+  "converterNode",
+  "stateNode",
+  "valueNode",
+  "source",
+  "pool",
+  "converter",
+  "state",
+  "value",
+]);
+
+const EDITABLE_NODE_STRUCTS = new Set([
+  "source",
+  "pool",
+  "converter",
+  "state",
+  "value",
+]);
+
+export interface EdgeResolveIndex {
+  nodeMap?: Map<string, { id: string; type?: string; data?: { struct?: string } }>;
+  incomingEdgesMap?: Map<
+    string,
+    Array<{ id: string; source: string; target: string; data?: { value?: number | string; edgeBlock?: string; edgeSubtype?: string } }>
+  >;
 }
 
 export const isTriggerEdge = (edge: SimEdge): boolean => edge.data?.edgeBlock === EdgeBlock.Trigger;
@@ -39,9 +70,17 @@ export function resolveEdgeValue(
   nodes: Array<{ id: string; type?: string; data?: { struct?: string } }>,
   visited: Set<string> = new Set(),
   cache: Map<string, number> = new Map(),
-  resolveParam?: (paramName: string) => number | undefined
+  resolveParam?: (paramName: string) => number | undefined,
+  index?: EdgeResolveIndex
 ): number {
-  const cacheKey = `${edge.id}:${Array.from(visited).sort().join(",")}`;
+  let cacheKey: string;
+  if (visited.size === 0) {
+    cacheKey = edge.id;
+  } else if (visited.size === 1) {
+    cacheKey = `${edge.id}:${visited.values().next().value}`;
+  } else {
+    cacheKey = `${edge.id}:${Array.from(visited).sort().join(",")}`;
+  }
   if (cache.has(cacheKey)) {
     return cache.get(cacheKey)!;
   }
@@ -49,11 +88,13 @@ export function resolveEdgeValue(
   if (visited.has(edge.id)) return 1;
   visited.add(edge.id);
 
-  const sourceNode = nodes.find((n) => n.id === edge.source);
-  const isSourceNodeEditable = sourceNode && (
-    ["sourceNode", "poolNode", "converterNode", "stateNode", "valueNode", "source", "pool", "converter", "state", "value"].includes(sourceNode.type ?? "") ||
-    ["source", "pool", "converter", "state", "value"].includes(String(sourceNode.data?.struct ?? "").toLowerCase())
-  );
+  const sourceNode = index?.nodeMap
+    ? index.nodeMap.get(edge.source)
+    : nodes.find((n) => n.id === edge.source);
+  const isSourceNodeEditable =
+    sourceNode &&
+    (EDITABLE_NODE_TYPES.has(sourceNode.type ?? "") ||
+      EDITABLE_NODE_STRUCTS.has(String(sourceNode.data?.struct ?? "").toLowerCase()));
 
   if (isSourceNodeEditable && edge.data?.value !== undefined) {
     let val: number | undefined;
@@ -67,7 +108,7 @@ export function resolveEdgeValue(
     } else if (typeof edge.data.value === 'number') {
       val = edge.data.value;
     }
-    
+
     if (val !== undefined && !Number.isNaN(val)) {
       cache.set(cacheKey, val);
       return val;
@@ -75,15 +116,17 @@ export function resolveEdgeValue(
   }
 
   const sourceNodeId = edge.source;
-  const incomingEdges = edges.filter(
-    (e) =>
-      e.target === sourceNodeId &&
-      e.data?.edgeBlock !== EdgeBlock.Trigger &&
-      e.data?.edgeSubtype !== EdgeSubtype.Modifier
-  );
+  const incomingEdges = index?.incomingEdgesMap
+    ? (index.incomingEdgesMap.get(sourceNodeId) ?? [])
+    : edges.filter(
+        (e) =>
+          e.target === sourceNodeId &&
+          e.data?.edgeBlock !== EdgeBlock.Trigger &&
+          e.data?.edgeSubtype !== EdgeSubtype.Modifier
+      );
 
   for (const incEdge of incomingEdges) {
-    const val = resolveEdgeValue(incEdge, edges, nodes, visited, cache);
+    const val = resolveEdgeValue(incEdge, edges, nodes, visited, cache, undefined, index);
     if (val > 0) {
       cache.set(cacheKey, val);
       return val;
@@ -92,4 +135,46 @@ export function resolveEdgeValue(
 
   cache.set(cacheKey, 1);
   return 1;
+}
+
+export function buildEdgeResolveIndex<
+  TEdge extends { id: string; source: string; target: string; data?: { value?: number | string; edgeBlock?: string; edgeSubtype?: string } },
+  TNode extends { id: string; type?: string; data?: { struct?: string } },
+>(edges: TEdge[], nodes: TNode[]): EdgeResolveIndex {
+  const nodeMap = new Map<string, TNode>();
+  for (let i = 0; i < nodes.length; i++) {
+    nodeMap.set(nodes[i].id, nodes[i]);
+  }
+  const incomingEdgesMap = new Map<string, TEdge[]>();
+  for (let i = 0; i < edges.length; i++) {
+    const e = edges[i];
+    if (e.data?.edgeBlock === EdgeBlock.Trigger || e.data?.edgeSubtype === EdgeSubtype.Modifier) {
+      continue;
+    }
+    let list = incomingEdgesMap.get(e.target);
+    if (!list) {
+      list = [];
+      incomingEdgesMap.set(e.target, list);
+    }
+    list.push(e);
+  }
+  return { nodeMap, incomingEdgesMap };
+}
+
+export function resolveAllEdgeValues<
+  TEdge extends { id: string; source: string; target: string; data?: { value?: number | string; edgeBlock?: string; edgeSubtype?: string } },
+  TNode extends { id: string; type?: string; data?: { struct?: string } },
+>(
+  edges: TEdge[],
+  nodes: TNode[],
+  resolveParam?: (paramName: string) => number | undefined
+): Map<string, number> {
+  const index = buildEdgeResolveIndex(edges, nodes);
+  const cache = new Map<string, number>();
+  const result = new Map<string, number>();
+  for (let i = 0; i < edges.length; i++) {
+    const edge = edges[i];
+    result.set(edge.id, resolveEdgeValue(edge, edges, nodes, new Set(), cache, resolveParam, index));
+  }
+  return result;
 }

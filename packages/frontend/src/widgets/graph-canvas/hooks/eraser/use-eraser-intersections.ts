@@ -8,6 +8,7 @@ export type IntersectionData = {
   id: string;
   type?: string;
   points?: PathPoints;
+  bounds?: { minX: number; minY: number; maxX: number; maxY: number };
   rect?: { x: number; y: number; width: number; height: number };
 };
 
@@ -46,17 +47,30 @@ export const useEraserIntersections = (
     for (const edge of edges) {
       const paths = getEdgePathElements(edge.id);
       if (!paths || paths.length === 0) continue;
-      
+
       const allPoints: [number, number][] = [];
+      let minX = Infinity;
+      let minY = Infinity;
+      let maxX = -Infinity;
+      let maxY = -Infinity;
       for (const path of paths) {
         const length = path.getTotalLength();
         const steps = length / Math.max(10, length / sampleDistance);
         for (let i = 0; i <= length + steps; i += steps) {
           const point = path.getPointAtLength(Math.min(i, length));
           allPoints.push([point.x, point.y]);
+          if (point.x < minX) minX = point.x;
+          if (point.y < minY) minY = point.y;
+          if (point.x > maxX) maxX = point.x;
+          if (point.y > maxY) maxY = point.y;
         }
       }
-      data.push({ id: edge.id, type: edge.type, points: allPoints });
+      data.push({
+        id: edge.id,
+        type: edge.type,
+        points: allPoints,
+        bounds: allPoints.length > 0 ? { minX, minY, maxX, maxY } : undefined,
+      });
     }
     return data;
   };
@@ -64,9 +78,11 @@ export const useEraserIntersections = (
   const findIntersectingNodes = (
     flowPoints: [number, number][],
     nodeIntersectionData: IntersectionData[],
+    alreadyMarked?: Set<string>,
   ): Set<string> => {
     const nodesToDelete = new Set<string>();
     for (const nodeInfo of nodeIntersectionData) {
+      if (alreadyMarked?.has(nodeInfo.id)) continue;
       let intersects = false;
       if (nodeInfo.type === "freehand" && nodeInfo.points) {
         intersects = pathsIntersect(
@@ -93,6 +109,7 @@ export const useEraserIntersections = (
     edgeIntersectionData: IntersectionData[],
     nodesToDeleteIds: Set<string>,
     edgesList: ErasableEdge[],
+    alreadyMarked?: Set<string>,
   ): Set<string> => {
     const edgesToDelete = new Set<string>();
     for (const edge of edgesList) {
@@ -101,11 +118,13 @@ export const useEraserIntersections = (
       }
     }
     for (const edgeInfo of edgeIntersectionData) {
+      if (alreadyMarked?.has(edgeInfo.id) || edgesToDelete.has(edgeInfo.id)) continue;
       if (edgeInfo.points) {
         const intersects = pathsIntersect(
           flowPoints,
           edgeInfo.points as [number, number][],
           5,
+          edgeInfo.bounds,
         );
         if (intersects) {
           edgesToDelete.add(edgeInfo.id);

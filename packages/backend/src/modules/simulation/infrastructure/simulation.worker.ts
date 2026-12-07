@@ -2,7 +2,8 @@ import { detectDeadlocks as runDeadlockDetection } from '@tula/graph-engine';
 import { runCommunityDetection } from '@tula/graph-engine';
 import { parseScenario } from '@tula/graph-engine';
 import { analyzeReachability } from '@tula/graph-engine';
-import { Node, Edge } from '@xyflow/react';
+import { SimTraceAnalyzer } from '@tula/simulation-engine';
+import type { Node, Edge } from '@xyflow/react';
 
 // These functions will be executed in a separate Worker Thread by Piscina.
 
@@ -26,7 +27,6 @@ export function analyzeScenario({ nodes, edges, scenarioScript }: { nodes: Node[
 }
 
 export function generateSimTraceAnalytics({ nodes, edges, K, N, parameters }: { nodes: any[]; edges: any[]; K: number; N: number; parameters?: any[] }) {
-  const { SimTraceAnalyzer } = require('@tula/simulation-engine');
   const analyzer = new SimTraceAnalyzer(nodes, edges, parameters || []);
   return analyzer.generateAnalytics(K, N);
 }

@@ -18,31 +18,47 @@ interface CommitHistory {
   payload: any;
 }
 
+const commitsCache = new Map<string, CommitHistory[]>();
+
 export const VcsSidebar = ({ graphId }: { graphId?: string | null }) => {
   const { t } = useLocale();
   const setNodes = useStore((state) => state.setNodes);
   const setEdges = useStore((state) => state.setEdges);
-  const [commits, setCommits] = useState<CommitHistory[]>([]);
+  const [commits, setCommits] = useState<CommitHistory[]>(() =>
+    graphId ? commitsCache.get(graphId) ?? [] : []
+  );
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
   const [revertingId, setRevertingId] = useState<string | null>(null);
 
-  const fetchCommits = async () => {
+  const fetchCommits = async (signal?: AbortSignal, bypassCache = false) => {
     if (!graphId) return;
+    if (!bypassCache) {
+      const cached = commitsCache.get(graphId);
+      if (cached) {
+        setCommits(cached);
+        return;
+      }
+    }
     try {
-      const res = await authenticatedFetch(`/api/graphs/${graphId}/commits`);
+      const res = await authenticatedFetch(`/api/graphs/${graphId}/commits`, { signal });
+      if (signal?.aborted) return;
       if (res.ok) {
         const data = await res.json();
+        commitsCache.set(graphId, data);
         setCommits(data);
       }
-    } catch (e) {
+    } catch (e: unknown) {
+      if ((e as { name?: string })?.name === "AbortError") return;
       console.error(e);
       toast.error("Failed to load history");
     }
   };
 
   useEffect(() => {
-    fetchCommits();
+    const controller = new AbortController();
+    fetchCommits(controller.signal);
+    return () => controller.abort();
   }, [graphId]);
 
   const handleCommit = async () => {
@@ -62,7 +78,8 @@ export const VcsSidebar = ({ graphId }: { graphId?: string | null }) => {
       if (res.ok) {
         toast.success("Graph version committed successfully!");
         setMessage("");
-        fetchCommits();
+        commitsCache.delete(graphId);
+        fetchCommits(undefined, true);
       } else {
         toast.error("Failed to commit graph");
       }
@@ -110,7 +127,8 @@ export const VcsSidebar = ({ graphId }: { graphId?: string | null }) => {
         setNodes(revertedNodes);
         setEdges(revertedEdges);
         toast.success("Graph reverted successfully!");
-        fetchCommits();
+        commitsCache.delete(graphId);
+        fetchCommits(undefined, true);
       } else {
         toast.error("Failed to revert graph");
       }

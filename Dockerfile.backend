@@ -2,59 +2,73 @@
 FROM node:20-bookworm-slim AS base
 RUN npm install -g pnpm@9
 
-FROM base AS builder
-WORKDIR /app
-
-# Install build dependencies
-RUN apt-get update && apt-get install -y \
+FROM base AS verifier-tools
+RUN apt-get update && apt-get install -y --no-install-recommends \
     wget \
     tar \
-    && rm -rf /var/lib/apt/lists/*
-
-# Copy all files
-COPY . .
-
-# Install dependencies
-RUN pnpm install
-
-# Build internal packages and backend
-RUN pnpm --filter "@tula/*" run build
-RUN pnpm --filter tula-backend run build
-
-FROM base AS runner
-WORKDIR /app
-
-ENV NODE_ENV=production
-ENV PORT=5000
-
-# Install runtime dependencies for verifiers
-# SPIN is available via apt. PRISM needs Java. NuSMV and PRISM need wget & tar to download binaries.
-RUN apt-get update && apt-get install -y \
-    spin \
-    openjdk-17-jre-headless \
-    wget \
-    tar \
+    ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
 # Install NuSMV
 RUN wget -q --tries=5 --retry-connrefused --waitretry=3 https://nusmv.fbk.eu/distrib/NuSMV-2.6.0-linux64.tar.gz -O /tmp/nusmv.tar.gz && \
     tar xz -C /opt -f /tmp/nusmv.tar.gz && \
-    rm /tmp/nusmv.tar.gz && \
-    ln -s /opt/NuSMV-2.6.0-Linux/bin/NuSMV /usr/local/bin/NuSMV
+    rm /tmp/nusmv.tar.gz
 
 # Install PRISM
 RUN wget -q --tries=5 --retry-connrefused --waitretry=3 https://github.com/prismmodelchecker/prism/releases/download/v4.8.1/prism-4.8.1-linux64-x86.tar.gz -O /tmp/prism.tar.gz && \
     tar xz -C /opt -f /tmp/prism.tar.gz && \
     rm /tmp/prism.tar.gz && \
-    cd /opt/prism-4.8.1-linux64-x86 && ./install.sh && \
+    cd /opt/prism-4.8.1-linux64-x86 && ./install.sh
+
+FROM base AS builder
+WORKDIR /app
+
+# Copy lockfile and workspace manifests first for layer caching
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
+COPY packages/backend/package.json ./packages/backend/package.json
+COPY packages/frontend/package.json ./packages/frontend/package.json
+COPY packages/graph-engine/package.json ./packages/graph-engine/package.json
+COPY packages/shared-schema/package.json ./packages/shared-schema/package.json
+COPY packages/shared-types/package.json ./packages/shared-types/package.json
+COPY packages/shared-utils/package.json ./packages/shared-utils/package.json
+COPY packages/simulation-engine/package.json ./packages/simulation-engine/package.json
+COPY packages/verification-engine/package.json ./packages/verification-engine/package.json
+
+# Install dependencies using BuildKit pnpm store cache
+RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store pnpm install --frozen-lockfile
+
+# Copy workspace sources and build
+COPY packages ./packages
+RUN pnpm --filter "@tula/*" run build && pnpm --filter tula-backend run build
+RUN pnpm --filter tula-backend --prod deploy /app/deployed
+
+FROM node:20-bookworm-slim AS runner
+WORKDIR /app
+
+ENV NODE_ENV=production
+ENV PORT=5000
+
+# Install minimal runtime dependencies for verifiers
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    spin \
+    openjdk-17-jre-headless \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy pre-fetched verifier binaries
+COPY --from=verifier-tools /opt/NuSMV-2.6.0-Linux /opt/NuSMV-2.6.0-Linux
+COPY --from=verifier-tools /opt/prism-4.8.1-linux64-x86 /opt/prism-4.8.1-linux64-x86
+RUN ln -s /opt/NuSMV-2.6.0-Linux/bin/NuSMV /usr/local/bin/NuSMV && \
     ln -s /opt/prism-4.8.1-linux64-x86/bin/prism /usr/local/bin/prism
 
-# Copy necessary files
-COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app/package.json ./package.json
-COPY --from=builder /app/pnpm-workspace.yaml ./pnpm-workspace.yaml
-COPY --from=builder /app/packages ./packages
+# Copy pruned production bundle and compiled backend dist
+COPY --from=builder --chown=node:node /app/deployed ./
+COPY --from=builder --chown=node:node /app/packages/backend/dist ./dist
+
+USER node
 
 EXPOSE 5000
 
-CMD ["pnpm", "--filter", "tula-backend", "run", "start"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:' + (process.env.PORT || 5000) + '/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+
+CMD ["node", "dist/main.js"]

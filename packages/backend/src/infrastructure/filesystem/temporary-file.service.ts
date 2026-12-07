@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import * as fs from 'fs';
+import * as fs from 'fs/promises';
 import * as path from 'path';
 import * as os from 'os';
 
@@ -7,27 +7,35 @@ import * as os from 'os';
 export class TemporaryFileService {
   private readonly logger = new Logger(TemporaryFileService.name);
 
-  createTempDir(prefix: string): string {
+  async createTempDir(prefix: string): Promise<string> {
     const tempDir = path.join(os.tmpdir(), prefix);
-    if (!fs.existsSync(tempDir)) {
-      fs.mkdirSync(tempDir, { recursive: true });
-    }
+    await fs.mkdir(tempDir, { recursive: true });
     return tempDir;
   }
 
-  writeFile(dirPath: string, filename: string, content: string): string {
+  async createUniqueTempDir(prefix: string): Promise<string> {
+    return fs.mkdtemp(path.join(os.tmpdir(), prefix));
+  }
+
+  async writeFile(dirPath: string, filename: string, content: string): Promise<string> {
     const filePath = path.join(dirPath, filename);
-    fs.writeFileSync(filePath, content, 'utf8');
+    await fs.writeFile(filePath, content, 'utf8');
     return filePath;
   }
 
-  safeDelete(filePath: string) {
+  async safeDelete(filePath: string): Promise<void> {
     try {
-      if (fs.existsSync(filePath)) {
-        fs.unlinkSync(filePath);
-      }
-    } catch (e) {
+      await fs.rm(filePath, { force: true });
+    } catch {
       this.logger.warn(`Failed to delete temporary file: ${filePath}`);
+    }
+  }
+
+  async removeDir(dirPath: string): Promise<void> {
+    try {
+      await fs.rm(dirPath, { recursive: true, force: true });
+    } catch {
+      this.logger.warn(`Failed to delete temporary directory: ${dirPath}`);
     }
   }
 }

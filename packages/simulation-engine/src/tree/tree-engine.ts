@@ -6,7 +6,7 @@ import {
   SimEdge,
   SimNode,
 } from "../core/types";
-import { clampInt, getNodeType } from "../utils";
+import { clampInt, EdgeResolveIndex, getNodeType, isModifierEdge, isTriggerEdge } from "../utils";
 import { TreeBuilderService } from "./tree-builder.service";
 import { TreeExecutorService } from "./tree-executor.service";
 import {
@@ -20,7 +20,6 @@ import {
   PendingTransferTask,
 } from "./tree-types";
 import { NodeBehaviorEngineContext } from "./strategies/node-behavior.interface";
-import { NodeBehaviorRegistry } from "./strategies/behavior-registry";
 
 export interface SimulationObserver {
   onNodeUpdated?(nodeId: string, data: Record<string, unknown>): void;
@@ -45,33 +44,8 @@ function createDefaultState(node: SimNode): NodeState {
   return { type: "default" };
 }
 
-function mergeStates(
-  existing: Map<string, NodeState>,
-  nodes: SimNode[],
-): Map<string, NodeState> {
-  const next = new Map<string, NodeState>();
-
-  for (const node of nodes) {
-    const current = existing.get(node.id);
-    if (current) {
-      next.set(node.id, current);
-    } else {
-      next.set(node.id, createDefaultState(node));
-    }
-  }
-
-  return next;
-}
-
 function buildStateSnapshot(nodes: SimNode[], edges: SimEdge[]): SimGraph {
   return buildGraph(nodes, edges);
-}
-
-function getReadyDelayCount(state: NodeState | undefined): number {
-  if (!state || state.type !== "delay") return 0;
-  return state.buffer.filter(
-    (entry) => entry.remainingSteps <= 0 && entry.amount > 0,
-  ).length;
 }
 
 /**
@@ -133,51 +107,83 @@ export class TreeBasedEngine {
   private sourcesGeneratedThisTick = new Set<string>();
   private commitStore?: TreeStoreCommitCallback;
   private random: () => number;
+  private recordEvents: boolean;
   private prevNodesMap: Map<string, SimNode> = new Map(); // keep previous nodes
   private observers: SimulationObserver[] = [];
   private builder = new TreeBuilderService();
   private executor = new TreeExecutorService();
   private parameters: import('@tula/shared-types').Parameter[] = [];
+  private cachedNodes: SimNode[] = [];
+  private cachedEdges: SimEdge[] = [];
+  private delayNodeIds: string[] = [];
+  private nodeIdsByName = new Map<string, string[]>();
+  private resolveIndex: EdgeResolveIndex = { nodeMap: new Map(), incomingEdgesMap: new Map() };
+  private _nodesByNameMap?: Map<string, Array<{ id: string; state: NodeState | undefined }>>;
+  private _behaviorContext?: NodeBehaviorEngineContext;
 
   constructor(nodes: SimNode[], edges: SimEdge[], options?: TreeEngineOptions) {
     this.graph = buildStateSnapshot(nodes, edges);
     this.nodeStates = new Map(
       nodes.map((node) => [node.id, createDefaultState(node)]),
     );
-    nodes.forEach(node => this.prevNodesMap.set(node.id, { ...node }));
+    nodes.forEach((node) => this.prevNodesMap.set(node.id, { ...node }));
     this.commitStore = options?.commitStore;
     this.random = options?.random ?? Math.random;
+    this.recordEvents = options?.recordEvents ?? true;
+    this.rebuildCaches();
   }
 
-  /**
-   * Synchronizes pool values with their initialValue.
-   * Called before building transfer trees at each step.
-   */
-  private syncInitialValues(): void {
-    for (const node of this.graph.nodes.values()) {
-      if (getNodeType(node) !== "pool") continue;
-
-      const initialValue = node.data?.initialValue;
-      if (typeof initialValue !== "number" || isNaN(initialValue)) continue;
-
-    const state = this.nodeStates.get(node.id);
-    if (!state || state.type !== "pool") continue;
-
-    const currentValue = clampInt(state.value);
-    const targetValue = clampInt(initialValue);
-
-    if (currentValue !== targetValue) {
-      state.value = targetValue;
-      this.nodeStates.set(node.id, state);
-      this.commitNodePatch(node.id, {
-        value: targetValue,
-        label: String(targetValue),
-      });
+  private rebuildCaches(): void {
+    this.cachedNodes = Array.from(this.graph.nodes.values());
+    this.cachedEdges = Array.from(this.graph.edges.values());
+    this.delayNodeIds = [];
+    this.nodeIdsByName = new Map();
+    for (let i = 0; i < this.cachedNodes.length; i++) {
+      const n = this.cachedNodes[i];
+      if (getNodeType(n) === "delay") {
+        this.delayNodeIds.push(n.id);
+      }
+      const nName = n.data?.name;
+      if (typeof nName === "string") {
+        let arr = this.nodeIdsByName.get(nName);
+        if (!arr) {
+          arr = [];
+          this.nodeIdsByName.set(nName, arr);
+        }
+        arr.push(n.id);
+      }
     }
+    const incomingEdgesMap = new Map<string, SimEdge[]>();
+    for (let i = 0; i < this.cachedEdges.length; i++) {
+      const e = this.cachedEdges[i];
+      if (isTriggerEdge(e) || isModifierEdge(e)) continue;
+      let list = incomingEdgesMap.get(e.target);
+      if (!list) {
+        list = [];
+        incomingEdgesMap.set(e.target, list);
+      }
+      list.push(e);
+    }
+    this.resolveIndex = {
+      nodeMap: this.graph.nodes,
+      incomingEdgesMap,
+    };
+    this._nodesByNameMap = undefined;
   }
-}
 
-updateGraph(nodes: SimNode[], edges: SimEdge[]): void {
+  public reset(): void {
+    this.time = 0;
+    this.pendingEvents.length = 0;
+    this.sourcesGeneratedThisTick.clear();
+    this.nodeStates.clear();
+    for (let i = 0; i < this.cachedNodes.length; i++) {
+      const node = this.cachedNodes[i];
+      this.nodeStates.set(node.id, createDefaultState(node));
+    }
+    this._nodesByNameMap = undefined;
+  }
+
+  updateGraph(nodes: SimNode[], edges: SimEdge[]): void {
     // Keep a copy of old nodes before updating the graph
     const oldNodesMap = new Map(this.prevNodesMap);
     // Build new graph
@@ -204,7 +210,8 @@ updateGraph(nodes: SimNode[], edges: SimEdge[]): void {
     this.nodeStates = newStates;
     // Save current nodes for future comparison
     this.prevNodesMap.clear();
-    nodes.forEach(node => this.prevNodesMap.set(node.id, { ...node }));
+    nodes.forEach((node) => this.prevNodesMap.set(node.id, { ...node }));
+    this.rebuildCaches();
   }
 
   getTime(): number {
@@ -234,22 +241,26 @@ updateGraph(nodes: SimNode[], edges: SimEdge[]): void {
   }
 
   private pushEvent(event: TreeCommitEvent): void {
-    this.pendingEvents.push(event);
-    this.observers.forEach((observer) => {
-      observer.onEventPushed?.(event);
-    });
+    if (this.recordEvents) {
+      this.pendingEvents.push(event);
+    }
+    for (let i = 0; i < this.observers.length; i++) {
+      this.observers[i].onEventPushed?.(event);
+    }
   }
 
   private commitNodePatch(nodeId: string, data: Record<string, unknown>): void {
     void this.commitStore?.(nodeId, data);
-    this.pushEvent({
-      type: "NODE_UPDATED",
-      nodeId,
-      data,
-    });
-    this.observers.forEach((observer) => {
-      observer.onNodeUpdated?.(nodeId, data);
-    });
+    if (this.recordEvents || this.observers.length > 0) {
+      this.pushEvent({
+        type: "NODE_UPDATED",
+        nodeId,
+        data,
+      });
+      for (let i = 0; i < this.observers.length; i++) {
+        this.observers[i].onNodeUpdated?.(nodeId, data);
+      }
+    }
   }
 
   public getNode(nodeId: string): SimNode | undefined {
@@ -261,71 +272,60 @@ updateGraph(nodes: SimNode[], edges: SimEdge[]): void {
   }
 
   public getEdges(): SimEdge[] {
-    return Array.from(this.graph.edges.values());
+    return this.cachedEdges;
   }
 
   public getNodes(): SimNode[] {
-    return Array.from(this.graph.nodes.values());
+    return this.cachedNodes;
   }
-
-  private getDelayBuffer(
-    state: NodeState | undefined,
-  ): DelaySimState | undefined {
-    return state && state.type === "delay" ? state : undefined;
-  }
-
-  private _nodesByNameMap?: Map<string, Array<{ id: string; state: NodeState | undefined }>>;
 
   private getBehaviorContext(): NodeBehaviorEngineContext {
-    return {
-      getNode: (id) => this.getNode(id),
-      getNodesByName: (name: string) => {
+    if (!this._behaviorContext) {
+      this._behaviorContext = {
+        getNode: (id) => this.getNode(id),
+        getNodesByName: (name: string) => {
           if (!this._nodesByNameMap) {
-             this._nodesByNameMap = new Map();
-             for (const n of this.graph.nodes.values()) {
-                const nName = String(n.data?.name);
-                let arr = this._nodesByNameMap.get(nName);
-                if (!arr) {
-                   arr = [];
-                   this._nodesByNameMap.set(nName, arr);
-                }
-                arr.push({ id: n.id, state: this.getNodeState(n.id) });
-             }
+            this._nodesByNameMap = new Map();
+            for (const n of this.graph.nodes.values()) {
+              const nName = String(n.data?.name);
+              let arr = this._nodesByNameMap.get(nName);
+              if (!arr) {
+                arr = [];
+                this._nodesByNameMap.set(nName, arr);
+              }
+              arr.push({ id: n.id, state: this.getNodeState(n.id) });
+            }
           }
-          // The state object reference might not change, but its properties do, so we can cache the array!
-          // Wait! The array contains `{ id, state }`.
-          // `this.getNodeState(n.id)` returns a reference to the state. The state object mutates in place for pools!
-          // So caching `{ id, state }` is perfectly fine as long as `nodeStates` map doesn't replace the state object,
-          // which it doesn't! `pool.value` is updated in place.
           return this._nodesByNameMap.get(name) || [];
-      },
-      getNodeState: (id) => this.getNodeState(id),
-      setNodeState: (id, state) => this.setNodeState(id, state),
-      commitNodePatch: (id, data) => this.commitNodePatch(id, data),
-      pushEvent: (event) => this.pushEvent(event),
-      parameters: this.parameters,
-    };
+        },
+        getNodeState: (id) => this.getNodeState(id),
+        setNodeState: (id, state) => this.setNodeState(id, state),
+        commitNodePatch: (id, data) => this.commitNodePatch(id, data),
+        pushEvent: (event) => this.pushEvent(event),
+        parameters: this.parameters,
+      };
+    } else {
+      this._behaviorContext.parameters = this.parameters;
+    }
+    return this._behaviorContext;
   }
 
-  
   step(request?: SimulationStepRequest): StepResult {
     if (request?.parameters) {
       this.parameters = request.parameters;
     }
     const missedEdges: string[] = [];
-    const mode = request?.mode || 'turn';
-    const limit = request?.limit || (mode === 'micro' ? 1 : 100);
-    
+
     let pendingTasks = request?.pendingTasks ? [...request.pendingTasks] : [];
-    
+
     const clonedNodeStates = new Map<string, NodeState>();
     for (const [id, state] of this.nodeStates.entries()) {
       if (state.type === "pool") {
         clonedNodeStates.set(id, { ...state });
       } else if (state.type === "delay") {
-        clonedNodeStates.set(id, { type: "delay", buffer: state.buffer.map(b => ({ ...b })) });
+        clonedNodeStates.set(id, { type: "delay", buffer: state.buffer });
       } else {
-        clonedNodeStates.set(id, { ...state });
+        clonedNodeStates.set(id, state);
       }
     }
 
@@ -336,58 +336,68 @@ updateGraph(nodes: SimNode[], edges: SimEdge[]): void {
       random: this.random,
       commitStore: this.commitStore,
       missedEdges,
-      gateWaveSelections: new Map(),
       sourcesGeneratedThisTick: this.sourcesGeneratedThisTick,
       parameters: request?.parameters || [],
-      allNodes: Array.from(this.graph.nodes.values()),
-      allEdges: Array.from(this.graph.edges.values()),
+      allNodes: this.cachedNodes,
+      allEdges: this.cachedEdges,
+      nodeIdsByName: this.nodeIdsByName,
+      resolveIndex: this.resolveIndex,
     };
 
     if (pendingTasks.length === 0) {
       this.advanceTime();
       ctx.time = this.time;
     }
-    
+
     // Always generate root tasks — pools need to react to state changes
     // from the previous micro-step (e.g., SIG_ACQUIRE_A becoming > 0)
     const rootTasks = this.builder.generateRootTasks(ctx);
-    
+
     // Merge: root tasks first, so their conditions are evaluated before tokens are consumed by pending tasks
-    const allTasks = [...rootTasks];
-    const rootTaskKeys = new Set(rootTasks.map(t => `${t.sourceId}->${t.targetId}`));
-    for (const pt of pendingTasks) {
-      if (!rootTaskKeys.has(`${pt.sourceId}->${pt.targetId}`)) {
-        allTasks.push(pt);
+    if (pendingTasks.length === 0) {
+      pendingTasks = rootTasks;
+    } else {
+      const allTasks = [...rootTasks];
+      const rootTaskKeys = new Set<string>();
+      for (let i = 0; i < rootTasks.length; i++) {
+        const t = rootTasks[i];
+        rootTaskKeys.add(`${t.sourceId}->${t.targetId}`);
       }
+      for (let i = 0; i < pendingTasks.length; i++) {
+        const pt = pendingTasks[i];
+        if (!rootTaskKeys.has(`${pt.sourceId}->${pt.targetId}`)) {
+          allTasks.push(pt);
+        }
+      }
+      pendingTasks = allTasks;
     }
-    pendingTasks = allTasks;
 
     const allTrees = new Map<string, TransferTreeNode>();
     const rootTrees: TransferTreeNode[] = [];
-    let iterations = 0;
-    
+
     if (pendingTasks.length > 0) {
-      const waveTasks = [...pendingTasks];
+      const waveTasks = pendingTasks;
       pendingTasks = [];
-      const waveTrees: TransferTreeNode[] = [];
-      
-      for (const task of waveTasks) {
+
+      for (let i = 0; i < waveTasks.length; i++) {
+        const task = waveTasks[i];
         const { treeNode, nextTasks } = this.builder.processWaveTask(task, ctx);
         if (treeNode) {
-           allTrees.set(treeNode.id, treeNode);
-           waveTrees.push(treeNode);
-           if (task.parentTreeId) {
-             const parent = allTrees.get(task.parentTreeId);
-             if (parent) {
-               parent.children.push(treeNode);
-             } else {
-               rootTrees.push(treeNode);
-             }
-           } else {
-             rootTrees.push(treeNode);
-           }
+          allTrees.set(treeNode.id, treeNode);
+          if (task.parentTreeId) {
+            const parent = allTrees.get(task.parentTreeId);
+            if (parent) {
+              parent.children.push(treeNode);
+            } else {
+              rootTrees.push(treeNode);
+            }
+          } else {
+            rootTrees.push(treeNode);
+          }
         }
-        pendingTasks.push(...nextTasks);
+        if (nextTasks.length > 0) {
+          pendingTasks.push(...nextTasks);
+        }
       }
     }
 
@@ -413,20 +423,28 @@ consumeEvents(): TreeCommitEvent[] {
     this.time += 1;
     this.sourcesGeneratedThisTick.clear();
 
-    for (const node of this.graph.nodes.values()) {
-      const state = this.nodeStates.get(node.id);
-      if (!state || state.type !== "delay") continue;
+    for (let i = 0; i < this.delayNodeIds.length; i++) {
+      const nodeId = this.delayNodeIds[i];
+      const state = this.nodeStates.get(nodeId);
+      if (!state || state.type !== "delay" || state.buffer.length === 0) continue;
 
-      state.buffer = state.buffer.map((entry) =>
-        entry.remainingSteps > 0
-          ? { ...entry, remainingSteps: entry.remainingSteps - 1 }
-          : entry,
-      );
+      let readyCount = 0;
+      const nextBuffer = new Array(state.buffer.length);
+      for (let j = 0; j < state.buffer.length; j++) {
+        const entry = state.buffer[j];
+        const updated =
+          entry.remainingSteps > 0
+            ? { ...entry, remainingSteps: entry.remainingSteps - 1 }
+            : entry;
+        nextBuffer[j] = updated;
+        if (updated.remainingSteps <= 0 && updated.amount > 0) {
+          readyCount++;
+        }
+      }
+      state.buffer = nextBuffer;
 
-      this.nodeStates.set(node.id, state);
-      const readyCount = getReadyDelayCount(state);
       if (readyCount > 0) {
-        this.commitNodePatch(node.id, {
+        this.commitNodePatch(nodeId, {
           buffer: state.buffer,
           bufferSize: state.buffer.length,
           readyCount,

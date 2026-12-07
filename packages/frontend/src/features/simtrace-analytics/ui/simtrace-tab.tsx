@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useStore } from '@/state/store/store';
+import { useShallow } from 'zustand/react/shallow';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/shared/ui/card';
 import { Label } from '@/shared/ui/label';
 import { Input } from '@/shared/ui/input';
@@ -28,18 +29,38 @@ const articleScalabilityData = [
 
 export const SimTraceTab: React.FC = () => {
   const { t } = useLocale();
-  const { 
-    chartMode, setChartMode, 
-    kSteps, nIterations, setSimParams, 
-    nodes, edges, parameters, setSimTraceResults, clearSimTraceResults,
-    liveAccuracyData, liveScalabilityData
-  } = useStore();
+  const {
+    chartMode,
+    setChartMode,
+    kSteps,
+    nIterations,
+    setSimParams,
+    setSimTraceResults,
+    clearSimTraceResults,
+    liveAccuracyData,
+    liveScalabilityData,
+    hasNodes,
+  } = useStore(
+    useShallow((s) => ({
+      chartMode: s.chartMode,
+      setChartMode: s.setChartMode,
+      kSteps: s.kSteps,
+      nIterations: s.nIterations,
+      setSimParams: s.setSimParams,
+      setSimTraceResults: s.setSimTraceResults,
+      clearSimTraceResults: s.clearSimTraceResults,
+      liveAccuracyData: s.liveAccuracyData,
+      liveScalabilityData: s.liveScalabilityData,
+      hasNodes: s.nodes.length > 0,
+    }))
+  );
   
   const [isRunning, setIsRunning] = useState(false);
 
   const handleRunAnalysis = async () => {
     setIsRunning(true);
     try {
+      const { nodes, edges, parameters } = useStore.getState();
       const data = await runSimTraceAnalysis(nodes, edges, kSteps, nIterations, parameters);
       setSimTraceResults(
         data.frequencies,
@@ -109,7 +130,7 @@ export const SimTraceTab: React.FC = () => {
               <div className="flex gap-2">
                 <Button 
                   onClick={handleRunAnalysis} 
-                  disabled={isRunning || nodes.length === 0} 
+                  disabled={isRunning || !hasNodes} 
                   className="flex-1 h-8 text-xs bg-indigo-600 hover:bg-indigo-700"
                 >
                   {isRunning ? 'Running...' : <><Play className="h-3 w-3 mr-1" /> Run Fast Monte-Carlo</>}

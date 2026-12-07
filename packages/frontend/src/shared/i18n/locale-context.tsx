@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from "react";
 import { Locale, translations, TranslationKey } from "./translations";
 
 interface LocaleContextProps {
@@ -21,17 +21,22 @@ export const LocaleProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
   }, []);
 
-  const setLocale = (newLocale: Locale) => {
+  const setLocale = useCallback((newLocale: Locale) => {
     setLocaleState(newLocale);
     localStorage.setItem("tula_locale", newLocale);
-  };
+  }, []);
 
-  const t = (key: TranslationKey): string => {
-    return translations[locale][key] || translations["en"][key] || String(key);
-  };
+  const t = useCallback(
+    (key: TranslationKey): string => {
+      return translations[locale][key] || translations["en"][key] || String(key);
+    },
+    [locale]
+  );
+
+  const value = useMemo(() => ({ locale, setLocale, t }), [locale, setLocale, t]);
 
   return (
-    <LocaleContext.Provider value={{ locale, setLocale, t }}>
+    <LocaleContext.Provider value={value}>
       {children}
     </LocaleContext.Provider>
   );

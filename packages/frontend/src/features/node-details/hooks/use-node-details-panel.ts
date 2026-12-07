@@ -15,7 +15,7 @@ export function useNodeDetailsPanel() {
   const isTemplate = !!editorContext;
 
   // Global store hooks
-  const globalNode = useStore((state) => state.nodes.find((n) => n.id === nodeId));
+  const globalNode = useStore((state) => (nodeId ? state.nodes.find((n) => n.id === nodeId) : undefined));
   const globalUpdateNodeData = useStore((state) => state.updateNodeData);
   const globalDeleteNode = useStore((state) => state.deleteNode);
   const globalGetNodes = useStore((state) => state.getNodes);

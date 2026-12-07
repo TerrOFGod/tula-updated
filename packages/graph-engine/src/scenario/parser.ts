@@ -38,7 +38,14 @@ _ "whitespace and comments"
   = ( [ \\t\\n\\r]+ / ("//" / "#") [^\\n]* )*
 `;
 
-const parser = peggy.generate(grammar);
+let parser: peggy.Parser | null = null;
+
+function getParser(): peggy.Parser {
+  if (!parser) {
+    parser = peggy.generate(grammar);
+  }
+  return parser;
+}
 
 /**
  * Parses dialogue/quest scenario DSL into a directed graph of states and choices.
@@ -51,5 +58,5 @@ export function parseScenario(dslText: string): ScenarioGraph {
   if (dslText.length > 10000) {
     throw new Error("Scenario script exceeds maximum length of 10000 characters.");
   }
-  return parser.parse(dslText);
+  return getParser().parse(dslText);
 }

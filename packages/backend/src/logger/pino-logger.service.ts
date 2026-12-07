@@ -1,18 +1,30 @@
 import { LoggerService, Injectable } from '@nestjs/common';
 import pino from 'pino';
 
-@Injectable()
-export class PinoLoggerService implements LoggerService {
-  private logger = pino({
-    level: process.env.LOG_LEVEL || 'info',
-    transport: process.env.NODE_ENV !== 'production' ? {
+function resolvePrettyTransport() {
+  if (process.env.NODE_ENV === 'production') {
+    return undefined;
+  }
+  try {
+    require.resolve('pino-pretty');
+    return {
       target: 'pino-pretty',
       options: {
         colorize: true,
         translateTime: 'SYS:standard',
         ignore: 'pid,hostname',
-      }
-    } : undefined
+      },
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+@Injectable()
+export class PinoLoggerService implements LoggerService {
+  private logger = pino({
+    level: process.env.LOG_LEVEL || 'info',
+    transport: resolvePrettyTransport(),
   });
 
   log(message: any, ...optionalParams: any[]) {

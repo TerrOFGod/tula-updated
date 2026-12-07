@@ -1,10 +1,12 @@
 "use client"
 import { useState, useEffect } from "react";
-import FlowWrapper from "@/widgets/graph-canvas/flow";
+import dynamic from "next/dynamic";
 import { AuthDialog } from "@/widgets/auth/AuthDialog";
 import { Dashboard } from "@/widgets/dashboard/Dashboard";
-import { Button } from '@/shared/ui/button';
-import { ArrowLeft } from "lucide-react";
+
+const FlowWrapper = dynamic(() => import("@/widgets/graph-canvas/flow"), {
+  ssr: false,
+});
 
 export default function Home() {
   const [selectedGraphId, setSelectedGraphId] = useState<string | null>(null);

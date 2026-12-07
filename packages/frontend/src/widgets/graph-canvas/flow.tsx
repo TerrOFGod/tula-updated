@@ -14,12 +14,13 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { Button } from '@/shared/ui/button';
-import { Eraser } from "./components/eraser";
 import { Toolbar } from "./components/toolbar";
 import { useStore } from "@/state/store/store";
+import { useShallow } from "zustand/react/shallow";
 import { useNodeActions } from "@/entities/node/nodes/hooks/use-node-actions";
 import { edgeTypes } from "@/features/edges";
 import { nodeTypes } from "@/entities/node/nodes";
@@ -41,12 +42,40 @@ import {
 import { RightSidebarProvider } from '@/shared/ui/right-sidebar-provider';
 import { StructType } from '@tula/shared-types';
 import { ActiveCanvasProvider } from '@/shared/active-canvas-context';
-import { AbstractionConcreteConfig } from "@/features/abstractions/components/abstraction-concrete-config";
 import { AbstractionLibrarySidebar } from "@/features/abstractions/components/abstraction-library-sidebar";
 import { setConcreteConfigOpen } from '@/shared/concrete-config-guard';
 import { cn } from '@/shared/utils';
 
+const Eraser = dynamic(
+  () => import("./components/eraser").then((m) => m.Eraser),
+  { ssr: false }
+);
+const AbstractionConcreteConfig = dynamic(
+  () => import("@/features/abstractions/components/abstraction-concrete-config").then((m) => m.AbstractionConcreteConfig),
+  { ssr: false }
+);
 
+const CanvasMiniMap = memo(function CanvasMiniMap() {
+  const hoveredTargetId = useStore((s) => s.hoveredTriggerTargetId);
+  const getNodeClassName = useCallback(
+    (n: Node) => (n.id === hoveredTargetId ? "!fill-yellow-400 !stroke-yellow-500 animate-pulse" : ""),
+    [hoveredTargetId]
+  );
+
+  return (
+    <MiniMap
+      bgColor="#f1f5f9"
+      maskColor="rgba(255, 255, 255, 0.4)"
+      maskStrokeColor="#cbd5e1"
+      maskStrokeWidth={2}
+      nodeColor={nodeColor}
+      nodeClassName={getNodeClassName}
+      nodeStrokeWidth={3}
+      zoomable
+      pannable
+    />
+  );
+});
 
 function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | null }) {
   const {
@@ -58,7 +87,22 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
     onReconnect,
     setSimulationScreenToFlowPosition,
     setSimulationAddNode,
-  } = useStore();
+    topKPaths,
+    isSimulating,
+  } = useStore(
+    useShallow((s) => ({
+      nodes: s.nodes,
+      edges: s.edges,
+      onNodesChange: s.onNodesChange,
+      onConnect: s.onConnect,
+      onEdgesChange: s.onEdgesChange,
+      onReconnect: s.onReconnect,
+      setSimulationScreenToFlowPosition: s.setSimulationScreenToFlowPosition,
+      setSimulationAddNode: s.setSimulationAddNode,
+      topKPaths: s.topKPaths,
+      isSimulating: s.isSimulating,
+    }))
+  );
 
   const { addNode } = useNodeActions();
 
@@ -73,20 +117,10 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
     setSimulationAddNode(addNode);
   }, [screenToFlowPosition, addNode, setSimulationScreenToFlowPosition, setSimulationAddNode]);
 
-  useEffect(() => {
-    const renderer = document.querySelector('.react-flow__renderer');
-    const canvas = renderer?.querySelector('canvas');
-    console.log('Renderer:', renderer, 'Canvas:', canvas);
-  }, []);
-
   const visibleNodes = useMemo(
     () => nodes.filter((node) => !node.data?.hidden),
     [nodes],
   );
-
-  const topKPaths = useStore(s => s.topKPaths);
-  const isSimulating = useStore(s => s.isSimulating);
-  const hoveredTargetId = useStore(s => s.hoveredTriggerTargetId);
 
   const displayedEdges = useMemo(() => {
     if (isSimulating || !topKPaths || topKPaths.length === 0) {
@@ -201,17 +235,7 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
                           gap={12}
                           size={2}
                         />
-                        <MiniMap
-                          bgColor="#f1f5f9"
-                          maskColor="rgba(255, 255, 255, 0.4)"
-                          maskStrokeColor="#cbd5e1"
-                          maskStrokeWidth={2}
-                          nodeColor={nodeColor}
-                          nodeClassName={(n) => n.id === hoveredTargetId ? '!fill-yellow-400 !stroke-yellow-500 animate-pulse' : ''}
-                          nodeStrokeWidth={3}
-                          zoomable
-                          pannable
-                        />
+                        <CanvasMiniMap />
                         <Controls />
                         <NodeDetailsModal />
                         {concreteConfigNode && (

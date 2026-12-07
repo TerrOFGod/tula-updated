@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useState, useRef } from "react";
+import dynamic from "next/dynamic";
 import { Plus, Library, Trash2, Copy, Edit, GitBranch, Upload } from "lucide-react";
 import { useStore } from "@/state/store/store";
 import { useRightSidebar } from '@/shared/ui/right-sidebar-provider';
@@ -17,14 +18,23 @@ import { ScrollArea } from '@/shared/ui/scroll-area';
 import { Separator } from '@/shared/ui/separator';
 import { Card, CardContent } from '@/shared/ui/card';
 import { cn } from '@/shared/utils';
-import { AbstractionEditor } from "./abstraction-editor";
+const AbstractionEditor = dynamic(
+  () => import("./abstraction-editor").then((m) => m.AbstractionEditor),
+  { ssr: false }
+);
 import { useAbstractionInstantiation } from "../hooks/use-abstraction-instantiation";
 import { DraggableNode } from "@/entities/node/nodes/components/draggable-node";
 import { isInsideFlow } from "@/shared/utils/flow-position";
 import { useReactFlow } from "@xyflow/react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
-import { AnalyticsSidebar } from "@/widgets/graph-canvas/components/analytics-sidebar";
-import { VcsSidebar } from "@/widgets/graph-canvas/components/vcs-sidebar";
+const AnalyticsSidebar = dynamic(
+  () => import("@/widgets/graph-canvas/components/analytics-sidebar").then((m) => m.AnalyticsSidebar),
+  { ssr: false }
+);
+const VcsSidebar = dynamic(
+  () => import("@/widgets/graph-canvas/components/vcs-sidebar").then((m) => m.VcsSidebar),
+  { ssr: false }
+);
 import { useLocale } from '@/shared/i18n/locale-context';
 
 export const AbstractionLibrarySidebar = ({ graphId }: { graphId?: string | null }) => {

@@ -1,18 +1,26 @@
 import { NodeSDK } from '@opentelemetry/sdk-node';
 import { getNodeAutoInstrumentations } from '@opentelemetry/auto-instrumentations-node';
 
-const sdk = new NodeSDK({
-  instrumentations: [getNodeAutoInstrumentations()],
-});
+let sdk: NodeSDK | undefined;
 
-sdk.start();
+if (process.env.OTEL_SDK_DISABLED !== 'true') {
+  sdk = new NodeSDK({
+    instrumentations: [
+      getNodeAutoInstrumentations({
+        '@opentelemetry/instrumentation-fs': { enabled: false },
+      }),
+    ],
+  });
+  sdk.start();
+}
 
-process.on('SIGTERM', () => {
-  sdk
-    .shutdown()
-    .then(() => console.info('OTel SDK shut down successfully'))
-    .catch((err) => console.error('Error shutting down OTel SDK', err))
-    .finally(() => process.exit(0));
-});
+export async function shutdownOtel(): Promise<void> {
+  if (!sdk) return;
+  try {
+    await sdk.shutdown();
+  } catch (err) {
+    console.error('Error shutting down OTel SDK', err);
+  }
+}
 
 export default sdk;

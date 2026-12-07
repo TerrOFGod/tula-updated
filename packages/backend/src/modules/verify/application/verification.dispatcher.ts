@@ -5,7 +5,6 @@ import { NuSMVExecutor } from '../infrastructure/nusmv.executor';
 import { SpinExecutor } from '../infrastructure/spin.executor';
 import { PrismExecutor } from '../infrastructure/prism.executor';
 import { Result } from '../../../core/domain/result';
-import { ExecutionFailedError } from '../../../core/domain/errors';
 
 @Injectable()
 export class VerificationDispatcher {
@@ -36,17 +35,23 @@ export class VerificationDispatcher {
       message = execMessage;
 
       if (!satisfied) {
+        const nodeIdByNormalizedName = new Map<string, string>();
+        for (let i = 0; i < nodes.length; i++) {
+          const n = nodes[i];
+          const name = n.data?.name || n.data?.label || n.id;
+          const normalized = String(name).replace(/[^a-zA-Z0-9_]/g, '_').toLowerCase();
+          if (!nodeIdByNormalizedName.has(normalized)) {
+            nodeIdByNormalizedName.set(normalized, n.id);
+          }
+        }
         const lines = output.split('\n');
         const traceNodes = new Set<string>();
-        for (const line of lines) {
-          const match = line.match(/([a-zA-Z0-9_]+)\s*=\s*([0-9]+)/);
+        const varRe = /([a-zA-Z0-9_]+)\s*=\s*([0-9]+)/;
+        for (let i = 0; i < lines.length; i++) {
+          const match = lines[i].match(varRe);
           if (match) {
-            const varName = match[1];
-            const targetNode = nodes.find(n => {
-              const name = n.data?.name || n.data?.label || n.id;
-              return String(name).replace(/[^a-zA-Z0-9_]/g, '_').toLowerCase() === varName.toLowerCase();
-            });
-            if (targetNode) traceNodes.add(targetNode.id);
+            const targetId = nodeIdByNormalizedName.get(match[1].toLowerCase());
+            if (targetId) traceNodes.add(targetId);
           }
         }
         if (traceNodes.size > 0) counterexampleNodes = Array.from(traceNodes);
@@ -65,10 +70,13 @@ export class VerificationDispatcher {
       if (dispatchResult.tool.includes('PRISM')) {
          // PRISM executes multiple formulas from a props file.
          // We must normalize pool names/IDs in all formulas to match the transpiled variables.
+         const nodeMap = new Map<string, Node>(nodes.map((n) => [n.id, n]));
          const nameMap = new Map<string, string>();
+         const usedNames = new Set<string>();
          const cleanName = (id: string) => {
-           if (nameMap.has(id)) return nameMap.get(id)!;
-           const node = nodes.find((n) => n.id === id);
+           const cached = nameMap.get(id);
+           if (cached !== undefined) return cached;
+           const node = nodeMap.get(id);
            let rawName = node?.data?.name;
            if (!rawName || String(rawName).trim() === "") {
               rawName = node?.data?.label || id;
@@ -79,26 +87,31 @@ export class VerificationDispatcher {
            }
            let finalName = name;
            let counter = 1;
-           const existingNames = Array.from(nameMap.values());
-           while (existingNames.includes(finalName)) {
+           while (usedNames.has(finalName)) {
               finalName = `${name}_${counter}`;
               counter++;
            }
            nameMap.set(id, finalName);
+           usedNames.add(finalName);
            return finalName;
          };
-         
+
          const pools = nodes.filter((n) => n.type === "poolNode" || n.data?.struct === "pool");
-         const cleanedFormulas = formulas.map(formula => {
+         const poolReplacements = pools.map((pool) => ({
+           id: pool.id,
+           safeName: cleanName(pool.id),
+           nameRegex: pool.data?.name ? new RegExp(`\\b${pool.data.name}\\b`, "g") : null,
+         }));
+         const cleanedFormulas = formulas.map((formula) => {
            let cleanFormula = formula;
-           pools.forEach((pool) => {
-             const safeName = cleanName(pool.id);
-             cleanFormula = cleanFormula.split(pool.id).join(safeName);
-             if (pool.data?.name) {
-               const regex = new RegExp(`\\b${pool.data.name}\\b`, "g");
-               cleanFormula = cleanFormula.replace(regex, safeName);
+           for (let i = 0; i < poolReplacements.length; i++) {
+             const { id, safeName, nameRegex } = poolReplacements[i];
+             cleanFormula = cleanFormula.split(id).join(safeName);
+             if (nameRegex) {
+               nameRegex.lastIndex = 0;
+               cleanFormula = cleanFormula.replace(nameRegex, safeName);
              }
-           });
+           }
            return cleanFormula;
          });
 

@@ -39,10 +39,16 @@ export const NodeView: React.FC<NodeViewProps> = ({
 
   const triggerEventId = node.data.triggerEvent as string | undefined;
   const targetSourceId = (node.data.targetSourceId as string) || triggerEventId;
-  const targetNode = useStore((state) => targetSourceId ? state.nodes.find(n => n.id === targetSourceId) : undefined);
-  const endProb = useStore(s => s.endProbabilities?.[node.id]);
-  const isSimulating = useStore(s => s.isSimulating);
-  const setHoveredTriggerTargetId = useStore(s => s.setHoveredTriggerTargetId);
+  const targetNodeName = useStore((state) => {
+    if (struct !== StructType.Trigger || !targetSourceId) return undefined;
+    const t = state.nodes.find((n) => n.id === targetSourceId);
+    if (!t) return undefined;
+    return (t.data?.name as string) || (t.data?.label as string) || t.id;
+  });
+  const endProb = useStore((s) =>
+    struct === StructType.End && !s.isSimulating ? s.endProbabilities?.[node.id] : undefined
+  );
+  const setHoveredTriggerTargetId = useStore((s) => s.setHoveredTriggerTargetId);
   const { setCenter, getNode } = useReactFlow();
 
   const handleTargetClick = useCallback((e: React.MouseEvent) => {
@@ -67,7 +73,7 @@ export const NodeView: React.FC<NodeViewProps> = ({
         return (
           <div className="flex flex-col items-center">
             {data.endType ? <div className="text-[10px] text-neutral-500 mt-1 font-mono">{data.endType as string}</div> : null}
-            {endProb && !isSimulating && (
+            {endProb && (
               <div className="text-[10px] font-bold text-blue-600 mt-1 font-mono bg-blue-50 px-1 rounded border border-blue-200 shadow-sm">
                 p̂ = {endProb.p_N.toFixed(3)} ± {endProb.ci.toFixed(3)}
               </div>
@@ -84,12 +90,10 @@ export const NodeView: React.FC<NodeViewProps> = ({
         return poolInfo ? <div className="text-[10px] text-neutral-500 mt-1 font-mono truncate max-w-full px-1">{poolInfo}</div> : null;
       case StructType.Delay:
         return data.delaySteps !== undefined ? <div className="text-[10px] text-neutral-500 mt-1 font-mono">{data.delaySteps as number} steps</div> : null;
-      case StructType.Trigger:
-        let targetName = targetSourceId;
-        if (targetNode) {
-           targetName = (targetNode.data?.name as string) || (targetNode.data?.label as string) || targetNode.id;
-        }
+      case StructType.Trigger: {
+        const targetName = targetNodeName ?? targetSourceId;
         return targetName ? <div className="text-[10px] text-neutral-500 mt-1 font-mono truncate max-w-full px-1" title={targetName}>🎯 {targetName}</div> : null;
+      }
       default:
         return null;
     }

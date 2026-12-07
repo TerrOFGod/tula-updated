@@ -1,4 +1,4 @@
-import { IsString, IsOptional, IsArray, ValidateNested, IsObject } from 'class-validator';
+import { IsString, IsOptional, IsArray, ValidateNested } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { GraphNodeDto } from './graph-node.dto';

@@ -10,7 +10,9 @@ import { RedisProvider, REDIS_TOKEN } from './redis.provider';
 export class RedisModule implements OnModuleDestroy {
   constructor(@Inject(REDIS_TOKEN) private readonly redis: Redis) {}
 
-  onModuleDestroy() {
-    this.redis.disconnect();
+  async onModuleDestroy() {
+    await this.redis.quit().catch(() => {
+      this.redis.disconnect();
+    });
   }
 }

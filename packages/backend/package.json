@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "node --watch -r ts-node/register -r tsconfig-paths/register src/main.ts",
     "build": "tsc",
+    "typecheck": "tsc --noEmit",
     "start": "node dist/main.js",
     "test": "jest",
     "test:e2e": "jest --config ./test/jest-e2e.json"
@@ -26,7 +27,6 @@
     "@opentelemetry/auto-instrumentations-node": "^0.77.0",
     "@opentelemetry/sdk-node": "^0.219.0",
     "@tula/graph-engine": "workspace:*",
-    "@tula/shared-types": "workspace:*",
     "@tula/shared-utils": "workspace:*",
     "@tula/simulation-engine": "workspace:*",
     "@tula/verification-engine": "workspace:*",
@@ -34,9 +34,9 @@
     "bullmq": "^5.79.2",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
+    "compression": "^1.8.2",
     "express": "^4.21.2",
     "ioredis": "^5.11.1",
-    "nanoid": "^3.3.7",
     "passport": "^0.7.0",
     "passport-jwt": "^4.0.1",
     "pg": "^8.22.0",
@@ -47,14 +47,13 @@
     "rxjs": "^7.8.1",
     "socket.io": "^4.8.3",
     "swagger-ui-express": "^5.0.1",
-    "ts-node": "^10.9.2",
-    "tsconfig-paths": "^4.2.0",
     "typeorm": "^1.0.0"
   },
   "devDependencies": {
     "@nestjs/testing": "^10.4.15",
+    "@tula/shared-types": "workspace:*",
     "@types/bcrypt": "^6.0.0",
-    "@types/cors": "^2.8.17",
+    "@types/compression": "^1.8.1",
     "@types/express": "^5.0.0",
     "@types/jest": "^30.0.0",
     "@types/node": "^20.17.9",
@@ -65,7 +64,8 @@
     "pino-pretty": "^11.0.0",
     "supertest": "^7.2.2",
     "ts-jest": "^29.4.11",
-    "tsx": "^4.19.2",
+    "ts-node": "^10.9.2",
+    "tsconfig-paths": "^4.2.0",
     "typescript": "^5.7.2"
   }
 }

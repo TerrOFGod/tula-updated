@@ -1,12 +1,31 @@
-import React, { useState } from "react";
+import React, { useState, useMemo, memo } from "react";
 import { EdgeLabelRenderer } from "@xyflow/react";
 import { Input } from '@/shared/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 import { Button } from '@/shared/ui/button';
 import { EdgeSubtype, Parameter } from '@tula/shared-types';
-import { resolveEdgeValue } from '@tula/shared-utils';
 import { useStore } from "@/state/store/store";
+
+const EDITABLE_SOURCE_TYPES = new Set([
+  "sourceNode",
+  "poolNode",
+  "converterNode",
+  "stateNode",
+  "valueNode",
+  "gateNode",
+  "triggerNode",
+]);
+
+const EDITABLE_SOURCE_STRUCTS = new Set([
+  "source",
+  "pool",
+  "converter",
+  "state",
+  "value",
+  "gate",
+  "trigger",
+]);
 
 interface EdgeValueInputProps {
   x: number;
@@ -19,41 +38,85 @@ interface EdgeValueInputProps {
   getPointAtProgress?: (progress: number) => { x: number; y: number };
 }
 
-export const EdgeValueInput: React.FC<EdgeValueInputProps> = ({
+export const EdgeValueInput: React.FC<EdgeValueInputProps> = memo(({
   x,
   y,
   subtype,
   data,
   onUpdate,
   sourceNodeId,
-  edgeId,
   getPointAtProgress,
 }) => {
   const [isHovered, setIsHovered] = useState(false);
-  const nodes = useStore((state) => state.nodes);
-  const edges = useStore((state) => state.edges);
   const parameters = useStore((state) => state.parameters);
   const showParamNames = useStore((state) => state.showParamNames);
-  const resolvedEdgeValues = useStore((state) => state.resolvedEdgeValues || {});
+  const sourceMeta = useStore((state) => {
+    const n = state.nodes.find((item) => item.id === sourceNodeId);
+    if (!n) return "";
+    const struct = String((n.data as { struct?: string })?.struct ?? "").toLowerCase();
+    return `${n.type ?? ""}|${struct}`;
+  });
+  const boundPoolNamesKey = useStore((state) => {
+    if (state.showParamNames) return "";
+    let hasBound = false;
+    for (let i = 0; i < state.parameters.length; i++) {
+      if (state.parameters[i].type === "bound") {
+        hasBound = true;
+        break;
+      }
+    }
+    if (!hasBound) return "";
+    const parts: string[] = [];
+    for (let i = 0; i < state.parameters.length; i++) {
+      const p = state.parameters[i];
+      if (p.type === "bound") {
+        const targetPool = state.nodes.find((n) => n.id === p.targetPoolId);
+        const label = (targetPool?.data?.name as string) || (targetPool?.data?.label as string) || "UnknownPool";
+        parts.push(`${p.id}:${label}`);
+      }
+    }
+    return parts.join("\0");
+  });
 
-  const sourceNode = nodes.find((n) => n.id === sourceNodeId);
-  const struct = (sourceNode?.data as { struct?: string })?.struct;
-  const isEditable = sourceNode && (
-    ["sourceNode", "poolNode", "converterNode", "stateNode", "valueNode", "gateNode", "triggerNode"].includes(sourceNode.type ?? "") ||
-    ["source", "pool", "converter", "state", "value", "gate", "trigger"].includes(String(struct ?? "").toLowerCase())
-  );
+  const [sourceType, sourceStruct] = sourceMeta ? sourceMeta.split("|") : ["", ""];
+  const isEditable =
+    sourceMeta !== "" &&
+    (EDITABLE_SOURCE_TYPES.has(sourceType) || EDITABLE_SOURCE_STRUCTS.has(sourceStruct));
+
+  const boundPoolLabels = useMemo(() => {
+    const map = new Map<string, string>();
+    if (!boundPoolNamesKey) return map;
+    const entries = boundPoolNamesKey.split("\0");
+    for (let i = 0; i < entries.length; i++) {
+      const sepIdx = entries[i].indexOf(":");
+      if (sepIdx !== -1) {
+        map.set(entries[i].slice(0, sepIdx), entries[i].slice(sepIdx + 1));
+      }
+    }
+    return map;
+  }, [boundPoolNamesKey]);
+
+  const angle = useMemo(() => {
+    if (!getPointAtProgress) return 0;
+    const p1 = getPointAtProgress(0.49);
+    const p2 = getPointAtProgress(0.51);
+    let deg = Math.atan2(p2.y - p1.y, p2.x - p1.x) * (180 / Math.PI);
+    if (deg > 90 || deg < -90) {
+      deg += 180;
+    }
+    return deg;
+  }, [getPointAtProgress]);
 
   // Modifiers don't have these inputs
   if (subtype === EdgeSubtype.Modifier) return null;
 
-  const isTrigger = data?.edgeBlock === "trigger" || struct?.toLowerCase() === "trigger";
+  const isTrigger = data?.edgeBlock === "trigger" || sourceStruct === "trigger";
 
   const formatParam = (p: Parameter) => {
     if (showParamNames) return p.name;
     if (p.type === 'static') return String(p.value);
     if (p.type === 'bound') {
-      const targetPool = nodes.find(n => n.id === p.targetPoolId);
-      return (targetPool?.data?.name as string) || (targetPool?.data?.label as string) || "UnknownPool";
+      return boundPoolLabels.get(p.id) || "UnknownPool";
     }
     return `{${p.formula || 'fx'}}`;
   };
@@ -92,16 +155,6 @@ export const EdgeValueInput: React.FC<EdgeValueInputProps> = ({
     if (isTrigger) return null; // No badge for default trigger
     return `${displayAmount}`;
   })();
-
-  let angle = 0;
-  if (getPointAtProgress) {
-    const p1 = getPointAtProgress(0.49);
-    const p2 = getPointAtProgress(0.51);
-    angle = Math.atan2(p2.y - p1.y, p2.x - p1.x) * (180 / Math.PI);
-    if (angle > 90 || angle < -90) {
-      angle += 180;
-    }
-  }
 
   const handleInsertParam = (field: string, paramName: string, append = false) => {
     const current = String(data?.[field] ?? "").trim();
@@ -241,4 +294,4 @@ export const EdgeValueInput: React.FC<EdgeValueInputProps> = ({
       </div>
     </EdgeLabelRenderer>
   );
-};
+});

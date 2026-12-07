@@ -20,6 +20,10 @@ import { SIMULATION_ENGINE_FACTORY } from './domain/simulation-engine.interface'
   imports: [
     BullModule.registerQueue({
       name: 'balance',
+      defaultJobOptions: {
+        removeOnComplete: { age: 3600, count: 1000 },
+        removeOnFail: { age: 86400, count: 1000 },
+      },
     }),
     ConfigModule,
   ],

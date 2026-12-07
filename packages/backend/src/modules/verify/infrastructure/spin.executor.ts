@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { TemporaryFileService } from '../../../infrastructure/filesystem/temporary-file.service';
 import { CommandExecutor } from '../../../infrastructure/process/command-executor';
-import * as path from 'path';
 import * as os from 'os';
 import { VerifyExecutionResult } from './nusmv.executor';
 import { ExecutionFailedError } from '../../../core/domain/errors';
@@ -15,15 +14,16 @@ export class SpinExecutor {
   ) {}
 
   async execute(code: string): Promise<Result<VerifyExecutionResult>> {
-    const tempDir = this.tempFileService.createTempDir('tula-verify');
-    const pmlFilePath = this.tempFileService.writeFile(tempDir, `model_${Date.now()}.pml`, code);
+    const runDir = await this.tempFileService.createUniqueTempDir('tula-spin-');
+    const pmlFilePath = await this.tempFileService.writeFile(runDir, 'model.pml', code);
 
     try {
-      await this.commandExecutor.execute(`spin -a "${pmlFilePath}"`, tempDir);
-      const gccCmd = os.platform() === 'win32' ? 'gcc -o pan.exe pan.c' : 'gcc -o pan pan.c';
-      await this.commandExecutor.execute(gccCmd, tempDir);
-      const panCmd = os.platform() === 'win32' ? 'pan.exe -a' : './pan -a';
-      const panOutput = await this.commandExecutor.execute(panCmd, tempDir);
+      await this.commandExecutor.execute(`spin -a "${pmlFilePath}"`, runDir);
+      const isWin = os.platform() === 'win32';
+      const gccCmd = isWin ? 'gcc -o pan.exe pan.c' : 'gcc -o pan pan.c';
+      await this.commandExecutor.execute(gccCmd, runDir);
+      const panCmd = isWin ? 'pan.exe -a' : './pan -a';
+      const panOutput = await this.commandExecutor.execute(panCmd, runDir);
 
       let satisfied = false;
       let message = '';
@@ -38,11 +38,7 @@ export class SpinExecutor {
     } catch (err: unknown) {
       return Result.fail(new ExecutionFailedError((err as Error).message || 'SPIN Execution Failed'));
     } finally {
-      this.tempFileService.safeDelete(pmlFilePath);
-      this.tempFileService.safeDelete(path.join(tempDir, 'pan.c'));
-      this.tempFileService.safeDelete(path.join(tempDir, 'pan.h'));
-      this.tempFileService.safeDelete(path.join(tempDir, 'pan.exe'));
-      this.tempFileService.safeDelete(path.join(tempDir, 'pan'));
+      await this.tempFileService.removeDir(runDir);
     }
   }
 }

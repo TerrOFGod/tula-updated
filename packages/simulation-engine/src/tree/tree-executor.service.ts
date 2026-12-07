@@ -2,8 +2,6 @@ import { TransferTreeNode, TreeCommitEvent } from "./tree-types";
 import { NodeBehaviorEngineContext } from "./strategies/node-behavior.interface";
 import { NodeBehaviorRegistry } from "./strategies/behavior-registry";
 import { clampInt, getNodeType } from "../utils";
-import { evaluateEdgeCondition } from "../core/edge-strategies/condition-utils";
-import { SimEdge } from "../core/types";
 
 export class TreeExecutorService {
   public withdrawUnit(
@@ -52,17 +50,17 @@ export class TreeExecutorService {
     }
   }
 
-  public async finalizeTree(
+  private finalizeTreeSync(
     context: NodeBehaviorEngineContext,
     tree: TransferTreeNode
-  ): Promise<TreeCommitEvent[]> {
+  ): TreeCommitEvent[] {
     const events: TreeCommitEvent[] = [];
     const registry = NodeBehaviorRegistry.getInstance();
 
     const walk = (node: TransferTreeNode) => {
       const targetNode = context.getNode(node.targetId);
       if (!targetNode) {
-        node.children.forEach(walk);
+        for (let i = 0; i < node.children.length; i++) walk(node.children[i]);
         return;
       }
 
@@ -72,7 +70,7 @@ export class TreeExecutorService {
         behavior.finalize(context, targetNode, events);
       }
 
-      node.children.forEach(walk);
+      for (let i = 0; i < node.children.length; i++) walk(node.children[i]);
     };
 
     walk(tree);
@@ -85,11 +83,18 @@ export class TreeExecutorService {
       amount: tree.amount,
     });
 
-    events.forEach((event) => {
-      context.pushEvent(event);
-    });
+    for (let i = 0; i < events.length; i++) {
+      context.pushEvent(events[i]);
+    }
 
     return events;
+  }
+
+  public async finalizeTree(
+    context: NodeBehaviorEngineContext,
+    tree: TransferTreeNode
+  ): Promise<TreeCommitEvent[]> {
+    return this.finalizeTreeSync(context, tree);
   }
 
   public executeTree(
@@ -119,10 +124,12 @@ export class TreeExecutorService {
       });
     }
 
-    void this.finalizeTree(context, tree);
+    this.finalizeTreeSync(context, tree);
 
     if (tree.children) {
-      tree.children.forEach((child) => this.executeTree(context, child));
+      for (let i = 0; i < tree.children.length; i++) {
+        this.executeTree(context, tree.children[i]);
+      }
     }
   }
 

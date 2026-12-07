@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import * as crypto from 'crypto';
 import { TemporaryFileService } from '../../../infrastructure/filesystem/temporary-file.service';
 import { CommandExecutor } from '../../../infrastructure/process/command-executor';
 import { ExecutionFailedError } from '../../../core/domain/errors';
@@ -18,8 +19,8 @@ export class NuSMVExecutor {
   ) {}
 
   async execute(code: string): Promise<Result<VerifyExecutionResult>> {
-    const tempDir = this.tempFileService.createTempDir('tula-verify');
-    const smvFilePath = this.tempFileService.writeFile(tempDir, `model_${Date.now()}.smv`, code);
+    const tempDir = await this.tempFileService.createTempDir('tula-verify');
+    const smvFilePath = await this.tempFileService.writeFile(tempDir, `model_${crypto.randomUUID()}.smv`, code);
 
     try {
       const output = await this.commandExecutor.execute(`NuSMV "${smvFilePath}"`);
@@ -36,7 +37,7 @@ export class NuSMVExecutor {
     } catch (err: unknown) {
       return Result.fail(new ExecutionFailedError((err as Error).message || 'NuSMV Execution Failed'));
     } finally {
-      this.tempFileService.safeDelete(smvFilePath);
+      await this.tempFileService.safeDelete(smvFilePath);
     }
   }
 

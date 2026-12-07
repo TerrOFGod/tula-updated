@@ -5,7 +5,7 @@ import { useStore } from '@/state/store/store';
 
 export const useEdgeHandlers = (edgeId: string) => {
   const { screenToFlowPosition } = useReactFlow();
-  const { setEdges } = useStore();
+  const setEdges = useStore((s) => s.setEdges);
 
   const updateEdgeData = useCallback(
     (updates: Record<string, unknown>) => {

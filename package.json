@@ -6,9 +6,9 @@
     "packages/*"
   ],
   "scripts": {
-    "dev": "concurrently \"npm run dev -w frontend\" \"npm run dev -w backend\"",
-    "build": "npm run build -w backend && npm run build -w frontend",
-    "start": "concurrently \"npm run start -w frontend\" \"npm run start -w backend\"",
+    "dev": "pnpm --parallel --filter tula-platform --filter tula-backend run dev",
+    "build": "pnpm --filter \"@tula/*\" run build && pnpm --parallel --filter tula-backend --filter tula-platform run build",
+    "start": "pnpm --parallel --filter tula-platform --filter tula-backend run start",
     "lint": "eslint \"**/*.{ts,tsx}\" --max-warnings 0",
     "format": "prettier --write \"**/*.{ts,tsx,json,md}\"",
     "typecheck": "pnpm -r run typecheck",
@@ -21,7 +21,6 @@
     "concurrently": "^8.2.2",
     "eslint": "^10.5.0",
     "husky": "^9.1.7",
-    "prettier": "^3.8.4",
-    "ts-morph": "^28.0.0"
+    "prettier": "^3.8.4"
   }
 }

@@ -18,12 +18,15 @@ export function getProxyHeaders(req: NextRequest): Record<string, string> {
  */
 export async function handleProxyResponse(backendRes: Response): Promise<NextResponse> {
   if (backendRes.ok) {
-    try {
-      const data = await backendRes.json();
-      return NextResponse.json(data);
-    } catch (e) {
-      return NextResponse.json({ error: "Failed to parse backend response as JSON" }, { status: 502 });
+    if (backendRes.status === 204) {
+      return new NextResponse(null, { status: 204 });
     }
+    return new NextResponse(backendRes.body, {
+      status: backendRes.status,
+      headers: {
+        "Content-Type": backendRes.headers.get("content-type") || "application/json",
+      },
+    });
   }
 
   const errText = await backendRes.text().catch(() => "");

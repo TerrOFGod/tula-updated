@@ -1,6 +1,5 @@
 // app/features/abstractions/components/abstraction-concrete-config.tsx
 import React, { useCallback, useMemo, useState } from "react";
-import { z } from "zod";
 import { useStore } from "@/state/store/store";
 import { Node } from "@xyflow/react";
 import { BaseNodeData } from "@/entities/node/nodes/model/node.types";
@@ -35,7 +34,10 @@ export const AbstractionConcreteConfig: React.FC<AbstractionConcreteConfigProps>
   entityNode,
   onClose,
 }) => {
-  const { updateNodeData, abstractions, nodes, addEdge } = useStore();
+  const updateNodeData = useStore((s) => s.updateNodeData);
+  const abstractions = useStore((s) => s.abstractions);
+  const nodes = useStore((s) => s.nodes);
+  const addEdge = useStore((s) => s.addEdge);
   const templateId = entityNode.data?.templateId as string | undefined;
   const abstraction = templateId ? abstractions.find((a) => a.id === templateId) : undefined;
 
@@ -58,9 +60,14 @@ export const AbstractionConcreteConfig: React.FC<AbstractionConcreteConfigProps>
 
   const handleInitialValueChange = (poolId: string, valStr: string) => {
     const val = Number(valStr);
-    const result = z.number().int({ message: "Must be an integer" }).nonnegative({ message: "Must be non-negative" }).safeParse(val);
-    if (!result.success) {
-      setValidationErrors(prev => ({ ...prev, [`${poolId}-initial`]: result.error.errors[0].message }));
+    let errorMsg: string | null = null;
+    if (!Number.isInteger(val)) {
+      errorMsg = "Must be an integer";
+    } else if (val < 0) {
+      errorMsg = "Must be non-negative";
+    }
+    if (errorMsg) {
+      setValidationErrors(prev => ({ ...prev, [`${poolId}-initial`]: errorMsg! }));
     } else {
       setValidationErrors(prev => {
         const next = { ...prev };
@@ -82,9 +89,14 @@ export const AbstractionConcreteConfig: React.FC<AbstractionConcreteConfigProps>
       return;
     }
     const val = Number(valStr);
-    const result = z.number().int({ message: "Must be an integer" }).nonnegative({ message: "Must be non-negative" }).safeParse(val);
-    if (!result.success) {
-      setValidationErrors(prev => ({ ...prev, [`${poolId}-send`]: result.error.errors[0].message }));
+    let errorMsg: string | null = null;
+    if (!Number.isInteger(val)) {
+      errorMsg = "Must be an integer";
+    } else if (val < 0) {
+      errorMsg = "Must be non-negative";
+    }
+    if (errorMsg) {
+      setValidationErrors(prev => ({ ...prev, [`${poolId}-send`]: errorMsg! }));
     } else {
       setValidationErrors(prev => {
         const next = { ...prev };

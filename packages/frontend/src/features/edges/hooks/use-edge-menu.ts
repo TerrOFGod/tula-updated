@@ -14,12 +14,13 @@ export const useEdgeMenu = () => {
   const close = () => setIsOpen(false);
 
   useEffect(() => {
+    if (!isOpen) return;
     const handleClickOutside = (e: PointerEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) close();
     };
     document.addEventListener('pointerdown', handleClickOutside as any, { capture: true });
     return () => document.removeEventListener('pointerdown', handleClickOutside as any, { capture: true });
-  }, []);
+  }, [isOpen]);
 
   return { isOpen, position, menuRef, open, close };
 };
