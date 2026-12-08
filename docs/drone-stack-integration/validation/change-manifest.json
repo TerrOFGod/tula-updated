@@ -1,0 +1,193 @@
+{
+  "base_zip_sha256": "60114ec860fc0c9dc3f8ffd5a8ac47108bc4b07c005d2460b4eb918011f897fd",
+  "base_zip_comment": "e297d213dca04a44a3dae5c659afdebdac26ec67",
+  "changed_existing": 4,
+  "new_files": 32,
+  "files": [
+    {
+      "path": "README.md",
+      "before_sha256": "e30e10c9ad2a2150c1f313ab6c0c3b2820747352a27c4d4b57ccc775861b1206",
+      "after_sha256": "56491449efa4504db07aceac173dfd0368d0f9a6580e280a7f629055ebef06a2"
+    },
+    {
+      "path": "docs/drone-stack-integration/README.md",
+      "before_sha256": null,
+      "after_sha256": "361294b781e78f151d85e86f830aeff38b0e00ddbaf37018678b923198b61dc1"
+    },
+    {
+      "path": "docs/drone-stack-integration/validation/ds-prism-actual.json",
+      "before_sha256": null,
+      "after_sha256": "8e9373be7b668d7689469409c03f9e518df00453da6f5ecc8cf40add3f4e726f"
+    },
+    {
+      "path": "docs/drone-stack-integration/validation/ds-prism-actual.log",
+      "before_sha256": null,
+      "after_sha256": "7f2b1f810ba47120538c3799b11529a15b4005771fb877eb67deb42b285f391d"
+    },
+    {
+      "path": "docs/drone-stack-integration/validation/ds-profile-tests.log",
+      "before_sha256": null,
+      "after_sha256": "d11f4735823dfa1f491389cf2f3094acaece18d9552e79d2cda208c15254c895"
+    },
+    {
+      "path": "docs/drone-stack-integration/validation/ds-server-tests.log",
+      "before_sha256": null,
+      "after_sha256": "1e085bd43bffdba2202060f0787f6818fbc8b178e489832c3ddd001437605440"
+    },
+    {
+      "path": "docs/drone-stack-integration/validation/ds-syntax.log",
+      "before_sha256": null,
+      "after_sha256": "b3811c3d85f3a5978df7c67009e9286f1625707ff897d369cd83cec2606dc6fa"
+    },
+    {
+      "path": "docs/drone-stack-integration/validation/environment.log",
+      "before_sha256": null,
+      "after_sha256": "71d723d490033e2eb3af8506b10b06b8fabec1098f5e19e79fc36488b6f41eab"
+    },
+    {
+      "path": "docs/drone-stack-integration/validation/exact-m1.json",
+      "before_sha256": null,
+      "after_sha256": "cd38f0174d3a099cca4751d909a61bc3ef85168956c0387a8da98ca1447c3144"
+    },
+    {
+      "path": "docs/drone-stack-integration/validation/exact-m1.log",
+      "before_sha256": null,
+      "after_sha256": "22ed4aa66b4849f70e91d3a993f32b85162ff993f69af86159b4f50e560532b4"
+    },
+    {
+      "path": "docs/drone-stack-integration/validation/export-parity.log",
+      "before_sha256": null,
+      "after_sha256": "5d68728f49ad91fa530488a0e661f179b95edd7348ee98bc4a5377775f2845fa"
+    },
+    {
+      "path": "docs/drone-stack-integration/validation/offline-check.log",
+      "before_sha256": null,
+      "after_sha256": "e01377240c108a800693b9e86a97eec7d2b9a590149a262e34b803c483f9024c"
+    },
+    {
+      "path": "docs/drone-stack-integration/validation/reference-v05-m1.json",
+      "before_sha256": null,
+      "after_sha256": "3fb6b1bf88e989bb9a42380c8972ebd5303d977896a8f3bf0bf686c536996c24"
+    },
+    {
+      "path": "packages/backend/src/modules/verify/drone-stack/drone-stack.controller.ts",
+      "before_sha256": null,
+      "after_sha256": "19de33cff6d72960246691be86a9ed92fb9dfd190def75bd3700d292f4084558"
+    },
+    {
+      "path": "packages/backend/src/modules/verify/drone-stack/prism-runner.ts",
+      "before_sha256": null,
+      "after_sha256": "4ce42331043ee5c351a3d0457a3b54f7565d45bf570904a9ebc0c5caf8955be1"
+    },
+    {
+      "path": "packages/backend/src/modules/verify/drone-stack/profile-runner.ts",
+      "before_sha256": null,
+      "after_sha256": "fcd40d4dec69750b1485ff579745462548047e8e4f7ed32fe194c05af8cafbc9"
+    },
+    {
+      "path": "packages/backend/src/modules/verify/drone-stack/profile-worker.ts",
+      "before_sha256": null,
+      "after_sha256": "c90a4609fa28a02faa5b049771782c890f68c942fc40fbabd33b5182f0053ee3"
+    },
+    {
+      "path": "packages/backend/src/modules/verify/verify.module.ts",
+      "before_sha256": "4fb0dae6f6d6b80368d51058ecd5a9f6a5a347ebd2b275fed3bc5dc607bacaf3",
+      "after_sha256": "0f813fed45ef856b14a8e7fe94cca12ea2e984d62574e94ff326aa94503723a1"
+    },
+    {
+      "path": "packages/frontend/e2e/drone-stack.spec.ts",
+      "before_sha256": null,
+      "after_sha256": "1fd8d09c70d3a1090e8f4f7b2bd8c5e6a5f0eb1494744b7551f474ebcd9553c4"
+    },
+    {
+      "path": "packages/frontend/src/app/api/drone-stack/route.ts",
+      "before_sha256": null,
+      "after_sha256": "057d9f539822059a771c708e86017185d12aa1a7e9e5086e449438db889cdbf5"
+    },
+    {
+      "path": "packages/frontend/src/app/drone-stack/page.tsx",
+      "before_sha256": null,
+      "after_sha256": "43c46317b8677525b199a13bb24d33d2c6f1f3a049c2a62e93694506fcad84ad"
+    },
+    {
+      "path": "packages/frontend/src/app/page.tsx",
+      "before_sha256": "9c1f62b0109d8169dc0bc111458e53795a07de2012061370d6e6d2487fdb739f",
+      "after_sha256": "70ad475782455bdd1275c5de97a2cdef02a8b4dca2811b0d84fafb29cce5b9ab"
+    },
+    {
+      "path": "packages/simulation-engine/src/drone-stack/adapter.ts",
+      "before_sha256": null,
+      "after_sha256": "d6ab5d14604031dad713a3a8155f18de32cabbeee479c0e884b9c18e8c39e8fd"
+    },
+    {
+      "path": "packages/simulation-engine/src/drone-stack/balance.ts",
+      "before_sha256": null,
+      "after_sha256": "7d9125da6ca162a91ab8a4ba7055f5e8125d435eb6a0e5cda56be4f162af716c"
+    },
+    {
+      "path": "packages/simulation-engine/src/drone-stack/interval.ts",
+      "before_sha256": null,
+      "after_sha256": "aeb402472166d3d66dced09f04919900eb2a00e3555f88ac76b22b74fac0bc1c"
+    },
+    {
+      "path": "packages/simulation-engine/src/drone-stack/model.ts",
+      "before_sha256": null,
+      "after_sha256": "f6fd7b84200e3aef2f462f467311f3c75bb795f23dde34d50858e492a27a2728"
+    },
+    {
+      "path": "packages/simulation-engine/src/drone-stack/prism.ts",
+      "before_sha256": null,
+      "after_sha256": "e73df9812b19d114cc05f4e799834ceccdd5aa9f2a9ad1f066ab6d8b57081c4a"
+    },
+    {
+      "path": "packages/simulation-engine/src/drone-stack/profile.ts",
+      "before_sha256": null,
+      "after_sha256": "67678c8226f5d0f7dee1faa641e1388cc555c3ab3ee7468a718bd2e2dea977f9"
+    },
+    {
+      "path": "packages/simulation-engine/src/drone-stack/stack.ts",
+      "before_sha256": null,
+      "after_sha256": "cc2d2859246573c14af73285d6c413e08303cb74d44670d0bd05bc3b6c465de5"
+    },
+    {
+      "path": "packages/simulation-engine/src/drone-stack/structural.ts",
+      "before_sha256": null,
+      "after_sha256": "6b80b02e0467ff32a3643857a42e498ebd5b801633dbdc068c2aa798064a5642"
+    },
+    {
+      "path": "packages/simulation-engine/src/drone-stack/trace.ts",
+      "before_sha256": null,
+      "after_sha256": "a5d7d06ea17fd8c054da3b347cb3f391732c7d88aca1f5ce1e41a6a74cfc3d68"
+    },
+    {
+      "path": "packages/simulation-engine/src/index.ts",
+      "before_sha256": "dfc7b41eae40a7bb1b28f2b5b7fcdc6be4f44c2d83de86f19a79d47cd1908d36",
+      "after_sha256": "319a851587af4fd9f69058d81fed191f8e8da00e3e255b722a991cfed5cce5c1"
+    },
+    {
+      "path": "tests/drone-stack/acceptance-http.cjs",
+      "before_sha256": null,
+      "after_sha256": "30efe30158ebb226fb68c804690cd4f5f65e00c693cc80ddabe19c7207db3206"
+    },
+    {
+      "path": "tests/drone-stack/offline-check.sh",
+      "before_sha256": null,
+      "after_sha256": "b068bda52266ffeb65d6acb7387e117d60ca49296744d7245f9b0502026f7d9f"
+    },
+    {
+      "path": "tests/drone-stack/profile.cjs",
+      "before_sha256": null,
+      "after_sha256": "0136bb3342e72f53a071e788288c81821308b11e4456a5a0757cf14de023e1bd"
+    },
+    {
+      "path": "tests/drone-stack/server.cjs",
+      "before_sha256": null,
+      "after_sha256": "af4f435f37dba18f70d80d9149908fdc303d474d7d4a50c655f12361639832c3"
+    }
+  ],
+  "status": "INTEGRATION_CANDIDATE_NOT_DEPLOYMENT_ACCEPTED",
+  "profile_tests": 43,
+  "server_runner_tests": 13,
+  "real_prism": "ERROR ENOENT",
+  "full_build": "NOT_RUN_DEPENDENCIES_UNAVAILABLE"
+}

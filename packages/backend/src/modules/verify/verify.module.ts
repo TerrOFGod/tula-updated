@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { VerifyController } from './api/verify.controller';
+import { DroneStackController } from './drone-stack/drone-stack.controller';
 import { VerifyUseCase } from './application/verify.use-case';
 import { VerificationDispatcher } from './application/verification.dispatcher';
 import { NuSMVExecutor } from './infrastructure/nusmv.executor';
@@ -9,7 +10,7 @@ import { TemporaryFileService } from '../../infrastructure/filesystem/temporary-
 import { CommandExecutor } from '../../infrastructure/process/command-executor';
 
 @Module({
-  controllers: [VerifyController],
+  controllers: [VerifyController, DroneStackController],
   providers: [
     VerifyUseCase,
     VerificationDispatcher,

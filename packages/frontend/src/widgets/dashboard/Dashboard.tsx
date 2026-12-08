@@ -8,7 +8,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { Textarea } from '@/shared/ui/textarea';
-import { Loader2, Plus, Trash2, Edit2, Image as ImageIcon, Settings } from 'lucide-react';
+import Link from 'next/link';
+import { Loader2, Plus, Trash2, Edit2, Image as ImageIcon, Settings, Cpu } from 'lucide-react';
 import { cn } from '@/shared/utils';
 
 interface GraphMeta {
@@ -192,6 +193,12 @@ export function Dashboard({ onSelectGraph }: DashboardProps) {
                 <button onClick={handleLogout} className="text-rose-500 hover:text-rose-600 font-bold transition-colors">Logout</button>
               </div>
             )}
+            <Link
+              href="/drone-stack"
+              className="inline-flex items-center rounded-xl px-5 py-3 font-bold text-indigo-700 bg-white/90 hover:bg-white border border-indigo-200 shadow-sm hover:shadow-md transition-all hover:-translate-y-0.5"
+            >
+              <Cpu className="w-5 h-5 mr-2" /> DroneStack
+            </Link>
             <Button onClick={handleCreate} className="rounded-xl px-6 py-6 font-bold shadow-lg shadow-indigo-200 hover:shadow-indigo-300 transition-all bg-indigo-600 hover:bg-indigo-700 hover:-translate-y-0.5">
               <Plus className="w-5 h-5 mr-2" /> New Graph
             </Button>

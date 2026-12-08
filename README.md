@@ -126,3 +126,7 @@ export const nodeConfig = {
 
 ### 2. Register Custom Behaviors
 To change how a node handles inputs/outputs during step evaluation, add or modify a strategy in the backend under `backend/src/core/simulation/tree/strategies/`. Inherit from the base behaviour pattern, implement the logic, and register it in the `TreeBasedEngine`.
+
+## DroneStack research profile (integration candidate)
+
+The separate `/drone-stack` workspace uses the versioned synchronous DroneStack v0.5 kernel and the authenticated `/drone-stack` API. Existing tree models are unchanged. See [integration instructions and validation status](docs/drone-stack-integration/README.md). Full deployment acceptance and actual PRISM execution are still required.
