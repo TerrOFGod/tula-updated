@@ -35,10 +35,11 @@ export async function verifyDroneStack(raw:unknown,timeoutMs=120000){
     const bin=process.env.PRISM_BIN||'prism';
     const run=await command(bin,['model.pm','model.props'],dir,timeoutMs);
     // Record actual solver metadata if printed. Do not infer a certified error bound.
-    const version=run.stdout.match(/^PRISM\s+version\s+([^\r\n]+)/im)?.[1]??null;
+    const version=(run.stdout.match(/^PRISM\s+version\s+([^\r\n]+)/im)??run.stdout.match(/^Version:\s*([^\r\n]+)/im))?.[1]?.trim()??null;
     const log={...run,solverVersion:version,executable:bin,args:['model.pm','model.props'],timeoutMs,specSha256:hash,manifest:generated.manifest,queries:generated.queries,model:generated.model,properties:generated.properties};
     if(run.limit)return {status:'UNKNOWN',reason:run.limit==='time'?'PRISM timeout':'PRISM output limit exceeded',...log};
-    if(run.code!==0)return {status:run.signal?'UNKNOWN':'ERROR',reason:'PRISM process failed or unavailable',...log};
+    const oom=/Out of memory|OutOfMemoryError/i.test(run.stdout+'\n'+run.stderr);
+    if(run.code!==0)return {status:(run.signal||oom)?'UNKNOWN':'ERROR',reason:oom?'PRISM out of memory':'PRISM process failed or unavailable',...log};
     const results=DroneStack.parsePrismOutput(run.stdout+'\n'+run.stderr,0,generated.queries.length);
     if(results.some(x=>x.status==='ERROR'))return {status:'ERROR',reason:'PRISM reported an error',results,...log};
     if(results.length!==generated.queries.length||results.some(x=>x.status!=='VALUE'))return {status:'UNKNOWN',reason:'Missing or invalid quantitative results',results,...log};

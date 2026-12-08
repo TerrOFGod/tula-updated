@@ -8,7 +8,7 @@ export function parsePrismOutput(stdout:string,exitCode:number|null,expected:num
  if(exitCode!==0||/(^|\n)\s*(Error|Exception):/im.test(stdout))return [{status:'ERROR',reason:'PRISM failed or exited abnormally'}];
  const matches=[...stdout.matchAll(/^Result:\s*(.+?)\s*$/gm)];
  if(matches.length!==expected)return [{status:'UNKNOWN',reason:`Expected ${expected} results, received ${matches.length}`}];
- return matches.map(m=>{const x=m[1].trim();if(x==='true'||x==='false')return {status:x==='true'?'TRUE':'FALSE',raw:x};if(/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(x)&&Number.isFinite(Number(x)))return {status:'VALUE',value:Number(x),raw:x};return {status:'UNKNOWN',reason:`Unrecognized or nonfinite result: ${x}`};});
+ return matches.map(m=>{const x=m[1].trim();if(x==='true'||x==='false')return {status:x==='true'?'TRUE':'FALSE',raw:x};const numMatch=x.match(/^([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)(?:\s*\([^)\r\n]+\))?$/);if(numMatch&&Number.isFinite(Number(numMatch[1])))return {status:'VALUE',value:Number(numMatch[1]),raw:x};return {status:'UNKNOWN',reason:`Unrecognized or nonfinite result: ${x}`};});
 }
 export function contractFromValues(D:number[],S:number,config:Config,absoluteError?:number){
  check(config);if(D.length!==3||D.some(x=>!Number.isFinite(x)||x<0)||!Number.isFinite(S)||S<0)throw Error('Invalid rewards');
