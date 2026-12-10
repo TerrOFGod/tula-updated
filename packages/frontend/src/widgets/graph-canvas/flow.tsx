@@ -25,7 +25,7 @@ import "@xyflow/react/dist/style.css";
 
 import dynamic from "next/dynamic";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, FolderPlus } from "lucide-react";
+import { ArrowLeft, Camera, ChevronDown, Download, FileJson, FolderPlus, Upload } from "lucide-react";
 import { Button } from '@/shared/ui/button';
 import { Toolbar } from "./components/toolbar";
 import { useStore } from "@/state/store/store";
@@ -46,6 +46,8 @@ import { SubgraphInstanceInspector } from "./components/subgraph-instance-inspec
 import { PortManagerPopover } from "./components/port-manager-popover";
 import { RightSidebarTrigger } from "./components/right-sidebar-trigger";
 import { useGraphSync } from "./hooks/use-graph-sync";
+import { useGraphIO } from "@/features/graph-import/use-graph-io";
+import { useLocale } from "@/shared/i18n/locale-context";
 import { useNodeDoubleClick } from "@/features/node-edit/hooks/use-node-double-click";
 import {
   AGGREGATED_EDGE_PREFIX,
@@ -178,10 +180,33 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
   const [focusMode, setFocusMode] = useState(false);
   const [layoutDir, setLayoutDir] = useState<'RIGHT' | 'DOWN'>('RIGHT');
   const [svgExportOpen, setSvgExportOpen] = useState(false);
+  const [fileMenuOpen, setFileMenuOpen] = useState(false);
+  const fileMenuRef = useRef<HTMLDivElement | null>(null);
+  const headerFileInputRef = useRef<HTMLInputElement | null>(null);
+  const { exportGraph, importGraph } = useGraphIO();
+  const { locale, setLocale } = useLocale();
   const [selectedSubgraphIds, setSelectedSubgraphIds] = useState<string[]>([]);
   const [groupingPromptOpen, setGroupingPromptOpen] = useState(false);
   const [manualGroupTitle, setManualGroupTitle] = useState("");
   const isEraserActive = canvasMode === 'eraser';
+
+  useEffect(() => {
+    if (!fileMenuOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (fileMenuRef.current && !fileMenuRef.current.contains(e.target as globalThis.Node)) {
+        setFileMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setFileMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [fileMenuOpen]);
 
   const handleToggleGrid = useCallback(() => setShowGrid((v) => !v), []);
   const handleToggleFocusMode = useCallback(() => setFocusMode((v) => !v), []);
@@ -757,17 +782,92 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
                         </Button>
                       )}
                     </div>
-                    <div className="flex items-center gap-3">
-                      <div className={cn(
-                        "hidden sm:inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold border transition-colors duration-300",
-                        canvasMode === 'eraser'
-                          ? "bg-red-50 text-red-700 border-red-200/60"
-                          : canvasMode === 'select'
-                          ? "bg-amber-50 text-amber-700 border-amber-200/60"
-                          : "bg-indigo-50 text-indigo-700 border-indigo-200/60"
-                      )}>
-                        {canvasMode === 'eraser' ? "Eraser Mode (Hold Shift for edges only)" : canvasMode === 'select' ? "Selection Mode" : "Pan Mode"}
+                    <div className="flex items-center gap-2">
+                      {canvasMode === 'eraser' && (
+                        <div className="hidden sm:inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold border bg-red-50 text-red-700 border-red-200/60">
+                          {locale === "ru"
+                            ? "Ластик (Shift — только рёбра)"
+                            : "Eraser Mode (Hold Shift for edges only)"}
+                        </div>
+                      )}
+
+                      <input
+                        type="file"
+                        accept=".json"
+                        ref={headerFileInputRef}
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) importGraph(file);
+                          if (e.target) e.target.value = "";
+                        }}
+                        className="hidden"
+                      />
+
+                      <div className="relative" ref={fileMenuRef}>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setFileMenuOpen((v) => !v)}
+                          className="h-8 px-2.5 text-xs gap-1.5 bg-white text-slate-700"
+                        >
+                          <FileJson className="w-3.5 h-3.5 text-indigo-600" />
+                          <span>{locale === "ru" ? "Файл" : "File"}</span>
+                          <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                        </Button>
+
+                        {fileMenuOpen && (
+                          <div className="absolute right-0 top-full mt-1.5 z-50 w-52 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl text-xs">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setFileMenuOpen(false);
+                                headerFileInputRef.current?.click();
+                              }}
+                              className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 cursor-pointer"
+                            >
+                              <Upload className="w-3.5 h-3.5 text-indigo-600" />
+                              <span>{locale === "ru" ? "Импорт JSON" : "Import JSON"}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setFileMenuOpen(false);
+                                exportGraph();
+                              }}
+                              className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 cursor-pointer"
+                            >
+                              <Download className="w-3.5 h-3.5 text-indigo-600" />
+                              <span>{locale === "ru" ? "Экспорт JSON" : "Export JSON"}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setFileMenuOpen(false);
+                                handleOpenSvgExport();
+                              }}
+                              className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 cursor-pointer"
+                            >
+                              <Camera className="w-3.5 h-3.5 text-indigo-600" />
+                              <span>
+                                {locale === "ru" ? "Экспорт SVG островков" : "Export SVG Snapshots"}
+                              </span>
+                            </button>
+                          </div>
+                        )}
                       </div>
+
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setLocale(locale === "en" ? "ru" : "en")}
+                        className="h-8 px-2 text-xs font-semibold text-slate-600 hover:bg-indigo-50 hover:text-indigo-700"
+                        title={locale === "ru" ? "Switch to English" : "Переключить на русский"}
+                      >
+                        {locale === "en" ? "EN" : "RU"}
+                      </Button>
+
                       <RightSidebarTrigger />
                     </div>
                   </header>
