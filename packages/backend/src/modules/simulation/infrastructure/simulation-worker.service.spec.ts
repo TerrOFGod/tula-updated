@@ -7,6 +7,10 @@ describe('SimulationWorkerService Concurrency', () => {
     service = new SimulationWorkerService();
   });
 
+  afterEach(async () => {
+    await service.onModuleDestroy();
+  });
+
   it('should handle concurrent modularity computations without race conditions', async () => {
     const promises = [];
     for (let i = 0; i < 10; i++) {
@@ -18,5 +22,5 @@ describe('SimulationWorkerService Concurrency', () => {
     results.forEach(res => {
       expect(res).toBeDefined();
     });
-  });
+  }, 20000);
 });

@@ -8,6 +8,7 @@ import { AbstractionSlice, createAbstractionSlice } from "./slices/abstraction-s
 import { VerificationSlice, createVerificationSlice } from "./slices/verification-slice";
 import { SimTraceSlice, createSimTraceSlice } from "./slices/simtrace-slice";
 import { ParameterSlice, createParameterSlice } from "./slices/parameter-slice";
+import { ViewSlice, createViewSlice } from "./slices/view-slice";
 
 export type StoreState =
   NodeSlice &
@@ -17,7 +18,8 @@ export type StoreState =
   AbstractionSlice &
   VerificationSlice &
   SimTraceSlice &
-  ParameterSlice;
+  ParameterSlice &
+  ViewSlice;
 
 export const useStore = create<StoreState>((...args) => ({
   ...createNodeSlice(...args),
@@ -28,4 +30,5 @@ export const useStore = create<StoreState>((...args) => ({
   ...createVerificationSlice(...args),
   ...createSimTraceSlice(...args),
   ...createParameterSlice(...args),
+  ...createViewSlice(...args),
 }));

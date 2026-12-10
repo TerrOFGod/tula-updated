@@ -34,6 +34,7 @@ export const nodeColor = (node: Node) => {
     case 'operator': return '#e11d48'; // rose-600
     case 'spawner': return '#c026d3'; // fuchsia-600
     case 'reference': return '#60a5fa'; // blue-400
+    case 'subgraph': return '#4f46e5'; // indigo-600
     default: return '#64748b';
   }
 };

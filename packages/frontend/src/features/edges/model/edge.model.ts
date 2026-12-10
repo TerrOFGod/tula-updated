@@ -8,6 +8,56 @@ import {
 import { PositionHandler, EdgePathType } from './edge.types';
 import { EdgeBlock, EdgeSubtype } from '@tula/shared-types';
 
+export function snapWaypointToNeighbors(
+  point: { x: number; y: number },
+  points: [number, number][],
+  handlerIndex: number
+): { x: number; y: number } {
+  const prev = points[handlerIndex];
+  const next = points[handlerIndex + 2];
+  if (!prev && !next) return point;
+
+  const candidates: Array<{ x: number; y: number; dist: number }> = [];
+  if (prev) {
+    candidates.push({ x: point.x, y: prev[1], dist: Math.abs(point.y - prev[1]) });
+    candidates.push({ x: prev[0], y: point.y, dist: Math.abs(point.x - prev[0]) });
+  }
+  if (next) {
+    candidates.push({ x: point.x, y: next[1], dist: Math.abs(point.y - next[1]) });
+    candidates.push({ x: next[0], y: point.y, dist: Math.abs(point.x - next[0]) });
+  }
+  candidates.sort((a, b) => a.dist - b.dist);
+  return { x: candidates[0].x, y: candidates[0].y };
+}
+
+export function findNearestSegmentIndex(
+  point: { x: number; y: number },
+  points: [number, number][]
+): number {
+  if (points.length <= 2) return 0;
+  let bestIdx = 0;
+  let bestDist = Infinity;
+  for (let i = 0; i < points.length - 1; i++) {
+    const [ax, ay] = points[i];
+    const [bx, by] = points[i + 1];
+    const abx = bx - ax;
+    const aby = by - ay;
+    const lenSq = abx * abx + aby * aby;
+    const t =
+      lenSq > 1e-6
+        ? Math.max(0, Math.min(1, ((point.x - ax) * abx + (point.y - ay) * aby) / lenSq))
+        : 0;
+    const projX = ax + t * abx;
+    const projY = ay + t * aby;
+    const d = Math.hypot(point.x - projX, point.y - projY);
+    if (d < bestDist) {
+      bestDist = d;
+      bestIdx = i;
+    }
+  }
+  return bestIdx;
+}
+
 export const buildEdgePoints = (
   sourceX: number,
   sourceY: number,

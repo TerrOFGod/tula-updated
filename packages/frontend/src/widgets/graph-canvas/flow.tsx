@@ -6,16 +6,25 @@ import {
   Background,
   BackgroundVariant,
   Node,
+  Edge,
+  Connection,
+  NodeChange,
+  EdgeChange,
+  Panel,
   useReactFlow,
+  useStoreApi,
   ReactFlowProvider,
   XYPosition,
   ConnectionMode,
   SelectionMode,
 } from "@xyflow/react";
+import { toast } from "sonner";
+import { EdgeChannelKind, PortDefinition } from "@tula/shared-types";
+import { markerEnd } from "@/shared/utils";
 import "@xyflow/react/dist/style.css";
 
 import dynamic from "next/dynamic";
-import { memo, useCallback, useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { Button } from '@/shared/ui/button';
 import { Toolbar } from "./components/toolbar";
@@ -31,9 +40,20 @@ import { CanvasLegend } from "./components/canvas-legend";
 import { ActiveOverlayBanner } from "./components/active-overlay-banner";
 import { defaultEdgeOptions, nodeColor } from "./model/canvas-config";
 import { UnifiedCanvasHud } from "./components/unified-canvas-hud";
+import { ViewTabsBar } from "./components/view-tabs-bar";
+import { AggregatedEdgePopover } from "./components/aggregated-edge-popover";
+import { SubgraphInstanceInspector } from "./components/subgraph-instance-inspector";
+import { PortManagerPopover } from "./components/port-manager-popover";
 import { RightSidebarTrigger } from "./components/right-sidebar-trigger";
 import { useGraphSync } from "./hooks/use-graph-sync";
 import { useNodeDoubleClick } from "@/features/node-edit/hooks/use-node-double-click";
+import {
+  AGGREGATED_EDGE_PREFIX,
+  buildCanvasProjection,
+  getProjectionScopeKey,
+  IMPLICIT_EDGE_PREFIX,
+  SUBGRAPH_NODE_PREFIX,
+} from "@tula/shared-utils";
 
 import { NodeDetailsModal } from "@/features/node-details/node-details-modal";
 import {
@@ -104,6 +124,21 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
     setSimulationAddNode,
     topKPaths,
     isSimulating,
+    presentation,
+    activeTabId,
+    breadcrumbGroupIds,
+    presentationMode,
+    expandedGroupIds,
+    showImplicitDependencies,
+    parameters,
+    autoVerificationResults,
+    focusedCanonicalNodeId,
+    addEdge: addCanonicalEdge,
+    attachEdgeToGroupPort,
+    updateGroupPosition,
+    updateScopedNodePosition,
+    setTabViewport,
+    setFocusedCanonicalNodeId,
   } = useStore(
     useShallow((s) => ({
       nodes: s.nodes,
@@ -116,6 +151,21 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
       setSimulationAddNode: s.setSimulationAddNode,
       topKPaths: s.topKPaths,
       isSimulating: s.isSimulating,
+      presentation: s.presentation,
+      activeTabId: s.activeTabId,
+      breadcrumbGroupIds: s.breadcrumbGroupIds,
+      presentationMode: s.presentationMode,
+      expandedGroupIds: s.expandedGroupIds,
+      showImplicitDependencies: s.showImplicitDependencies,
+      parameters: s.parameters,
+      autoVerificationResults: s.autoVerificationResults,
+      focusedCanonicalNodeId: s.focusedCanonicalNodeId,
+      addEdge: s.addEdge,
+      attachEdgeToGroupPort: s.attachEdgeToGroupPort,
+      updateGroupPosition: s.updateGroupPosition,
+      updateScopedNodePosition: s.updateScopedNodePosition,
+      setTabViewport: s.setTabViewport,
+      setFocusedCanonicalNodeId: s.setFocusedCanonicalNodeId,
     }))
   );
 
@@ -136,7 +186,11 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
   );
   const handleOpenSvgExport = useCallback(() => setSvgExportOpen(true), []);
 
-  const { screenToFlowPosition } = useReactFlow();
+  const { screenToFlowPosition, getViewport, setViewport, fitView } = useReactFlow();
+  const rfStore = useStoreApi();
+  const subgraphMeasuredRef = useRef<Map<string, { width: number; height: number }>>(new Map());
+  const prevProjectedNodesRef = useRef<Map<string, Node>>(new Map());
+  const prevProjectedNodesArrayRef = useRef<Node[]>([]);
 
   // Register simulation functions on mount
   useEffect(() => {
@@ -144,19 +198,220 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
     setSimulationAddNode(addNode);
   }, [screenToFlowPosition, addNode, setSimulationScreenToFlowPosition, setSimulationAddNode]);
 
+  const projection = useMemo(
+    () =>
+      buildCanvasProjection({
+        nodes: nodes as any,
+        edges: edges as any,
+        presentation,
+        activeTabId,
+        breadcrumbGroupIds,
+        presentationMode,
+        expandedGroupIds,
+        showImplicitDependencies,
+        parameters,
+        autoVerificationResults,
+      }),
+    [
+      nodes,
+      edges,
+      presentation,
+      activeTabId,
+      breadcrumbGroupIds,
+      presentationMode,
+      expandedGroupIds,
+      showImplicitDependencies,
+      parameters,
+      autoVerificationResults,
+    ]
+  );
+
+  const projectedNodes = useMemo(() => {
+    const rawList = projection.viewNodes as Node[];
+    const nodeLookup = rfStore.getState().nodeLookup;
+    const prevMap = prevProjectedNodesRef.current;
+    const nextMap = new Map<string, Node>();
+    const nextList: Node[] = new Array(rawList.length);
+
+    for (let i = 0; i < rawList.length; i++) {
+      const raw = rawList[i];
+      const lookupMeasured = nodeLookup.get(raw.id)?.measured;
+      const resolvedMeasured =
+        raw.measured?.width !== undefined && raw.measured?.height !== undefined
+          ? raw.measured
+          : subgraphMeasuredRef.current.get(raw.id) ??
+            (lookupMeasured?.width !== undefined && lookupMeasured?.height !== undefined
+              ? { width: lookupMeasured.width, height: lookupMeasured.height }
+              : undefined);
+
+      const prev = prevMap.get(raw.id);
+      const dataEqual = prev
+        ? prev.data === raw.data ||
+          (raw.id.startsWith(SUBGRAPH_NODE_PREFIX) &&
+            JSON.stringify(prev.data) === JSON.stringify(raw.data))
+        : false;
+
+      if (
+        prev &&
+        dataEqual &&
+        prev.type === raw.type &&
+        prev.parentId === raw.parentId &&
+        prev.hidden === raw.hidden &&
+        prev.selected === raw.selected &&
+        prev.position.x === raw.position.x &&
+        prev.position.y === raw.position.y &&
+        prev.measured?.width === resolvedMeasured?.width &&
+        prev.measured?.height === resolvedMeasured?.height
+      ) {
+        nextList[i] = prev;
+        nextMap.set(raw.id, prev);
+      } else {
+        const stabilized: Node = resolvedMeasured ? { ...raw, measured: resolvedMeasured } : raw;
+        nextList[i] = stabilized;
+        nextMap.set(raw.id, stabilized);
+      }
+    }
+
+    prevProjectedNodesRef.current = nextMap;
+    const prevArr = prevProjectedNodesArrayRef.current;
+    if (nextList.length === prevArr.length && nextList.every((n, i) => n === prevArr[i])) {
+      return prevArr;
+    }
+    prevProjectedNodesArrayRef.current = nextList;
+    return nextList;
+  }, [projection.viewNodes, rfStore]);
+
+  const projectedEdges = projection.viewEdges as Edge[];
+  const currentScopeKey = getProjectionScopeKey(projection.activeRootGroupId);
+
+  const handleBeforeSwitchTab = useCallback(() => {
+    try {
+      const vp = getViewport();
+      setTabViewport(activeTabId, vp);
+    } catch {
+      // Ignore if ReactFlow instance is not yet initialized
+    }
+  }, [activeTabId, getViewport, setTabViewport]);
+
+  const handleResetLayoutFitView = useCallback(() => {
+    requestAnimationFrame(() => {
+      fitView({ padding: 0.22, minZoom: 0.2, maxZoom: 1.15, duration: 200 });
+    });
+  }, [fitView]);
+
+  // Restore saved viewport when switching tabs or breadcrumbs
+  useEffect(() => {
+    if (focusedCanonicalNodeId) return;
+    const activeTab = presentation?.views.find((v) => v.id === activeTabId);
+    const savedVp = breadcrumbGroupIds.length === 0 ? activeTab?.viewport : undefined;
+    const raf = requestAnimationFrame(() => {
+      if (savedVp) {
+        setViewport(savedVp, { duration: 150 });
+      } else {
+        fitView({ padding: 0.22, minZoom: 0.2, maxZoom: 1.15, duration: 200 });
+      }
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [activeTabId, breadcrumbGroupIds, presentation?.views, focusedCanonicalNodeId, setViewport, fitView]);
+
+  // Focus camera onto jumped canonical node
+  useEffect(() => {
+    if (!focusedCanonicalNodeId) return;
+    const raf = requestAnimationFrame(() => {
+      fitView({ nodes: [{ id: focusedCanonicalNodeId }], padding: 0.35, duration: 300 });
+      setFocusedCanonicalNodeId(null);
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [focusedCanonicalNodeId, fitView, setFocusedCanonicalNodeId]);
+
+  const handleCanvasNodesChange = useCallback(
+    (changes: NodeChange[]) => {
+      const canonicalChanges: NodeChange[] = [];
+      const isScopedView = !projection.isFullGraph && Boolean(presentation);
+      let seedPositions: Record<string, { x: number; y: number }> | undefined;
+      const getSeedPositions = () => {
+        if (!seedPositions && isScopedView && !presentation?.scopedNodePositions?.[currentScopeKey]) {
+          seedPositions = {};
+          for (let j = 0; j < projectedNodes.length; j++) {
+            const pn = projectedNodes[j];
+            seedPositions[pn.id] = pn.position;
+          }
+        }
+        return seedPositions;
+      };
+
+      for (let i = 0; i < changes.length; i++) {
+        const ch = changes[i];
+        const id = "id" in ch ? ch.id : "";
+        const isSubgraph = typeof id === "string" && id.startsWith(SUBGRAPH_NODE_PREFIX);
+
+        if (isSubgraph && ch.type === "dimensions" && ch.dimensions) {
+          subgraphMeasuredRef.current.set(id, {
+            width: ch.dimensions.width,
+            height: ch.dimensions.height,
+          });
+          continue;
+        }
+
+        if (ch.type === "position" && ch.position && typeof id === "string") {
+          if (isScopedView) {
+            updateScopedNodePosition(currentScopeKey, id, ch.position, getSeedPositions());
+            continue;
+          }
+          if (isSubgraph) {
+            updateGroupPosition(id.slice(SUBGRAPH_NODE_PREFIX.length), ch.position);
+            continue;
+          }
+        }
+
+        if (!isSubgraph) {
+          canonicalChanges.push(ch);
+        }
+      }
+      if (canonicalChanges.length > 0) {
+        onNodesChange(canonicalChanges);
+      }
+    },
+    [
+      onNodesChange,
+      updateGroupPosition,
+      updateScopedNodePosition,
+      projection.isFullGraph,
+      presentation,
+      currentScopeKey,
+      projectedNodes,
+    ]
+  );
+
+  const handleCanvasEdgesChange = useCallback(
+    (changes: EdgeChange[]) => {
+      const canonicalChanges = changes.filter((ch) => {
+        const id = "id" in ch ? ch.id : "";
+        return (
+          typeof id !== "string" ||
+          (!id.startsWith(AGGREGATED_EDGE_PREFIX) && !id.startsWith(IMPLICIT_EDGE_PREFIX))
+        );
+      });
+      if (canonicalChanges.length > 0) {
+        onEdgesChange(canonicalChanges);
+      }
+    },
+    [onEdgesChange]
+  );
+
   const focusNeighborhood = useMemo(() => {
     if (!focusMode) return null;
     const selectedIds = new Set<string>();
-    for (let i = 0; i < nodes.length; i++) {
-      const n = nodes[i];
+    for (let i = 0; i < projectedNodes.length; i++) {
+      const n = projectedNodes[i];
       if (n.selected && !n.data?.hidden) selectedIds.add(n.id);
     }
     if (selectedIds.size === 0) return null;
 
     const neighborIds = new Set<string>(selectedIds);
     const activeEdgeIds = new Set<string>();
-    for (let i = 0; i < edges.length; i++) {
-      const e = edges[i];
+    for (let i = 0; i < projectedEdges.length; i++) {
+      const e = projectedEdges[i];
       if (selectedIds.has(e.source) || selectedIds.has(e.target)) {
         neighborIds.add(e.source);
         neighborIds.add(e.target);
@@ -164,29 +419,28 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
       }
     }
     return { neighborIds, activeEdgeIds };
-  }, [focusMode, nodes, edges]);
+  }, [focusMode, projectedNodes, projectedEdges]);
 
   const visibleNodes = useMemo(() => {
-    const filtered = nodes.filter((node) => !node.data?.hidden);
-    if (!focusNeighborhood) return filtered;
+    if (!focusNeighborhood) return projectedNodes;
     const { neighborIds } = focusNeighborhood;
-    return filtered.map((node) =>
+    return projectedNodes.map((node) =>
       neighborIds.has(node.id)
         ? node
         : { ...node, style: { ...node.style, opacity: 0.22 } }
     );
-  }, [nodes, focusNeighborhood]);
+  }, [projectedNodes, focusNeighborhood]);
 
   const displayedEdges = useMemo(() => {
     const hasTopK = !isSimulating && topKPaths && topKPaths.length > 0;
     if (!hasTopK && !focusNeighborhood) {
-      return edges;
+      return projectedEdges;
     }
 
     const topPathEdges = hasTopK ? new Set(topKPaths[0] || []) : null;
     const otherPathsEdges = hasTopK ? new Set(topKPaths.slice(1).flat()) : null;
 
-    return edges.map((edge) => {
+    return projectedEdges.map((edge) => {
       let nextEdge = edge;
       if (hasTopK && topPathEdges && otherPathsEdges) {
         if (topPathEdges.has(edge.id)) {
@@ -219,7 +473,7 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
       }
       return nextEdge;
     });
-  }, [edges, topKPaths, isSimulating, focusNeighborhood]);
+  }, [projectedEdges, topKPaths, isSimulating, focusNeighborhood]);
 
   const activeCanvasValue = useMemo(() => ({
     screenToFlowPosition: (pos: XYPosition) => screenToFlowPosition(pos),
@@ -227,6 +481,168 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
   }), [screenToFlowPosition, addNode]);
 
   const [concreteConfigNode, setConcreteConfigNode] = useState<Node | null>(null);
+  const [pendingPinConnection, setPendingPinConnection] = useState<{
+    srcGroupId?: string;
+    srcPortId?: string;
+    tgtGroupId?: string;
+    tgtPortId?: string;
+    channelKind: EdgeChannelKind;
+    srcCandidates: string[];
+    tgtCandidates: string[];
+    selectedSrc: string;
+    selectedTgt: string;
+  } | null>(null);
+
+  const collectGroupMemberIds = useCallback(
+    (groupId: string): string[] => {
+      if (!presentation) return [];
+      const out: string[] = [];
+      const stack = [groupId];
+      while (stack.length > 0) {
+        const gid = stack.pop()!;
+        const grp = presentation.groups.find((g) => g.id === gid);
+        if (!grp) continue;
+        out.push(...grp.nodeIds);
+        presentation.groups.forEach((c) => {
+          if (c.parentGroupId === gid) stack.push(c.id);
+        });
+      }
+      return out;
+    },
+    [presentation]
+  );
+
+  const commitPinConnection = useCallback(
+    (params: {
+      srcInternalId: string;
+      tgtInternalId: string;
+      channelKind: EdgeChannelKind;
+      srcGroupId?: string;
+      srcPortId?: string;
+      tgtGroupId?: string;
+      tgtPortId?: string;
+    }) => {
+      const { srcInternalId, tgtInternalId, channelKind, srcGroupId, srcPortId, tgtGroupId, tgtPortId } =
+        params;
+      const edgeId = `pin-${srcInternalId}-${tgtInternalId}-${Date.now()}`;
+      const edgeData: Record<string, unknown> = {
+        type: "bezier",
+        positionHandlers: [],
+        toBeDeleted: false,
+        value: 1,
+        edgeBlock: channelKind === "trigger" ? "trigger" : "resource",
+        edgeSubtype:
+          channelKind === "probabilistic"
+            ? "probabilistic"
+            : channelKind === "modifier"
+              ? "modifier"
+              : "default",
+      };
+      if (channelKind === "probabilistic") {
+        edgeData.probability = 1;
+      }
+
+      const newEdge: Edge = {
+        id: edgeId,
+        source: srcInternalId,
+        target: tgtInternalId,
+        type: "positionable-edge",
+        markerEnd: { ...markerEnd },
+        style: { stroke: "#000", strokeWidth: 2 },
+        data: edgeData,
+      };
+      addCanonicalEdge(newEdge);
+
+      if (srcGroupId && srcPortId) {
+        attachEdgeToGroupPort(srcGroupId, srcPortId, edgeId, srcInternalId);
+      }
+      if (tgtGroupId && tgtPortId) {
+        attachEdgeToGroupPort(tgtGroupId, tgtPortId, edgeId, tgtInternalId);
+      }
+      toast.success("Связь между пинами создана");
+    },
+    [addCanonicalEdge, attachEdgeToGroupPort]
+  );
+
+  const handleCanvasConnect = useCallback(
+    (connection: Connection) => {
+      const src = connection.source;
+      const tgt = connection.target;
+      if (!src || !tgt) return;
+
+      const isSrcGroup = src.startsWith(SUBGRAPH_NODE_PREFIX);
+      const isTgtGroup = tgt.startsWith(SUBGRAPH_NODE_PREFIX);
+
+      if (!isSrcGroup && !isTgtGroup) {
+        onConnect(connection);
+        return;
+      }
+
+      const srcGroupId = isSrcGroup ? src.slice(SUBGRAPH_NODE_PREFIX.length) : undefined;
+      const tgtGroupId = isTgtGroup ? tgt.slice(SUBGRAPH_NODE_PREFIX.length) : undefined;
+      const srcViewNode = isSrcGroup ? projectedNodes.find((n) => n.id === src) : undefined;
+      const tgtViewNode = isTgtGroup ? projectedNodes.find((n) => n.id === tgt) : undefined;
+      const srcPorts = (srcViewNode?.data?.ports as PortDefinition[] | undefined) ?? [];
+      const tgtPorts = (tgtViewNode?.data?.ports as PortDefinition[] | undefined) ?? [];
+
+      const srcPort = connection.sourceHandle
+        ? srcPorts.find((p) => p.id === connection.sourceHandle)
+        : undefined;
+      const tgtPort = connection.targetHandle
+        ? tgtPorts.find((p) => p.id === connection.targetHandle)
+        : undefined;
+
+      const channelKind: EdgeChannelKind =
+        srcPort?.channelKind ?? tgtPort?.channelKind ?? "resource";
+
+      if (channelKind === "implicit_condition") {
+        toast.info("Зависимости условий задаются в conditionValue ребра");
+        return;
+      }
+
+      const srcCandidates = isSrcGroup
+        ? srcPort && srcPort.internalNodeIds.length > 0
+          ? srcPort.internalNodeIds
+          : collectGroupMemberIds(srcGroupId!)
+        : [src];
+      const tgtCandidates = isTgtGroup
+        ? tgtPort && tgtPort.internalNodeIds.length > 0
+          ? tgtPort.internalNodeIds
+          : collectGroupMemberIds(tgtGroupId!)
+        : [tgt];
+
+      if (srcCandidates.length === 0 || tgtCandidates.length === 0) {
+        toast.error("В выбранном блоке нет узлов для соединения");
+        return;
+      }
+
+      if (srcCandidates.length === 1 && tgtCandidates.length === 1) {
+        commitPinConnection({
+          srcInternalId: srcCandidates[0],
+          tgtInternalId: tgtCandidates[0],
+          channelKind,
+          srcGroupId,
+          srcPortId: srcPort?.id,
+          tgtGroupId,
+          tgtPortId: tgtPort?.id,
+        });
+        return;
+      }
+
+      setPendingPinConnection({
+        srcGroupId,
+        srcPortId: srcPort?.id,
+        tgtGroupId,
+        tgtPortId: tgtPort?.id,
+        channelKind,
+        srcCandidates,
+        tgtCandidates,
+        selectedSrc: srcCandidates[0],
+        selectedTgt: tgtCandidates[0],
+      });
+    },
+    [onConnect, projectedNodes, collectGroupMemberIds, commitPinConnection]
+  );
 
   const handleNodeDoubleClick = useNodeDoubleClick(setConcreteConfigNode);
 
@@ -271,16 +687,20 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
                       <RightSidebarTrigger />
                     </div>
                   </header>
+                  <ViewTabsBar
+                    onBeforeSwitchTab={handleBeforeSwitchTab}
+                    onResetLayoutAfterClear={handleResetLayoutFitView}
+                  />
                   <div className="flex-1 min-h-0">
-                    <div className="relative h-[calc(100vh-3.5rem)] w-full">
+                    <div className="relative h-full w-full">
                       <ReactFlow
                         nodes={visibleNodes}
                         nodeTypes={nodeTypes}
                         edges={displayedEdges}
                         edgeTypes={edgeTypes}
-                        onNodesChange={onNodesChange}
-                        onEdgesChange={onEdgesChange}
-                        onConnect={onConnect}
+                        onNodesChange={handleCanvasNodesChange}
+                        onEdgesChange={handleCanvasEdgesChange}
+                        onConnect={handleCanvasConnect}
                         onReconnect={onReconnect}
                         connectionMode={ConnectionMode.Loose}
                         defaultEdgeOptions={defaultEdgeOptions}
@@ -302,6 +722,90 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
                         <Controls position="bottom-right" />
                         <CanvasLegend />
                         <ActiveOverlayBanner />
+                        <AggregatedEdgePopover aggregatedEdgesById={projection.aggregatedEdgesById} />
+                        <SubgraphInstanceInspector />
+                        <PortManagerPopover />
+                        {pendingPinConnection && (
+                          <Panel position="top-center" className="z-50 mt-2">
+                            <div className="w-[340px] rounded-xl border border-indigo-200 bg-white/95 p-3 shadow-lg backdrop-blur-md space-y-2.5 text-xs">
+                              <div className="font-semibold text-slate-900">
+                                Уточнить внутренние узлы связи ({pendingPinConnection.channelKind})
+                              </div>
+                              <div className="space-y-1">
+                                <div className="text-[10px] text-slate-500">Исходящий узел</div>
+                                <select
+                                  value={pendingPinConnection.selectedSrc}
+                                  onChange={(e) =>
+                                    setPendingPinConnection((prev) =>
+                                      prev ? { ...prev, selectedSrc: e.target.value } : prev
+                                    )
+                                  }
+                                  className="w-full h-7 rounded border border-input bg-white px-2 text-xs"
+                                >
+                                  {pendingPinConnection.srcCandidates.map((id) => {
+                                    const n = nodes.find((item) => item.id === id);
+                                    return (
+                                      <option key={id} value={id}>
+                                        {String(n?.data?.name || id)}
+                                      </option>
+                                    );
+                                  })}
+                                </select>
+                              </div>
+                              <div className="space-y-1">
+                                <div className="text-[10px] text-slate-500">Целевой узел</div>
+                                <select
+                                  value={pendingPinConnection.selectedTgt}
+                                  onChange={(e) =>
+                                    setPendingPinConnection((prev) =>
+                                      prev ? { ...prev, selectedTgt: e.target.value } : prev
+                                    )
+                                  }
+                                  className="w-full h-7 rounded border border-input bg-white px-2 text-xs"
+                                >
+                                  {pendingPinConnection.tgtCandidates.map((id) => {
+                                    const n = nodes.find((item) => item.id === id);
+                                    return (
+                                      <option key={id} value={id}>
+                                        {String(n?.data?.name || id)}
+                                      </option>
+                                    );
+                                  })}
+                                </select>
+                              </div>
+                              <div className="flex gap-2">
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  className="flex-1 h-7 text-xs bg-indigo-600 hover:bg-indigo-700"
+                                  onClick={() => {
+                                    commitPinConnection({
+                                      srcInternalId: pendingPinConnection.selectedSrc,
+                                      tgtInternalId: pendingPinConnection.selectedTgt,
+                                      channelKind: pendingPinConnection.channelKind,
+                                      srcGroupId: pendingPinConnection.srcGroupId,
+                                      srcPortId: pendingPinConnection.srcPortId,
+                                      tgtGroupId: pendingPinConnection.tgtGroupId,
+                                      tgtPortId: pendingPinConnection.tgtPortId,
+                                    });
+                                    setPendingPinConnection(null);
+                                  }}
+                                >
+                                  Соединить
+                                </Button>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-7 text-xs"
+                                  onClick={() => setPendingPinConnection(null)}
+                                >
+                                  Отмена
+                                </Button>
+                              </div>
+                            </div>
+                          </Panel>
+                        )}
                         <NodeDetailsModal />
                         {concreteConfigNode && (
                           <AbstractionConcreteConfig
@@ -346,7 +850,6 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
 }
 
 // Wrap the component before exporting
-import { toast } from "sonner";
 
 export default function FlowWrapper({ graphId, onBack }: { graphId?: string | null, onBack?: () => void }) {
   const { loading, saveStatus } = useGraphSync(graphId);

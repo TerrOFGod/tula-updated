@@ -5,6 +5,7 @@ import { usePositionableEdge } from "./hooks/use-positionable-edge";
 import { EdgeView } from "./components/edge-view";
 import { EdgeControls } from "./components/edge-controls";
 import { EdgeUI } from "./components/edge-ui";
+import { AggregatedEdge } from "./components/aggregated-edge";
 import { getPointAlongPoints } from "./model/edge.model";
 
 const EMPTY_EDGE_DATA = {};
@@ -199,4 +200,5 @@ export const PositionableEdge = memo<EdgeProps>((props) => {
 
 export const edgeTypes = {
   "positionable-edge": PositionableEdge,
+  "aggregated-edge": AggregatedEdge,
 };

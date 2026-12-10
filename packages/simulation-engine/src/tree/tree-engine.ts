@@ -223,6 +223,18 @@ export class TreeBasedEngine {
     return this.resolveIndex;
   }
 
+  /**
+   * Resets per-micro-step transient state (`time`, `sourcesGeneratedThisTick`,
+   * `_nodesByNameMap`) while preserving live `nodeStates`, `graph`, and lookup
+   * caches so a single `TreeBasedEngine` instance can execute many micro-steps
+   * identically to reconstructing an engine per step.
+   */
+  public prepareNextMicroStep(): void {
+    this.time = 0;
+    this.sourcesGeneratedThisTick.clear();
+    this._nodesByNameMap = undefined;
+  }
+
   public reset(): void {
     this.time = 0;
     this.pendingEvents.length = 0;

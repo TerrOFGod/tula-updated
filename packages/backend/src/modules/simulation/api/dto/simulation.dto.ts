@@ -17,6 +17,20 @@ export class SimulationStepDto {
   @IsArray()
   @IsOptional()
   parameters?: any[];
+
+  @IsArray()
+  @IsOptional()
+  pendingTasks?: any[];
+
+  @IsOptional()
+  rng?: any;
+
+  @IsOptional()
+  boundary?: any;
+
+  @IsArray()
+  @IsOptional()
+  componentNodeIds?: string[];
 }
 
 export class SimulationRunDto {
@@ -38,6 +52,16 @@ export class SimulationRunDto {
   @IsArray()
   @IsOptional()
   parameters?: any[];
+
+  @IsOptional()
+  @IsString()
+  scale?: 'micro' | 'logicalTick';
+
+  @IsOptional()
+  boundary?: any;
+
+  @IsOptional()
+  rng?: any;
 }
 
 export class ScenarioAnalysisDto {
@@ -82,4 +106,41 @@ export class SimTraceRequestDto {
   @IsArray()
   @IsOptional()
   parameters?: any[];
+}
+
+export class SimulationBatchSessionsDto {
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => GraphNodeDto)
+  nodes: GraphNodeDto[];
+
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => GraphEdgeDto)
+  edges: GraphEdgeDto[];
+
+  @IsInt()
+  @Min(1)
+  ticks: number;
+
+  @IsInt()
+  @Min(1)
+  sessions: number;
+
+  @IsOptional()
+  @IsInt()
+  baseSeed?: number;
+
+  @IsOptional()
+  useSeed?: boolean;
+
+  @IsArray()
+  @IsOptional()
+  parameters?: any[];
+
+  @IsOptional()
+  boundary?: any;
+
+  @IsOptional()
+  includeTimeline?: boolean;
 }

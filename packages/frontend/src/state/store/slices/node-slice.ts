@@ -37,6 +37,17 @@ export interface NodeSlice {
   setIsDebugMode: (val: boolean) => void;
   microStepCount: number;
   setMicroStepCount: (val: number | ((prev: number) => number)) => void;
+  logicalTickCount: number;
+  setLogicalTickCount: (val: number | ((prev: number) => number)) => void;
+  sessionTargetTicks: number;
+  setSessionTargetTicks: (val: number) => void;
+  useSeed: boolean;
+  setUseSeed: (val: boolean) => void;
+  rngSeed: number;
+  setRngSeed: (seed: number) => void;
+  rngState: number[] | undefined;
+  setRngState: (state: number[] | undefined) => void;
+  generateNewSeed: () => number;
   turnLimit: number;
   setTurnLimit: (val: number) => void;
   pendingTasks: any[];
@@ -49,10 +60,25 @@ export const createNodeSlice: StateCreator<NodeSlice> = (set, get, api) => ({
   edges: [],
   isDebugMode: false,
   microStepCount: 0,
+  logicalTickCount: 0,
+  sessionTargetTicks: 10,
+  useSeed: false,
+  rngSeed: 42,
+  rngState: undefined,
   turnLimit: 100,
   pendingTasks: [],
   setIsDebugMode: (val: boolean) => set({ isDebugMode: val }),
   setMicroStepCount: (val) => set((state) => ({ microStepCount: typeof val === 'function' ? val(state.microStepCount) : val })),
+  setLogicalTickCount: (val) => set((state) => ({ logicalTickCount: typeof val === 'function' ? val(state.logicalTickCount) : val })),
+  setSessionTargetTicks: (val) => set({ sessionTargetTicks: Math.max(1, Math.floor(val || 1)) }),
+  setUseSeed: (val) => set({ useSeed: val, rngState: undefined }),
+  setRngSeed: (seed) => set({ rngSeed: Math.trunc(seed) || 1, rngState: undefined }),
+  setRngState: (rngState) => set({ rngState }),
+  generateNewSeed: () => {
+    const nextSeed = Math.floor(Math.random() * 2147483647) + 1;
+    set({ rngSeed: nextSeed, rngState: undefined });
+    return nextSeed;
+  },
   setTurnLimit: (val) => set({ turnLimit: val }),
   setPendingTasks: (tasks) => set({ pendingTasks: tasks }),
   addNodes: (payload: Node | Node[]) => {

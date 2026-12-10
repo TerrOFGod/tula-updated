@@ -24,7 +24,9 @@ import {
   LayoutGrid,
   Crosshair,
   ArrowRight,
-  ArrowDown
+  ArrowDown,
+  Layers,
+  Shuffle
 } from "lucide-react";
 import { useGraphIO } from "@/features/graph-import/use-graph-io";
 import { useStore } from "@/state/store/store";
@@ -61,14 +63,20 @@ export const UnifiedCanvasHud = memo(function UnifiedCanvasHud({
   onOpenSvgExport,
   className,
 }: UnifiedCanvasHudProps) {
-  const { start, stop, step, reset, isRunning, isAnimating } = useSimulation();
+  const { start, stop, step, stepComponent, stepLogicalTick, runSession, reset, isRunning, isAnimating } = useSimulation();
   const { applyLayout } = useAutoLayout();
   const { locale, setLocale, t } = useLocale();
   const isDebugMode = useStore((state) => state.isDebugMode);
   const setIsDebugMode = useStore((state) => state.setIsDebugMode);
   const microStepCount = useStore((state) => state.microStepCount);
-  const turnLimit = useStore((state) => state.turnLimit);
-  const setTurnLimit = useStore((state) => state.setTurnLimit);
+  const logicalTickCount = useStore((state) => state.logicalTickCount);
+  const sessionTargetTicks = useStore((state) => state.sessionTargetTicks);
+  const setSessionTargetTicks = useStore((state) => state.setSessionTargetTicks);
+  const useSeed = useStore((state) => state.useSeed);
+  const setUseSeed = useStore((state) => state.setUseSeed);
+  const rngSeed = useStore((state) => state.rngSeed);
+  const setRngSeed = useStore((state) => state.setRngSeed);
+  const generateNewSeed = useStore((state) => state.generateNewSeed);
   const { exportGraph, importGraph } = useGraphIO();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -285,12 +293,14 @@ export const UnifiedCanvasHud = memo(function UnifiedCanvasHud({
             )}></span>
           </div>
 
-          {/* Micro Step Counter */}
-            <div className="flex items-center text-xs font-medium text-neutral-600 mr-2 bg-neutral-100 px-2 py-1 rounded-md">
-              Step: {microStepCount}
+          {/* Counters: Microsteps & Logical Ticks */}
+            <div className="flex items-center gap-1.5 text-xs font-medium text-neutral-600 mr-1.5 bg-neutral-100 px-2 py-1 rounded-md whitespace-nowrap">
+              <span>Step: {microStepCount}</span>
+              <span className="text-neutral-300">|</span>
+              <span className="text-indigo-700 font-semibold">Tick: {logicalTickCount}</span>
             </div>
 
-            {/* Micro Step Button */}
+            {/* 1. Micro Step */}
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
@@ -304,30 +314,35 @@ export const UnifiedCanvasHud = memo(function UnifiedCanvasHud({
                 </Button>
               </TooltipTrigger>
               <TooltipContent side="top" className="text-xs">
-                <span>Micro Step</span>
+                <span>{locale === "ru" ? "Микрошаг" : "Micro Step"}</span>
               </TooltipContent>
             </Tooltip>
 
-            {/* Turn Limit Input */}
-            <div className="flex items-center gap-1 ml-1 mr-1">
-              <span className="text-[10px] font-medium text-neutral-500">{locale === "ru" ? "Ходы:" : "Turns:"}</span>
-              <input
-                type="number"
-                min="1"
-                max="1000"
-                value={turnLimit}
-                onChange={(e) => setTurnLimit(Number(e.target.value) || 100)}
-                className="w-12 h-6 text-xs text-center border border-neutral-300 rounded focus:outline-none focus:border-indigo-500 bg-white/50"
-              />
-            </div>
-
-            {/* Turn Button */}
+            {/* 2. Component Step */}
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
                   variant="ghost"
                   size="icon"
-                  onClick={() => step('turn')}
+                  onClick={() => stepComponent()}
+                  disabled={isRunning || isAnimating}
+                  className="h-8 w-8 rounded-full hover:bg-indigo-50 hover:text-indigo-600 disabled:opacity-40"
+                >
+                  <Layers className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="top" className="text-xs">
+                <span>{locale === "ru" ? "Шаг компонента" : "Step Component"}</span>
+              </TooltipContent>
+            </Tooltip>
+
+            {/* 3. Logical Game Tick */}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => stepLogicalTick()}
                   disabled={isRunning || isAnimating}
                   className="h-8 w-8 rounded-full hover:bg-indigo-50 hover:text-indigo-600 disabled:opacity-40"
                 >
@@ -335,9 +350,90 @@ export const UnifiedCanvasHud = memo(function UnifiedCanvasHud({
                 </Button>
               </TooltipTrigger>
               <TooltipContent side="top" className="text-xs">
-                <span>Execute Turn</span>
+                <span>{locale === "ru" ? "Игровой такт" : "Logical Tick"}</span>
               </TooltipContent>
             </Tooltip>
+
+            {/* 4. Session Run (N Ticks) */}
+            <div className="flex items-center gap-1 ml-1 mr-1 bg-neutral-100/80 rounded-full px-2 py-0.5">
+              <span className="text-[10px] font-medium text-neutral-500">{locale === "ru" ? "Такты:" : "Ticks:"}</span>
+              <input
+                type="number"
+                min="1"
+                max="1000"
+                value={sessionTargetTicks}
+                onChange={(e) => setSessionTargetTicks(Number(e.target.value) || 10)}
+                className="w-11 h-6 text-xs text-center border border-neutral-300 rounded focus:outline-none focus:border-indigo-500 bg-white"
+              />
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => runSession()}
+                    disabled={isRunning || isAnimating}
+                    className="h-7 w-7 rounded-full hover:bg-indigo-100 hover:text-indigo-700 disabled:opacity-40"
+                  >
+                    <SkipForward className="h-3.5 w-3.5" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="top" className="text-xs">
+                  <span>{locale === "ru" ? "Сессия (до N тактов / GAME_END)" : "Run Session (N ticks)"}</span>
+                </TooltipContent>
+              </Tooltip>
+            </div>
+
+            {/* Seed Mode (Variant A: ON = seeded PRNG, OFF = Math.random) */}
+            <div className="flex items-center gap-1.5 border-l border-r border-neutral-200/80 px-2 mx-1">
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <div className="flex items-center gap-1.5">
+                    <Switch
+                      checked={useSeed}
+                      onCheckedChange={setUseSeed}
+                      id="seed-mode-toggle"
+                    />
+                    <Label htmlFor="seed-mode-toggle" className="text-[11px] font-medium text-neutral-700 cursor-pointer">
+                      Seed
+                    </Label>
+                  </div>
+                </TooltipTrigger>
+                <TooltipContent side="top" className="text-xs">
+                  <span>
+                    {useSeed
+                      ? "Детерминированный PRNG по выбранному seed"
+                      : "Случайный режим (Math.random)"}
+                  </span>
+                </TooltipContent>
+              </Tooltip>
+
+              {useSeed && (
+                <>
+                  <input
+                    type="number"
+                    value={rngSeed}
+                    onChange={(e) => setRngSeed(Number(e.target.value) || 1)}
+                    className="w-16 h-6 text-xs text-center border border-neutral-300 rounded focus:outline-none focus:border-indigo-500 bg-white font-mono"
+                    title="Seed"
+                  />
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => generateNewSeed()}
+                        className="h-7 w-7 rounded-full hover:bg-indigo-50 hover:text-indigo-600"
+                      >
+                        <Shuffle className="h-3.5 w-3.5" />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent side="top" className="text-xs">
+                      <span>New seed</span>
+                    </TooltipContent>
+                  </Tooltip>
+                </>
+              )}
+            </div>
 
             {/* Start Button */}
             <Tooltip>

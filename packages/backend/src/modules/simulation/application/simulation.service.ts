@@ -1,5 +1,22 @@
 import { Injectable } from '@nestjs/common';
-import { TreeBasedEngine, groupTreesByPriority, SimNode, SimEdge, TransferTreeNode } from '@tula/simulation-engine';
+import {
+  TreeBasedEngine,
+  groupTreesByPriority,
+  SimNode,
+  SimEdge,
+  TransferTreeNode,
+  resolveRandomProvider,
+  applyStatePatchesToSimNodes,
+  collectPoolSnapshot,
+  stepUntilBoundaryFast,
+  runTicksFast,
+} from '@tula/simulation-engine';
+import {
+  LogicalTickResult,
+  RngConfig,
+  RunTicksResult,
+  TickBoundaryConfig,
+} from '@tula/shared-types';
 import { resolveAllEdgeValues, resolveEdgeValue } from '@tula/shared-utils';
 
 @Injectable()
@@ -11,13 +28,23 @@ export class SimulationService {
    * @param nodes Current list of simulation nodes
    * @param edges Current list of simulation edges
    */
-  step(nodes: SimNode[], edges: SimEdge[], mode?: 'turn' | 'micro', limit?: number, pendingTasks?: any[], parameters?: any[]) {
+  step(
+    nodes: SimNode[],
+    edges: SimEdge[],
+    mode?: 'turn' | 'micro',
+    limit?: number,
+    pendingTasks?: any[],
+    parameters?: any[],
+    rng?: RngConfig,
+  ) {
     const statePatches: Array<{ nodeId: string; data: any }> = [];
+    const { random, getState } = resolveRandomProvider(rng);
 
     const engine = new TreeBasedEngine(nodes, edges, {
       commitStore: (nodeId, data) => {
         statePatches.push({ nodeId, data });
       },
+      random,
     });
 
     const mergeConsumerTrees = (trees: TransferTreeNode[]): TransferTreeNode[] => {
@@ -133,43 +160,104 @@ export class SimulationService {
       resolvedEdgeValues,
       missedEdges: allMissedEdges,
       pendingTasks: currentPending,
+      rngState: getState ? getState() : undefined,
     };
   }
 
   /**
-   * Simulates the graph trajectory for a specified number of steps,
-   * returning pool value histories for charting/time series analysis.
-   *
-   * @param nodes Current list of simulation nodes
-   * @param edges Current list of simulation edges
-   * @param steps Total steps to simulate (default 30)
-   * @param parameters List of graph parameters
+   * Executes a sequence of standard micro-steps via `step()` semantics until a
+   * declarative tick boundary or component exit condition is reached, reusing
+   * a single `TreeBasedEngine` instance across micro-steps.
    */
-  run(nodes: SimNode[], edges: SimEdge[], steps = 30, parameters: any[] = []) {
-    const engine = new TreeBasedEngine(nodes, edges, { recordEvents: false });
-    const poolDescriptors = nodes
-      .filter((n) => n.type === "pool" || String(n.data?.struct || "").toLowerCase() === "pool")
-      .map((node) => ({
-        id: node.id,
-        name: String(node.data?.name || node.data?.label || node.id),
-      }));
+  stepUntilBoundary(options: {
+    nodes: SimNode[];
+    edges: SimEdge[];
+    pendingTasks?: any[];
+    parameters?: any[];
+    rng?: RngConfig;
+    boundary?: TickBoundaryConfig;
+    componentNodeIds?: string[];
+  }): LogicalTickResult {
+    return stepUntilBoundaryFast(options);
+  }
+
+  /**
+   * Executes multiple logical ticks sequentially on top of `stepUntilBoundaryFast`,
+   * preserving `pendingTasks` and `rngState` across ticks.
+   */
+  runTicks(options: {
+    nodes: SimNode[];
+    edges: SimEdge[];
+    ticks?: number;
+    pendingTasks?: any[];
+    parameters?: any[];
+    rng?: RngConfig;
+    boundary?: TickBoundaryConfig;
+    targetTickValue?: number;
+  }): RunTicksResult {
+    return runTicksFast(options);
+  }
+
+  /**
+   * Simulates the graph trajectory for a specified number of steps or logical ticks,
+   * returning pool value histories for charting/time series analysis.
+   */
+  run(
+    nodes: SimNode[],
+    edges: SimEdge[],
+    steps = 30,
+    parameters: any[] = [],
+    options?: {
+      scale?: 'micro' | 'logicalTick';
+      boundary?: TickBoundaryConfig;
+      rng?: RngConfig;
+    },
+  ) {
+    if (options?.scale === 'logicalTick') {
+      const res = this.runTicks({
+        nodes,
+        edges,
+        ticks: steps,
+        parameters,
+        boundary: options.boundary,
+        rng: options.rng,
+      });
+      return {
+        data: res.data,
+        ticksExecuted: res.ticksExecuted,
+        microStepsExecuted: res.microStepsExecuted,
+        rngState: res.rngState,
+      };
+    }
+
+    let currentNodes = nodes;
+    let currentPendingTasks: any[] = [];
+    let currentRng = options?.rng ? { ...options.rng } : undefined;
     const data: Record<string, number | string | boolean | undefined>[] = [];
 
     for (let s = 0; s <= steps; s++) {
-      const entry: Record<string, number | string | boolean | undefined> = { step: s };
-      for (let i = 0; i < poolDescriptors.length; i++) {
-        const { id, name } = poolDescriptors[i];
-        const state = engine.getNodeState(id);
-        entry[name] = state?.type === "pool" ? state.value : 0;
-      }
-      data.push(entry);
+      data.push({ step: s, ...collectPoolSnapshot(currentNodes) });
 
       if (s < steps) {
-        const stepResult = engine.step({ nodes, edges, parameters });
-        engine.executeTrees(stepResult.trees);
-        engine.advanceTime();
+        const stepRes = this.step(
+          currentNodes,
+          edges,
+          'micro',
+          1,
+          currentPendingTasks,
+          parameters,
+          currentRng,
+        );
+        currentNodes = applyStatePatchesToSimNodes(currentNodes, stepRes.statePatches);
+        currentPendingTasks = stepRes.pendingTasks ?? [];
+        if (currentRng?.useSeed && stepRes.rngState) {
+          currentRng = { ...currentRng, state: stepRes.rngState };
+        }
       }
     }
-    return { data };
+    return {
+      data,
+      rngState: currentRng?.useSeed ? currentRng.state : undefined,
+    };
   }
 }

@@ -2,7 +2,7 @@ import { Body, Controller, HttpCode, HttpStatus, Post, Inject, UseGuards } from 
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { SimulationService } from '../application/simulation.service';
 import { SimulationWorkerService } from '../infrastructure/simulation-worker.service';
-import { SimulationStepDto, SimulationRunDto, ScenarioAnalysisDto } from './dto/simulation.dto';
+import { SimulationStepDto, SimulationRunDto, ScenarioAnalysisDto, SimulationBatchSessionsDto } from './dto/simulation.dto';
 import { JwtAuthGuard } from '../../auth/api/jwt-auth.guard';
 import { GraphMapper } from '../../graphs/application/graph.mapper';
 
@@ -24,7 +24,25 @@ export class SimulationController {
   step(@Body() body: SimulationStepDto) {
     const nodes = GraphMapper.toDomainNodes(body.nodes);
     const edges = GraphMapper.toDomainEdges(body.edges);
-    return this.simulationService.step(nodes as any, edges as any, 'turn', undefined, undefined, body.parameters);
+    return this.simulationService.step(nodes as any, edges as any, 'turn', undefined, body.pendingTasks, body.parameters, body.rng);
+  }
+
+  @Post('step-tick')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Execute micro-steps until a declarative logical tick boundary' })
+  @ApiResponse({ status: 200, description: 'Returns aggregated state patches and updated queue after one logical tick.' })
+  stepTick(@Body() body: SimulationStepDto) {
+    const nodes = GraphMapper.toDomainNodes(body.nodes);
+    const edges = GraphMapper.toDomainEdges(body.edges);
+    return this.simulationService.stepUntilBoundary({
+      nodes: nodes as any,
+      edges: edges as any,
+      pendingTasks: body.pendingTasks,
+      parameters: body.parameters,
+      rng: body.rng,
+      boundary: body.boundary,
+      componentNodeIds: body.componentNodeIds,
+    });
   }
 
   @Post('deadlock')
@@ -64,7 +82,11 @@ export class SimulationController {
   run(@Body() body: SimulationRunDto) {
     const nodes = GraphMapper.toDomainNodes(body.nodes);
     const edges = GraphMapper.toDomainEdges(body.edges);
-    return this.simulationService.run(nodes as any, edges as any, body.steps, body.parameters);
+    return this.simulationService.run(nodes as any, edges as any, body.steps, body.parameters, {
+      scale: body.scale,
+      boundary: body.boundary,
+      rng: body.rng,
+    });
   }
 
   @Post('simtrace')
@@ -75,5 +97,25 @@ export class SimulationController {
     const nodes = GraphMapper.toDomainNodes(body.nodes);
     const edges = GraphMapper.toDomainEdges(body.edges);
     return this.workerService.generateSimTraceAnalytics(nodes as any, edges as any, body.kSteps, body.nIterations, body.parameters);
+  }
+
+  @Post('batch-sessions')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Run multiple independent simulation sessions in parallel worker threads' })
+  @ApiResponse({ status: 200, description: 'Returns aggregated batch statistics and per-run summaries.' })
+  batchSessions(@Body() body: SimulationBatchSessionsDto) {
+    const nodes = GraphMapper.toDomainNodes(body.nodes);
+    const edges = GraphMapper.toDomainEdges(body.edges);
+    return this.workerService.runBatchSessions({
+      nodes: nodes as any,
+      edges: edges as any,
+      ticks: body.ticks,
+      sessions: body.sessions,
+      baseSeed: body.baseSeed,
+      useSeed: body.useSeed,
+      parameters: body.parameters,
+      boundary: body.boundary,
+      includeTimeline: body.includeTimeline,
+    });
   }
 }

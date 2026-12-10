@@ -165,6 +165,17 @@ export interface AnimationCallbacks {
   finalizeTree?: (tree: TransferTreeNode) => Promise<void> | void;
 }
 
+export type StepMode = 'micro' | 'component' | 'logicalTick' | 'session';
+
+export type TickBoundaryReason =
+  | 'node_complete'
+  | 'pool_increment'
+  | 'component_exit'
+  | 'game_end'
+  | 'wave_complete'
+  | 'idle'
+  | 'limit_exceeded';
+
 export interface StepResult {
   trees: TransferTreeNode[];
   groups: TransferTreeNode[][];
@@ -178,6 +189,67 @@ export interface StepResult {
   resolvedEdgeValues?: Record<string, number>;
   missedEdges?: string[];
   pendingTasks?: PendingTransferTask[];
+  rngState?: number[];
+}
+
+export interface LogicalTickResult {
+  microStepsExecuted: number;
+  boundaryReached: boolean;
+  boundaryReason?: TickBoundaryReason;
+  limitExceeded: boolean;
+  gameEnded: boolean;
+  statePatches: Array<{ nodeId: string; data: Record<string, unknown> }>;
+  events: TreeCommitEvent[];
+  pendingTasks: PendingTransferTask[];
+  resolvedEdgeValues: Record<string, number>;
+  rngState?: number[];
+  poolSnapshot: Record<string, number>;
+}
+
+export interface RunTicksResult {
+  data: Record<string, number | string | boolean | undefined>[];
+  ticksExecuted: number;
+  microStepsExecuted: number;
+  gameEnded: boolean;
+  limitExceeded: boolean;
+  statePatches: Array<{ nodeId: string; data: Record<string, unknown> }>;
+  events: TreeCommitEvent[];
+  pendingTasks: PendingTransferTask[];
+  resolvedEdgeValues: Record<string, number>;
+  rngState?: number[];
+}
+
+export interface BatchPoolStats {
+  mean: number;
+  min: number;
+  max: number;
+  p50: number;
+  p95: number;
+}
+
+export interface BatchSessionRunSummary {
+  runIndex: number;
+  seed: number;
+  ticksExecuted: number;
+  microStepsExecuted: number;
+  gameEnded: boolean;
+  limitExceeded: boolean;
+  finalPools: Record<string, number>;
+  rngState?: number[];
+}
+
+export interface BatchSessionsResult {
+  sessionsRequested: number;
+  sessionsCompleted: number;
+  ticksPerSession: number;
+  baseSeed?: number;
+  durationMs: number;
+  totalTicks: number;
+  totalMicroSteps: number;
+  ticksPerSecond: number;
+  finalPoolStats: Record<string, BatchPoolStats>;
+  meanTimeline: Record<string, number>[];
+  runs: BatchSessionRunSummary[];
 }
 
 export interface PendingTransferTask {
@@ -202,6 +274,7 @@ export interface SimulationStepRequest {
   limit?: number;
   pendingTasks?: PendingTransferTask[];
   parameters?: import('./parameter').Parameter[];
+  rng?: import('./presentation').RngConfig;
 }
 
 export interface TreeEngineOptions {

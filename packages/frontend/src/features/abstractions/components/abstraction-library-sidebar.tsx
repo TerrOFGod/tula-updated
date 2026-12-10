@@ -22,6 +22,7 @@ const AbstractionEditor = dynamic(
 );
 import { useAbstractionInstantiation } from "../hooks/use-abstraction-instantiation";
 import { DraggableNode } from "@/entities/node/nodes/components/draggable-node";
+import { SubgraphTemplatesSection } from "./subgraph-templates-section";
 import { isInsideFlow } from "@/shared/utils/flow-position";
 import { useReactFlow } from "@xyflow/react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
@@ -152,10 +153,13 @@ export const AbstractionLibrarySidebar = memo(({ graphId }: { graphId?: string |
               <Separator className="opacity-60" />
 
               <SidebarContent className="flex-1 overflow-hidden">
-                <div className="px-3 py-2 text-xs font-semibold text-neutral-500 uppercase tracking-wider">
-                  {t("availableAbs")}
-                </div>
-                <ScrollArea className="h-[calc(100vh-10rem)] px-3 pb-3">
+                <ScrollArea className="h-[calc(100vh-10rem)]">
+                  <SubgraphTemplatesSection />
+                  <Separator className="my-2 opacity-60" />
+                  <div className="px-3 py-2 text-xs font-semibold text-neutral-500 uppercase tracking-wider">
+                    {t("availableAbs")}
+                  </div>
+                  <div className="px-3 pb-3">
                   {abstractions.length === 0 ? (
                     <div className="rounded-md border border-dashed p-3 text-xs text-muted-foreground text-center">
                       {t("noAbs")}
@@ -216,6 +220,7 @@ export const AbstractionLibrarySidebar = memo(({ graphId }: { graphId?: string |
                       ))}
                     </SidebarMenu>
                   )}
+                  </div>
                 </ScrollArea>
               </SidebarContent>
             </TabsContent>

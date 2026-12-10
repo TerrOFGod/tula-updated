@@ -32,11 +32,28 @@ export class GraphsService {
     return this.graphRepository.saveGraph(graph);
   }
 
-  async update(id: string, userId: string, nodesData: GraphNodeDto[], edgesData: GraphEdgeDto[], parametersData?: any[], abstractionsData?: any[]): Promise<Graph> {
+  async update(
+    id: string,
+    userId: string,
+    nodesData: GraphNodeDto[],
+    edgesData: GraphEdgeDto[],
+    parametersData?: any[],
+    abstractionsData?: any[],
+    presentationData?: any,
+    subgraphTemplatesData?: any[],
+  ): Promise<Graph> {
     const exists = await this.graphRepository.existsForUser(id, userId);
     if (!exists) throw new NotFoundException('Graph not found');
 
-    await this.graphRepository.updateGraphElements(id, nodesData, edgesData, parametersData, abstractionsData);
+    await this.graphRepository.updateGraphElements(
+      id,
+      nodesData,
+      edgesData,
+      parametersData,
+      abstractionsData,
+      presentationData,
+      subgraphTemplatesData,
+    );
 
     return this.findOne(id, userId);
   }
@@ -46,11 +63,30 @@ export class GraphsService {
     if (!deleted) throw new NotFoundException('Graph not found');
   }
 
-  async commitVersion(graphId: string, userId: string, message: string, nodesData: GraphNodeDto[], edgesData: GraphEdgeDto[], parametersData?: any[], abstractionsData?: any[]): Promise<GraphCommitEntity> {
+  async commitVersion(
+    graphId: string,
+    userId: string,
+    message: string,
+    nodesData: GraphNodeDto[],
+    edgesData: GraphEdgeDto[],
+    parametersData?: any[],
+    abstractionsData?: any[],
+    presentationData?: any,
+    subgraphTemplatesData?: any[],
+  ): Promise<GraphCommitEntity> {
     const exists = await this.graphRepository.existsForUser(graphId, userId);
     if (!exists) throw new NotFoundException('Graph not found');
 
-    return this.graphRepository.commitGraphVersion(graphId, message, nodesData, edgesData, parametersData, abstractionsData);
+    return this.graphRepository.commitGraphVersion(
+      graphId,
+      message,
+      nodesData,
+      edgesData,
+      parametersData,
+      abstractionsData,
+      presentationData,
+      subgraphTemplatesData,
+    );
   }
 
   async getHistory(graphId: string, userId: string): Promise<GraphCommitEntity[]> {
@@ -65,8 +101,16 @@ export class GraphsService {
     const commit = await this.graphRepository.findCommit(graphId, commitId);
     if (!commit) throw new NotFoundException('Commit not found');
 
-    const { nodes, edges, parameters, abstractions } = commit.payload;
-    await this.graphRepository.updateGraphElements(graphId, nodes || [], edges || [], parameters, abstractions);
+    const { nodes, edges, parameters, abstractions, presentation, subgraphTemplates } = commit.payload;
+    await this.graphRepository.updateGraphElements(
+      graphId,
+      nodes || [],
+      edges || [],
+      parameters,
+      abstractions,
+      presentation,
+      subgraphTemplates,
+    );
     return this.findOne(graphId, userId);
   }
 }

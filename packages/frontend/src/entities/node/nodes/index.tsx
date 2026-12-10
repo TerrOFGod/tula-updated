@@ -3,6 +3,7 @@ import { AnyNode } from './model/node.types';
 import { NodeView } from './components/node-view';
 import { ReferenceNodeView } from './components/reference-node-view';
 import { SpecNodeView } from './components/spec-node-view';
+import { SubgraphContainerNode } from './components/subgraph-container-node';
 
 import React, { memo } from 'react';
 
@@ -61,6 +62,7 @@ export const nodeTypes = {
   operatorNode: wrapNode(NodeView),
   referenceNode: wrapNode(ReferenceNodeView),
   spawnerNode: wrapNode(NodeView),
+  subgraphNode: wrapNode(SubgraphContainerNode),
 };
 
 // Export the components themselves just in case 

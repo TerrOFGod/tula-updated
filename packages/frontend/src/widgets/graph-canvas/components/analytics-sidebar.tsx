@@ -134,6 +134,9 @@ export const AnalyticsSidebar: React.FC = () => {
     clearAutoVerificationResults,
     autoVerificationResults,
     parameters,
+    presentation,
+    useSeed,
+    rngSeed,
   } = useStore(
     useShallow((s) => ({
       nodes: s.nodes,
@@ -148,6 +151,9 @@ export const AnalyticsSidebar: React.FC = () => {
       clearAutoVerificationResults: s.clearAutoVerificationResults,
       autoVerificationResults: s.autoVerificationResults,
       parameters: s.parameters,
+      presentation: s.presentation,
+      useSeed: s.useSeed,
+      rngSeed: s.rngSeed,
     }))
   );
 
@@ -426,6 +432,7 @@ export const AnalyticsSidebar: React.FC = () => {
   const [simChartData, setSimChartData] = useState<Record<string, number | string | boolean | undefined>[]>([]);
   const [forecastPool, setForecastPool] = useState("");
   const [showForecast, setShowForecast] = useState(false);
+  const [chartScale, setChartScale] = useState<'micro' | 'logicalTick'>('logicalTick');
 
   const simSignature = useMemo(() => {
     if (activeTab !== "forecast") return "";
@@ -449,8 +456,8 @@ export const AnalyticsSidebar: React.FC = () => {
       } = d;
       return [e.id, e.source, e.target, restData];
     });
-    return JSON.stringify([nSig, eSig, parameters]);
-  }, [activeTab, nodes, edges, parameters]);
+    return JSON.stringify([nSig, eSig, parameters, chartScale, presentation?.tickBoundary, useSeed, rngSeed]);
+  }, [activeTab, nodes, edges, parameters, chartScale, presentation?.tickBoundary, useSeed, rngSeed]);
 
   const runChartSimulation = async (signal?: AbortSignal) => {
     if (poolNodes.length === 0) return;
@@ -463,7 +470,10 @@ export const AnalyticsSidebar: React.FC = () => {
           nodes: toSimNodes(nodes as any),
           edges: toSimEdges(edges as any),
           steps: 30,
-          parameters
+          parameters,
+          scale: chartScale,
+          boundary: presentation?.tickBoundary,
+          rng: { useSeed, seed: rngSeed },
         }),
       });
       if (signal?.aborted) return;
@@ -923,6 +933,31 @@ export const AnalyticsSidebar: React.FC = () => {
                 </CardDescription>
               </CardHeader>
               <CardContent className="p-4 pt-0 space-y-3">
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className="text-neutral-600 font-medium">Шкала X:</span>
+                  <div className="flex items-center rounded border border-neutral-200 bg-neutral-50 p-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setChartScale("micro")}
+                      className={cn(
+                        "rounded px-2 py-0.5 font-medium transition-colors cursor-pointer",
+                        chartScale === "micro" ? "bg-indigo-600 text-white" : "text-neutral-600 hover:text-neutral-900"
+                      )}
+                    >
+                      Микрошаги
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setChartScale("logicalTick")}
+                      className={cn(
+                        "rounded px-2 py-0.5 font-medium transition-colors cursor-pointer",
+                        chartScale === "logicalTick" ? "bg-indigo-600 text-white" : "text-neutral-600 hover:text-neutral-900"
+                      )}
+                    >
+                      Игровые такты
+                    </button>
+                  </div>
+                </div>
                 <div className="h-44 w-full bg-neutral-50/50 rounded border border-neutral-100 p-1">
                   <ForecastChart
                     data={finalChartData}
@@ -933,6 +968,7 @@ export const AnalyticsSidebar: React.FC = () => {
                     )}
                     showForecast={showForecast}
                     forecastPool={forecastPool}
+                    xAxisLabel={chartScale === "logicalTick" ? "Такт" : "Шаг"}
                   />
                 </div>
 

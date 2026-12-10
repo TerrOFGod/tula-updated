@@ -38,7 +38,16 @@ export class GraphsController {
   @Put(':id')
   @ApiOperation({ summary: 'Update graph nodes and edges (Auto-save)' })
   update(@Request() req, @Param('id') id: string, @Body() body: UpdateGraphDto) {
-    return this.graphsService.update(id, req.user.id, body.nodes, body.edges, body.parameters, body.abstractions);
+    return this.graphsService.update(
+      id,
+      req.user.id,
+      body.nodes,
+      body.edges,
+      body.parameters,
+      body.abstractions,
+      body.presentation,
+      body.subgraphTemplates,
+    );
   }
 
   @Delete(':id')
@@ -54,7 +63,17 @@ export class GraphsController {
     @Param('id') id: string,
     @Body() body: CreateCommitDto,
   ) {
-    return this.graphsService.commitVersion(id, req.user.id, body.message, body.nodes, body.edges, (body as any).parameters, (body as any).abstractions);
+    return this.graphsService.commitVersion(
+      id,
+      req.user.id,
+      body.message,
+      body.nodes,
+      body.edges,
+      body.parameters,
+      body.abstractions,
+      body.presentation,
+      body.subgraphTemplates,
+    );
   }
 
   @Get(':id/commits')

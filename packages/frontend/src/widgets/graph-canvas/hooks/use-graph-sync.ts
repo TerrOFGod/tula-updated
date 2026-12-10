@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import { Node } from '@xyflow/react';
 import { useStore } from '@/state/store/store';
 import { authenticatedFetch } from '@/infrastructure/api/api-client';
+import { topologicalSortNodes } from '@tula/shared-utils';
 
 export function useGraphSync(graphId?: string | null) {
   const [loading, setLoading] = useState(false);
@@ -9,6 +11,8 @@ export function useGraphSync(graphId?: string | null) {
     nodes: unknown;
     edges: unknown;
     parameters: unknown;
+    presentation: unknown;
+    subgraphTemplates: unknown;
   } | null>(null);
 
   useEffect(() => {
@@ -49,20 +53,23 @@ export function useGraphSync(graphId?: string | null) {
               data: e.data || {},
             })) || [];
 
-          const sortedNodes = mappedNodes.sort((a: any, b: any) => {
-            if (!a.parentId && b.parentId) return -1;
-            if (a.parentId && !b.parentId) return 1;
-            if (a.parentId === b.id) return 1;
-            if (b.parentId === a.id) return -1;
-            return 0;
-          });
+          const sortedNodes = topologicalSortNodes<Node>(mappedNodes);
 
           const store = useStore.getState();
+          const loadedPresentation = data.presentation ?? null;
+          const loadedTemplates = Array.isArray(data.subgraphTemplates) ? data.subgraphTemplates : [];
+          const initialTabId =
+            loadedPresentation?.views?.length > 0 ? loadedPresentation.views[0].id : 'tab_full';
+
           useStore.setState({
             nodes: sortedNodes,
             edges: mappedEdges,
             ...(Array.isArray(data.parameters) ? { parameters: data.parameters } : {}),
             ...(Array.isArray(data.abstractions) ? { abstractions: data.abstractions } : {}),
+            presentation: loadedPresentation,
+            subgraphTemplates: loadedTemplates,
+            activeTabId: initialTabId,
+            breadcrumbGroupIds: [],
           });
           // Recalculate handles once on loaded edges
           store.setEdges(mappedEdges);
@@ -72,6 +79,8 @@ export function useGraphSync(graphId?: string | null) {
             nodes: after.nodes,
             edges: after.edges,
             parameters: after.parameters,
+            presentation: after.presentation,
+            subgraphTemplates: after.subgraphTemplates,
           };
         }
       } catch (e: any) {
@@ -100,12 +109,16 @@ export function useGraphSync(graphId?: string | null) {
     let prevNodes = initial.nodes;
     let prevEdges = initial.edges;
     let prevParameters = initial.parameters;
+    let prevPresentation = initial.presentation;
+    let prevTemplates = initial.subgraphTemplates;
 
     const unsubscribe = useStore.subscribe((state) => {
       if (
         state.nodes === prevNodes &&
         state.edges === prevEdges &&
-        state.parameters === prevParameters
+        state.parameters === prevParameters &&
+        state.presentation === prevPresentation &&
+        state.subgraphTemplates === prevTemplates
       ) {
         return;
       }
@@ -113,13 +126,17 @@ export function useGraphSync(graphId?: string | null) {
       prevNodes = state.nodes;
       prevEdges = state.edges;
       prevParameters = state.parameters;
+      prevPresentation = state.presentation;
+      prevTemplates = state.subgraphTemplates;
 
       const hydrated = hydratedSnapshotRef.current;
       if (
         hydrated &&
         state.nodes === hydrated.nodes &&
         state.edges === hydrated.edges &&
-        state.parameters === hydrated.parameters
+        state.parameters === hydrated.parameters &&
+        state.presentation === hydrated.presentation &&
+        state.subgraphTemplates === hydrated.subgraphTemplates
       ) {
         return;
       }
@@ -158,6 +175,8 @@ export function useGraphSync(graphId?: string | null) {
               edges: mappedEdges,
               parameters: current.parameters,
               abstractions: current.abstractions,
+              presentation: current.presentation,
+              subgraphTemplates: current.subgraphTemplates,
             }),
             signal,
           });

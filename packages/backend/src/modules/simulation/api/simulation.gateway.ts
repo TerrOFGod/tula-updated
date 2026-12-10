@@ -10,6 +10,7 @@ import {
 import { Server, Socket } from 'socket.io';
 import { SimulationService } from '../application/simulation.service';
 import { SimNode, SimEdge } from '@tula/simulation-engine';
+import { RngConfig, TickBoundaryConfig } from '@tula/shared-types';
 import { Logger, OnModuleDestroy } from '@nestjs/common';
 
 @WebSocketGateway({
@@ -38,15 +39,127 @@ export class SimulationGateway implements OnGatewayConnection, OnGatewayDisconne
 
   @SubscribeMessage('step')
   handleStep(
-    @MessageBody() data: { nodes: SimNode[]; edges: SimEdge[]; mode?: 'turn' | 'micro'; limit?: number; pendingTasks?: any[]; parameters?: any[] },
+    @MessageBody() data: {
+      nodes: SimNode[];
+      edges: SimEdge[];
+      mode?: 'turn' | 'micro';
+      limit?: number;
+      pendingTasks?: any[];
+      parameters?: any[];
+      rng?: RngConfig;
+    },
     @ConnectedSocket() client: Socket,
   ) {
     try {
-      const result = this.simulationService.step(data.nodes, data.edges, data.mode, data.limit, data.pendingTasks, data.parameters);
+      const result = this.simulationService.step(
+        data.nodes,
+        data.edges,
+        data.mode,
+        data.limit,
+        data.pendingTasks,
+        data.parameters,
+        data.rng,
+      );
       client.emit('stepResult', result);
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Unknown error';
       this.logger.error(`WebSocket step failed: ${message}`, err instanceof Error ? err.stack : undefined);
+      client.emit('simulationError', { message });
+    }
+  }
+
+  @SubscribeMessage('stepTick')
+  handleStepTick(
+    @MessageBody() data: {
+      nodes: SimNode[];
+      edges: SimEdge[];
+      pendingTasks?: any[];
+      parameters?: any[];
+      rng?: RngConfig;
+      boundary?: TickBoundaryConfig;
+    },
+    @ConnectedSocket() client: Socket,
+  ) {
+    try {
+      const result = this.simulationService.stepUntilBoundary({
+        nodes: data.nodes,
+        edges: data.edges,
+        pendingTasks: data.pendingTasks,
+        parameters: data.parameters,
+        rng: data.rng,
+        boundary: data.boundary,
+      });
+      client.emit('stepTickResult', result);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Unknown error';
+      this.logger.error(`WebSocket stepTick failed: ${message}`, err instanceof Error ? err.stack : undefined);
+      client.emit('simulationError', { message });
+    }
+  }
+
+  @SubscribeMessage('stepComponent')
+  handleStepComponent(
+    @MessageBody() data: {
+      nodes: SimNode[];
+      edges: SimEdge[];
+      componentNodeIds: string[];
+      pendingTasks?: any[];
+      parameters?: any[];
+      rng?: RngConfig;
+      maxMicroStepsPerTick?: number;
+    },
+    @ConnectedSocket() client: Socket,
+  ) {
+    try {
+      const result = this.simulationService.stepUntilBoundary({
+        nodes: data.nodes,
+        edges: data.edges,
+        pendingTasks: data.pendingTasks,
+        parameters: data.parameters,
+        rng: data.rng,
+        componentNodeIds: data.componentNodeIds,
+        boundary: {
+          mode: 'component_exit',
+          maxMicroStepsPerTick: data.maxMicroStepsPerTick ?? 500,
+        },
+      });
+      client.emit('stepTickResult', result);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Unknown error';
+      this.logger.error(`WebSocket stepComponent failed: ${message}`, err instanceof Error ? err.stack : undefined);
+      client.emit('simulationError', { message });
+    }
+  }
+
+  @SubscribeMessage('runSession')
+  handleRunSession(
+    @MessageBody() data: {
+      nodes: SimNode[];
+      edges: SimEdge[];
+      ticks?: number;
+      pendingTasks?: any[];
+      parameters?: any[];
+      rng?: RngConfig;
+      boundary?: TickBoundaryConfig;
+      targetTickValue?: number;
+    },
+    @ConnectedSocket() client: Socket,
+  ) {
+    try {
+      const result = this.simulationService.runTicks({
+        nodes: data.nodes,
+        edges: data.edges,
+        ticks: data.ticks,
+        pendingTasks: data.pendingTasks,
+        parameters: data.parameters,
+        rng: data.rng,
+        boundary: data.boundary,
+        targetTickValue: data.targetTickValue,
+      });
+      client.emit('sessionResult', result);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Unknown error';
+      this.logger.error(`WebSocket runSession failed: ${message}`, err instanceof Error ? err.stack : undefined);
       client.emit('simulationError', { message });
     }
   }

@@ -4,9 +4,11 @@ import { useStore } from "@/state/store/store";
 import { recalculateEdgesOptimalHandles } from "@/state/store/helpers";
 import { authenticatedFetch } from "@/infrastructure/api/api-client";
 import { io, Socket } from "socket.io-client";
+import { toast } from "sonner";
 import { edgeAnimationBus } from "@/features/edges/edge-animation-bus";
 import { TreeAnimator } from "@tula/simulation-engine";
-import { StepResult, TransferTreeNode } from "@tula/shared-types";
+import { LogicalTickResult, RngConfig, RunTicksResult, StepResult, TransferTreeNode } from "@tula/shared-types";
+import { SUBGRAPH_NODE_PREFIX } from "@tula/shared-utils";
 import { buildHiddenAbstraction } from "@/features/abstractions/services/build-hidden-abstraction";
 
 const ANIMATION_DURATION = 1000;
@@ -120,11 +122,17 @@ export function useSimulation() {
           limit: 1,
           pendingTasks: useStore.getState().pendingTasks,
           parameters: useStore.getState().parameters,
+          rng: {
+            useSeed: useStore.getState().useSeed,
+            seed: useStore.getState().rngSeed,
+            state: useStore.getState().rngState,
+          } satisfies RngConfig,
         });
       });
 
       console.log("[SIMULATION STEP] Received plan from backend:", plan);
       useStore.getState().setPendingTasks((plan as any).pendingTasks || []);
+      useStore.getState().setRngState((plan as any).rngState);
       if (mode === 'micro' && (!plan.groups || plan.groups.length === 0)) {
         useStore.getState().setMicroStepCount(c => c + 1);
       }
@@ -304,39 +312,283 @@ export function useSimulation() {
     }
   }, []);
 
+  const applyAggregatedBatchResult = useCallback(
+    (res: {
+      statePatches?: Array<{ nodeId: string; data: Record<string, unknown> }>;
+      pendingTasks?: any[];
+      resolvedEdgeValues?: Record<string, number>;
+      rngState?: number[];
+      microStepsExecuted?: number;
+      ticksDelta?: number;
+    }) => {
+      const store = useStore.getState();
+      if (res.statePatches && res.statePatches.length > 0) {
+        store.updateNodesData(
+          res.statePatches.map((patch) => ({
+            nodeId: patch.nodeId,
+            newData: patch.data,
+          }))
+        );
+      }
+      store.setPendingTasks(res.pendingTasks ?? []);
+      if (res.resolvedEdgeValues) {
+        store.setResolvedEdgeValues(res.resolvedEdgeValues);
+      }
+      store.setRngState(res.rngState);
+      if (res.microStepsExecuted && res.microStepsExecuted > 0) {
+        store.setMicroStepCount((c) => c + res.microStepsExecuted!);
+      }
+      if (res.ticksDelta && res.ticksDelta > 0) {
+        store.setLogicalTickCount((t) => t + res.ticksDelta!);
+      }
+    },
+    []
+  );
+
+  const emitAndWait = useCallback(
+    <TResult,>(
+      eventName: string,
+      payload: unknown,
+      resultEvent: string,
+      timeoutMs = 15000
+    ): Promise<TResult> => {
+      const socket = getSocket();
+      if (!socket.connected) {
+        socket.connect();
+      }
+      return new Promise<TResult>((resolve, reject) => {
+        const timeoutId = setTimeout(() => {
+          cleanup();
+          reject(new Error(`WebSocket ${eventName} timeout`));
+        }, timeoutMs);
+
+        const onResult = (res: TResult) => {
+          clearTimeout(timeoutId);
+          cleanup();
+          resolve(res);
+        };
+        const onError = (err: { message?: string }) => {
+          clearTimeout(timeoutId);
+          cleanup();
+          reject(new Error(err?.message || `WebSocket ${eventName} failed`));
+        };
+        const cleanup = () => {
+          socket.off(resultEvent, onResult);
+          socket.off("simulationError", onError);
+        };
+
+        socket.on(resultEvent, onResult);
+        socket.on("simulationError", onError);
+        socket.emit(eventName, payload);
+      });
+    },
+    [getSocket]
+  );
+
+  const stepLogicalTick = useCallback(async (): Promise<LogicalTickResult | null> => {
+    if (animatingRef.current || runningRef.current) return null;
+    animatingRef.current = true;
+    setIsAnimating(true);
+
+    try {
+      const state = useStore.getState();
+      const rng: RngConfig = {
+        useSeed: state.useSeed,
+        seed: state.rngSeed,
+        state: state.rngState,
+      };
+      const res = await emitAndWait<LogicalTickResult>(
+        "stepTick",
+        {
+          nodes: toSimNodes(state.nodes as any),
+          edges: toSimEdges(state.edges as any),
+          pendingTasks: state.pendingTasks,
+          parameters: state.parameters,
+          rng,
+          boundary: state.presentation?.tickBoundary,
+        },
+        "stepTickResult",
+        15000
+      );
+
+      applyAggregatedBatchResult({
+        statePatches: res.statePatches,
+        pendingTasks: res.pendingTasks,
+        resolvedEdgeValues: res.resolvedEdgeValues,
+        rngState: res.rngState,
+        microStepsExecuted: res.microStepsExecuted,
+        ticksDelta: res.boundaryReached && res.boundaryReason !== "idle" ? 1 : 0,
+      });
+
+      if (res.limitExceeded) {
+        toast.warning("Достигнут лимит микрошагов внутри игрового такта");
+      }
+      return res;
+    } catch (error: any) {
+      console.error("Logical tick failed:", error);
+      toast.error(error?.message || "Ошибка выполнения игрового такта");
+      return null;
+    } finally {
+      animatingRef.current = false;
+      setIsAnimating(false);
+    }
+  }, [applyAggregatedBatchResult, emitAndWait]);
+
+  const stepComponent = useCallback(async (): Promise<LogicalTickResult | null> => {
+    if (animatingRef.current || runningRef.current) return null;
+    const state = useStore.getState();
+    const groups = state.presentation?.groups ?? [];
+
+    const activeTab = state.presentation?.views.find((v) => v.id === state.activeTabId);
+    const selectedSubgraph = state.nodes.find(
+      (n) => n.selected && (n.type === "subgraphNode" || n.id.startsWith(SUBGRAPH_NODE_PREFIX))
+    );
+
+    let targetGroupId: string | undefined =
+      state.breadcrumbGroupIds.length > 0
+        ? state.breadcrumbGroupIds[state.breadcrumbGroupIds.length - 1]
+        : activeTab?.rootGroupId;
+
+    if (!targetGroupId && selectedSubgraph) {
+      targetGroupId = String(
+        selectedSubgraph.data?.groupId || selectedSubgraph.id.slice(SUBGRAPH_NODE_PREFIX.length)
+      );
+    }
+    if (!targetGroupId && groups.length > 0) {
+      const preferred = groups.find((g) => !g.parentGroupId && g.id !== "grp_session") ?? groups[0];
+      targetGroupId = preferred?.id;
+    }
+
+    if (!targetGroupId || groups.length === 0) {
+      return stepLogicalTick();
+    }
+
+    // Collect canonical node IDs inside targetGroupId and all descendants
+    const componentNodeIds = new Set<string>();
+    const stack = [targetGroupId];
+    while (stack.length > 0) {
+      const gid = stack.pop()!;
+      const grp = groups.find((g) => g.id === gid);
+      if (!grp) continue;
+      grp.nodeIds.forEach((id) => componentNodeIds.add(id));
+      groups.forEach((candidate) => {
+        if (candidate.parentGroupId === gid) stack.push(candidate.id);
+      });
+    }
+
+    if (componentNodeIds.size === 0) {
+      return stepLogicalTick();
+    }
+
+    animatingRef.current = true;
+    setIsAnimating(true);
+
+    try {
+      const rng: RngConfig = {
+        useSeed: state.useSeed,
+        seed: state.rngSeed,
+        state: state.rngState,
+      };
+      const res = await emitAndWait<LogicalTickResult>(
+        "stepComponent",
+        {
+          nodes: toSimNodes(state.nodes as any),
+          edges: toSimEdges(state.edges as any),
+          componentNodeIds: Array.from(componentNodeIds),
+          pendingTasks: state.pendingTasks,
+          parameters: state.parameters,
+          rng,
+        },
+        "stepTickResult",
+        15000
+      );
+
+      applyAggregatedBatchResult({
+        statePatches: res.statePatches,
+        pendingTasks: res.pendingTasks,
+        resolvedEdgeValues: res.resolvedEdgeValues,
+        rngState: res.rngState,
+        microStepsExecuted: res.microStepsExecuted,
+        ticksDelta: 0,
+      });
+
+      if (res.limitExceeded) {
+        toast.warning("Достигнут лимит микрошагов внутри компонента");
+      }
+      return res;
+    } catch (error: any) {
+      console.error("Component step failed:", error);
+      toast.error(error?.message || "Ошибка шага компонента");
+      return null;
+    } finally {
+      animatingRef.current = false;
+      setIsAnimating(false);
+    }
+  }, [applyAggregatedBatchResult, emitAndWait, stepLogicalTick]);
+
+  const runSession = useCallback(
+    async (ticksOverride?: number): Promise<RunTicksResult | null> => {
+      if (animatingRef.current || runningRef.current) return null;
+      animatingRef.current = true;
+      setIsAnimating(true);
+
+      try {
+        const state = useStore.getState();
+        const ticks = Math.max(1, ticksOverride ?? state.sessionTargetTicks ?? 10);
+        const rng: RngConfig = {
+          useSeed: state.useSeed,
+          seed: state.rngSeed,
+          state: state.rngState,
+        };
+        const res = await emitAndWait<RunTicksResult>(
+          "runSession",
+          {
+            nodes: toSimNodes(state.nodes as any),
+            edges: toSimEdges(state.edges as any),
+            ticks,
+            pendingTasks: state.pendingTasks,
+            parameters: state.parameters,
+            rng,
+            boundary: state.presentation?.tickBoundary,
+          },
+          "sessionResult",
+          30000
+        );
+
+        applyAggregatedBatchResult({
+          statePatches: res.statePatches,
+          pendingTasks: res.pendingTasks,
+          resolvedEdgeValues: res.resolvedEdgeValues,
+          rngState: res.rngState,
+          microStepsExecuted: res.microStepsExecuted,
+          ticksDelta: res.ticksExecuted,
+        });
+
+        if (res.limitExceeded) {
+          toast.warning("Сессия остановлена по лимиту микрошагов такта");
+        }
+        return res;
+      } catch (error: any) {
+        console.error("Session run failed:", error);
+        toast.error(error?.message || "Ошибка запуска сессии");
+        return null;
+      } finally {
+        animatingRef.current = false;
+        setIsAnimating(false);
+      }
+    },
+    [applyAggregatedBatchResult, emitAndWait]
+  );
+
   const step = useCallback(async (mode: 'turn' | 'micro' = 'turn') => {
     if (animatingRef.current || runningRef.current) return null;
-    
+
     if (mode === 'micro') {
       return runStep('micro');
     }
-    
-    // mode === 'turn'
-    runningRef.current = true;
-    setIsRunning(true);
-    let lastPlan = null;
-    const limit = useStore.getState().turnLimit || 20;
-    
-    try {
-      for (let i = 0; i < limit; i++) {
-        if (!runningRef.current) break; // Stopped by user
-        
-        lastPlan = await runStep('micro');
-        // If turn finishes naturally (no pending tasks for the current wave)
-        if (!lastPlan || (lastPlan.pendingTasks && lastPlan.pendingTasks.length === 0)) {
-           break;
-        }
-        
-        if (i < limit - 1 && runningRef.current) {
-          await wait(ANIMATION_DURATION);
-        }
-      }
-    } finally {
-      runningRef.current = false;
-      setIsRunning(false);
-    }
-    return lastPlan;
-  }, [runStep]);
+
+    return stepLogicalTick();
+  }, [runStep, stepLogicalTick]);
 
   const stop = useCallback(() => {
     runningRef.current = false;
@@ -431,6 +683,8 @@ export function useSimulation() {
     useStore.setState({
       pendingTasks: [],
       microStepCount: 0,
+      logicalTickCount: 0,
+      rngState: undefined,
       resolvedEdgeValues: {},
       nodes: finalNodes,
       edges: updatedEdges,
@@ -440,6 +694,9 @@ export function useSimulation() {
 
   return {
     step,
+    stepComponent,
+    stepLogicalTick,
+    runSession,
     start,
     stop,
     reset,

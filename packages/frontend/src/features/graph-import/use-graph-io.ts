@@ -1,5 +1,7 @@
 import { useCallback } from "react";
+import { Node } from "@xyflow/react";
 import { useStore } from "@/state/store/store";
+import { topologicalSortNodes } from "@tula/shared-utils";
 
 export const useGraphIO = () => {
   const exportGraph = useCallback(() => {
@@ -9,6 +11,8 @@ export const useGraphIO = () => {
       edges: state.edges,
       parameters: state.parameters,
       abstractions: state.abstractions,
+      presentation: state.presentation,
+      subgraphTemplates: state.subgraphTemplates,
     };
 
     const jsonString = JSON.stringify(graphData, null, 2);
@@ -33,13 +37,7 @@ export const useGraphIO = () => {
 
         if (Array.isArray(data.nodes) && Array.isArray(data.edges)) {
           const state = useStore.getState();
-          const sortedNodes = [...data.nodes].sort((a: any, b: any) => {
-            if (!a.parentId && b.parentId) return -1;
-            if (a.parentId && !b.parentId) return 1;
-            if (a.parentId === b.id) return 1;
-            if (b.parentId === a.id) return -1;
-            return 0;
-          });
+          const sortedNodes = topologicalSortNodes<Node>(data.nodes);
           state.setNodes(sortedNodes);
           state.setEdges(data.edges);
           if (Array.isArray(data.parameters)) {
@@ -48,6 +46,10 @@ export const useGraphIO = () => {
           if (Array.isArray(data.abstractions)) {
             state.setAbstractions(data.abstractions);
           }
+          state.setPresentation(data.presentation ?? null);
+          state.setSubgraphTemplates(
+            Array.isArray(data.subgraphTemplates) ? data.subgraphTemplates : []
+          );
         } else {
           console.error("Invalid graph format: missing nodes or edges array");
           alert("Invalid graph format. File must contain nodes and edges arrays.");

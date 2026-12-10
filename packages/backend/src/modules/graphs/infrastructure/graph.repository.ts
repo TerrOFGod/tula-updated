@@ -95,6 +95,8 @@ export class GraphRepository {
     edgesData: GraphEdgeDto[],
     parametersData?: any[],
     abstractionsData?: any[],
+    presentationData?: any,
+    subgraphTemplatesData?: any[],
   ) {
     const [existingNodes, existingEdges] = await Promise.all([
       manager.find(SimNodeEntity, { where: { graph: { id } } }),
@@ -216,12 +218,31 @@ export class GraphRepository {
     const updateData: any = { updatedAt: new Date() };
     if (parametersData !== undefined) updateData.parameters = parametersData;
     if (abstractionsData !== undefined) updateData.abstractions = abstractionsData;
+    if (presentationData !== undefined) updateData.presentation = presentationData;
+    if (subgraphTemplatesData !== undefined) updateData.subgraphTemplates = subgraphTemplatesData;
     await manager.update(Graph, id, updateData);
   }
 
-  async updateGraphElements(id: string, nodesData: GraphNodeDto[], edgesData: GraphEdgeDto[], parametersData?: any[], abstractionsData?: any[]) {
+  async updateGraphElements(
+    id: string,
+    nodesData: GraphNodeDto[],
+    edgesData: GraphEdgeDto[],
+    parametersData?: any[],
+    abstractionsData?: any[],
+    presentationData?: any,
+    subgraphTemplatesData?: any[],
+  ) {
     await this.graphRepo.manager.transaction(async (manager) => {
-      await this.applyGraphElementsUpdate(manager, id, nodesData, edgesData, parametersData, abstractionsData);
+      await this.applyGraphElementsUpdate(
+        manager,
+        id,
+        nodesData,
+        edgesData,
+        parametersData,
+        abstractionsData,
+        presentationData,
+        subgraphTemplatesData,
+      );
     });
   }
 
@@ -232,12 +253,30 @@ export class GraphRepository {
     edgesData: GraphEdgeDto[],
     parametersData?: any[],
     abstractionsData?: any[],
+    presentationData?: any,
+    subgraphTemplatesData?: any[],
   ): Promise<GraphCommitEntity> {
     return this.graphRepo.manager.transaction(async (manager) => {
-      await this.applyGraphElementsUpdate(manager, id, nodesData, edgesData, parametersData, abstractionsData);
+      await this.applyGraphElementsUpdate(
+        manager,
+        id,
+        nodesData,
+        edgesData,
+        parametersData,
+        abstractionsData,
+        presentationData,
+        subgraphTemplatesData,
+      );
       const commit = manager.create(GraphCommitEntity, {
         message,
-        payload: { nodes: nodesData, edges: edgesData, parameters: parametersData, abstractions: abstractionsData },
+        payload: {
+          nodes: nodesData,
+          edges: edgesData,
+          parameters: parametersData,
+          abstractions: abstractionsData,
+          presentation: presentationData,
+          subgraphTemplates: subgraphTemplatesData,
+        },
         graph: { id },
       });
       return manager.save(GraphCommitEntity, commit);
@@ -248,10 +287,26 @@ export class GraphRepository {
     await this.graphRepo.remove(graph);
   }
 
-  async createCommit(graphId: string, message: string, nodesData: GraphNodeDto[], edgesData: GraphEdgeDto[], parametersData?: any[], abstractionsData?: any[]): Promise<GraphCommitEntity> {
+  async createCommit(
+    graphId: string,
+    message: string,
+    nodesData: GraphNodeDto[],
+    edgesData: GraphEdgeDto[],
+    parametersData?: any[],
+    abstractionsData?: any[],
+    presentationData?: any,
+    subgraphTemplatesData?: any[],
+  ): Promise<GraphCommitEntity> {
     const commit = this.commitRepo.create({
       message,
-      payload: { nodes: nodesData, edges: edgesData, parameters: parametersData, abstractions: abstractionsData },
+      payload: {
+        nodes: nodesData,
+        edges: edgesData,
+        parameters: parametersData,
+        abstractions: abstractionsData,
+        presentation: presentationData,
+        subgraphTemplates: subgraphTemplatesData,
+      },
       graph: { id: graphId },
     });
     return this.commitRepo.save(commit);

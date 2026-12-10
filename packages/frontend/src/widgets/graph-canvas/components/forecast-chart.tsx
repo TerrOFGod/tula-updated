@@ -19,6 +19,7 @@ interface ForecastChartProps {
   poolNames: string[];
   showForecast: boolean;
   forecastPool: string;
+  xAxisLabel?: string;
 }
 
 export const ForecastChart: React.FC<ForecastChartProps> = ({
@@ -26,12 +27,17 @@ export const ForecastChart: React.FC<ForecastChartProps> = ({
   poolNames,
   showForecast,
   forecastPool,
+  xAxisLabel,
 }) => {
   return (
     <ResponsiveContainer width="100%" height="100%">
       <LineChart data={data}>
         <CartesianGrid strokeDasharray="3 3" />
-        <XAxis dataKey="step" tick={{ fontSize: 9 }} />
+        <XAxis
+          dataKey="step"
+          tick={{ fontSize: 9 }}
+          label={xAxisLabel ? { value: xAxisLabel, position: "insideBottomRight", offset: -2, fontSize: 9 } : undefined}
+        />
         <YAxis tick={{ fontSize: 9 }} />
         <Tooltip contentStyle={{ fontSize: "10px" }} />
         <Legend wrapperStyle={{ fontSize: "9px" }} />

@@ -33,6 +33,12 @@ export class Graph {
   @Column({ type: 'json', nullable: true })
   abstractions: any[];
 
+  @Column({ type: 'json', nullable: true })
+  presentation: any;
+
+  @Column({ type: 'json', nullable: true })
+  subgraphTemplates: any[];
+
   @CreateDateColumn()
   createdAt: Date;
 
