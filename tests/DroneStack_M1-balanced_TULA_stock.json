@@ -1,0 +1,7294 @@
+{
+  "nodes": [
+    {
+      "id": "START",
+      "type": "poolNode",
+      "data": {
+        "name": "START",
+        "struct": "Pool",
+        "label": "1",
+        "position": {
+          "x": 1300,
+          "y": 0
+        },
+        "type": "int",
+        "const": false,
+        "initialValue": 1,
+        "value": 1,
+        "range": [
+          0,
+          1
+        ],
+        "listType": "",
+        "enumValues": []
+      },
+      "position": {
+        "x": 1300,
+        "y": 0
+      }
+    },
+    {
+      "id": "TICK",
+      "type": "poolNode",
+      "data": {
+        "name": "TICK",
+        "struct": "Pool",
+        "label": "0",
+        "position": {
+          "x": 980,
+          "y": 0
+        },
+        "type": "int",
+        "const": false,
+        "initialValue": 0,
+        "value": 0,
+        "range": [
+          0,
+          200
+        ],
+        "listType": "",
+        "enumValues": []
+      },
+      "position": {
+        "x": 980,
+        "y": 0
+      }
+    },
+    {
+      "id": "OWNER",
+      "type": "poolNode",
+      "data": {
+        "name": "OWNER",
+        "struct": "Pool",
+        "label": "0",
+        "position": {
+          "x": 1620,
+          "y": 0
+        },
+        "type": "int",
+        "const": false,
+        "initialValue": 0,
+        "value": 0,
+        "range": [
+          0,
+          3
+        ],
+        "listType": "",
+        "enumValues": []
+      },
+      "position": {
+        "x": 1620,
+        "y": 0
+      }
+    },
+    {
+      "id": "Q",
+      "type": "poolNode",
+      "data": {
+        "name": "Q",
+        "struct": "Pool",
+        "label": "0",
+        "position": {
+          "x": 550,
+          "y": 4100
+        },
+        "type": "int",
+        "const": false,
+        "initialValue": 0,
+        "value": 0,
+        "range": [
+          0,
+          1000000
+        ],
+        "listType": "",
+        "enumValues": []
+      },
+      "position": {
+        "x": 550,
+        "y": 4100
+      }
+    },
+    {
+      "id": "S",
+      "type": "poolNode",
+      "data": {
+        "name": "S",
+        "struct": "Pool",
+        "label": "0",
+        "position": {
+          "x": 950,
+          "y": 4100
+        },
+        "type": "int",
+        "const": false,
+        "initialValue": 0,
+        "value": 0,
+        "range": [
+          0,
+          1000000
+        ],
+        "listType": "",
+        "enumValues": []
+      },
+      "position": {
+        "x": 950,
+        "y": 4100
+      }
+    },
+    {
+      "id": "CHARGES",
+      "type": "poolNode",
+      "data": {
+        "name": "CHARGES",
+        "struct": "Pool",
+        "label": "0",
+        "position": {
+          "x": 1350,
+          "y": 4100
+        },
+        "type": "int",
+        "const": false,
+        "initialValue": 0,
+        "value": 0,
+        "range": [
+          0,
+          1000000
+        ],
+        "listType": "",
+        "enumValues": []
+      },
+      "position": {
+        "x": 1350,
+        "y": 4100
+      }
+    },
+    {
+      "id": "WAITS",
+      "type": "poolNode",
+      "data": {
+        "name": "WAITS",
+        "struct": "Pool",
+        "label": "0",
+        "position": {
+          "x": 1750,
+          "y": 4100
+        },
+        "type": "int",
+        "const": false,
+        "initialValue": 0,
+        "value": 0,
+        "range": [
+          0,
+          1000000
+        ],
+        "listType": "",
+        "enumValues": []
+      },
+      "position": {
+        "x": 1750,
+        "y": 4100
+      }
+    },
+    {
+      "id": "LIMIT",
+      "type": "triggerNode",
+      "data": {
+        "name": "LIMIT",
+        "struct": "Trigger",
+        "label": "LIMIT",
+        "position": {
+          "x": 1300,
+          "y": 160
+        }
+      },
+      "position": {
+        "x": 1300,
+        "y": 160
+      }
+    },
+    {
+      "id": "PREPARE",
+      "type": "converterNode",
+      "data": {
+        "name": "PREPARE",
+        "struct": "Converter",
+        "label": "PREPARE",
+        "position": {
+          "x": 1300,
+          "y": 310
+        }
+      },
+      "position": {
+        "x": 1300,
+        "y": 310
+      }
+    },
+    {
+      "id": "CLEAR_OWNER",
+      "type": "consumerNode",
+      "data": {
+        "name": "CLEAR_OWNER",
+        "struct": "Consumer",
+        "label": "CLEAR_OWNER",
+        "position": {
+          "x": 1720,
+          "y": 310
+        },
+        "targetPoolId": "OWNER"
+      },
+      "position": {
+        "x": 1720,
+        "y": 310
+      }
+    },
+    {
+      "id": "BEFORE_P0",
+      "type": "triggerNode",
+      "data": {
+        "name": "BEFORE_P0",
+        "struct": "Trigger",
+        "label": "BEFORE_P0",
+        "position": {
+          "x": 1300,
+          "y": 450
+        }
+      },
+      "position": {
+        "x": 1300,
+        "y": 450
+      }
+    },
+    {
+      "id": "STATION_P0",
+      "type": "triggerNode",
+      "data": {
+        "name": "STATION_P0",
+        "struct": "Trigger",
+        "label": "STATION_P0",
+        "position": {
+          "x": 1300,
+          "y": 600
+        }
+      },
+      "position": {
+        "x": 1300,
+        "y": 600
+      }
+    },
+    {
+      "id": "FINISH",
+      "type": "converterNode",
+      "data": {
+        "name": "FINISH",
+        "struct": "Converter",
+        "label": "FINISH",
+        "position": {
+          "x": 1300,
+          "y": 3900
+        }
+      },
+      "position": {
+        "x": 1300,
+        "y": 3900
+      }
+    },
+    {
+      "id": "END",
+      "type": "endNode",
+      "data": {
+        "name": "END",
+        "struct": "End",
+        "label": "END",
+        "position": {
+          "x": 2100,
+          "y": 160
+        },
+        "endType": "draw"
+      },
+      "position": {
+        "x": 2100,
+        "y": 160
+      }
+    },
+    {
+      "id": "SELECT_L1",
+      "type": "converterNode",
+      "data": {
+        "name": "SELECT_L1",
+        "struct": "Converter",
+        "label": "SELECT_L1",
+        "position": {
+          "x": 400,
+          "y": 760
+        }
+      },
+      "position": {
+        "x": 400,
+        "y": 760
+      }
+    },
+    {
+      "id": "SELECT_M1",
+      "type": "converterNode",
+      "data": {
+        "name": "SELECT_M1",
+        "struct": "Converter",
+        "label": "SELECT_M1",
+        "position": {
+          "x": 1150,
+          "y": 760
+        }
+      },
+      "position": {
+        "x": 1150,
+        "y": 760
+      }
+    },
+    {
+      "id": "SELECT_H1",
+      "type": "converterNode",
+      "data": {
+        "name": "SELECT_H1",
+        "struct": "Converter",
+        "label": "SELECT_H1",
+        "position": {
+          "x": 1900,
+          "y": 760
+        }
+      },
+      "position": {
+        "x": 1900,
+        "y": 760
+      }
+    },
+    {
+      "id": "SELECT_NONE",
+      "type": "converterNode",
+      "data": {
+        "name": "SELECT_NONE",
+        "struct": "Converter",
+        "label": "SELECT_NONE",
+        "position": {
+          "x": 2500,
+          "y": 760
+        }
+      },
+      "position": {
+        "x": 2500,
+        "y": 760
+      }
+    },
+    {
+      "id": "OWNER_READY",
+      "type": "triggerNode",
+      "data": {
+        "name": "OWNER_READY",
+        "struct": "Trigger",
+        "label": "OWNER_READY",
+        "position": {
+          "x": 1300,
+          "y": 910
+        }
+      },
+      "position": {
+        "x": 1300,
+        "y": 910
+      }
+    },
+    {
+      "id": "L1_MODE",
+      "type": "poolNode",
+      "data": {
+        "name": "L1_MODE",
+        "struct": "Pool",
+        "label": "0",
+        "position": {
+          "x": 0,
+          "y": 1070
+        },
+        "type": "int",
+        "const": false,
+        "initialValue": 0,
+        "value": 0,
+        "range": [
+          0,
+          4
+        ],
+        "listType": "",
+        "enumValues": []
+      },
+      "position": {
+        "x": 0,
+        "y": 1070
+      }
+    },
+    {
+      "id": "L1_DISTANCE",
+      "type": "poolNode",
+      "data": {
+        "name": "L1_DISTANCE",
+        "struct": "Pool",
+        "label": "0",
+        "position": {
+          "x": 340,
+          "y": 1070
+        },
+        "type": "int",
+        "const": false,
+        "initialValue": 0,
+        "value": 0,
+        "range": [
+          0,
+          2
+        ],
+        "listType": "",
+        "enumValues": []
+      },
+      "position": {
+        "x": 340,
+        "y": 1070
+      }
+    },
+    {
+      "id": "L1_BATTERY",
+      "type": "poolNode",
+      "data": {
+        "name": "L1_BATTERY",
+        "struct": "Pool",
+        "label": "8",
+        "position": {
+          "x": 680,
+          "y": 1070
+        },
+        "type": "int",
+        "const": false,
+        "initialValue": 8,
+        "value": 8,
+        "range": [
+          0,
+          8
+        ],
+        "listType": "",
+        "enumValues": []
+      },
+      "position": {
+        "x": 680,
+        "y": 1070
+      }
+    },
+    {
+      "id": "L1_Y",
+      "type": "poolNode",
+      "data": {
+        "name": "L1_Y",
+        "struct": "Pool",
+        "label": "0",
+        "position": {
+          "x": 0,
+          "y": 1215
+        },
+        "type": "int",
+        "const": false,
+        "initialValue": 0,
+        "value": 0,
+        "range": [
+          0,
+          200
+        ],
+        "listType": "",
+        "enumValues": []
+      },
+      "position": {
+        "x": 0,
+        "y": 1215
+      }
+    },
+    {
+      "id": "L1_S",
+      "type": "poolNode",
+      "data": {
+        "name": "L1_S",
+        "struct": "Pool",
+        "label": "0",
+        "position": {
+          "x": 340,
+          "y": 1215
+        },
+        "type": "int",
+        "const": false,
+        "initialValue": 0,
+        "value": 0,
+        "range": [
+          0,
+          200
+        ],
+        "listType": "",
+        "enumValues": []
+      },
+      "position": {
+        "x": 340,
+        "y": 1215
+      }
+    },
+    {
+      "id": "L1_CHARGE",
+      "type": "poolNode",
+      "data": {
+        "name": "L1_CHARGE",
+        "struct": "Pool",
+        "label": "0",
+        "position": {
+          "x": 680,
+          "y": 1215
+        },
+        "type": "int",
+        "const": false,
+        "initialValue": 0,
+        "value": 0,
+        "range": [
+          0,
+          200
+        ],
+        "listType": "",
+        "enumValues": []
+      },
+      "position": {
+        "x": 680,
+        "y": 1215
+      }
+    },
+    {
+      "id": "L1_WAIT",
+      "type": "poolNode",
+      "data": {
+        "name": "L1_WAIT",
+        "struct": "Pool",
+        "label": "0",
+        "position": {
+          "x": 0,
+          "y": 1360
+        },
+        "type": "int",
+        "const": false,
+        "initialValue": 0,
+        "value": 0,
+        "range": [
+          0,
+          200
+        ],
+        "listType": "",
+        "enumValues": []
+      },
+      "position": {
+        "x": 0,
+        "y": 1360
+      }
+    },
+    {
+      "id": "L1_USE_MODE",
+      "type": "consumerNode",
+      "data": {
+        "name": "L1_USE_MODE",
+        "struct": "Consumer",
+        "label": "L1_USE_MODE",
+        "position": {
+          "x": 1000,
+          "y": 1260
+        },
+        "targetPoolId": "L1_MODE"
+      },
+      "position": {
+        "x": 1000,
+        "y": 1260
+      }
+    },
+    {
+      "id": "L1_USE_DISTANCE",
+      "type": "consumerNode",
+      "data": {
+        "name": "L1_USE_DISTANCE",
+        "struct": "Consumer",
+        "label": "L1_USE_DISTANCE",
+        "position": {
+          "x": 1000,
+          "y": 1400
+        },
+        "targetPoolId": "L1_DISTANCE"
+      },
+      "position": {
+        "x": 1000,
+        "y": 1400
+      }
+    },
+    {
+      "id": "L1_USE_BATTERY",
+      "type": "consumerNode",
+      "data": {
+        "name": "L1_USE_BATTERY",
+        "struct": "Consumer",
+        "label": "L1_USE_BATTERY",
+        "position": {
+          "x": 1000,
+          "y": 1540
+        },
+        "targetPoolId": "L1_BATTERY"
+      },
+      "position": {
+        "x": 1000,
+        "y": 1540
+      }
+    },
+    {
+      "id": "L1_MODE_SELECT",
+      "type": "triggerNode",
+      "data": {
+        "name": "L1_MODE_SELECT",
+        "struct": "Trigger",
+        "label": "L1_MODE_SELECT",
+        "position": {
+          "x": 0,
+          "y": 1600
+        }
+      },
+      "position": {
+        "x": 0,
+        "y": 1600
+      }
+    },
+    {
+      "id": "L1_BASE",
+      "type": "triggerNode",
+      "data": {
+        "name": "L1_BASE",
+        "struct": "Trigger",
+        "label": "L1_BASE",
+        "position": {
+          "x": 330,
+          "y": 1600
+        }
+      },
+      "position": {
+        "x": 330,
+        "y": 1600
+      }
+    },
+    {
+      "id": "L1_CHARGE_SELECT",
+      "type": "triggerNode",
+      "data": {
+        "name": "L1_CHARGE_SELECT",
+        "struct": "Trigger",
+        "label": "L1_CHARGE_SELECT",
+        "position": {
+          "x": 660,
+          "y": 1600
+        }
+      },
+      "position": {
+        "x": 660,
+        "y": 1600
+      }
+    },
+    {
+      "id": "L1_TRAVEL",
+      "type": "triggerNode",
+      "data": {
+        "name": "L1_TRAVEL",
+        "struct": "Trigger",
+        "label": "L1_TRAVEL",
+        "position": {
+          "x": 0,
+          "y": 1850
+        }
+      },
+      "position": {
+        "x": 0,
+        "y": 1850
+      }
+    },
+    {
+      "id": "L1_MOVE_DRAW",
+      "type": "gateNode",
+      "data": {
+        "name": "L1_MOVE_DRAW",
+        "struct": "Gate",
+        "label": "L1_MOVE_DRAW",
+        "position": {
+          "x": 330,
+          "y": 1850
+        },
+        "gateType": "probabilistic"
+      },
+      "position": {
+        "x": 330,
+        "y": 1850
+      }
+    },
+    {
+      "id": "L1_MOVE_OK",
+      "type": "triggerNode",
+      "data": {
+        "name": "L1_MOVE_OK",
+        "struct": "Trigger",
+        "label": "L1_MOVE_OK",
+        "position": {
+          "x": 660,
+          "y": 1850
+        }
+      },
+      "position": {
+        "x": 660,
+        "y": 1850
+      }
+    },
+    {
+      "id": "L1_MOVE_DETOUR",
+      "type": "triggerNode",
+      "data": {
+        "name": "L1_MOVE_DETOUR",
+        "struct": "Trigger",
+        "label": "L1_MOVE_DETOUR",
+        "position": {
+          "x": 0,
+          "y": 2100
+        }
+      },
+      "position": {
+        "x": 0,
+        "y": 2100
+      }
+    },
+    {
+      "id": "L1_ZERO_STRAND",
+      "type": "triggerNode",
+      "data": {
+        "name": "L1_ZERO_STRAND",
+        "struct": "Trigger",
+        "label": "L1_ZERO_STRAND",
+        "position": {
+          "x": 330,
+          "y": 2100
+        }
+      },
+      "position": {
+        "x": 330,
+        "y": 2100
+      }
+    },
+    {
+      "id": "L1_WORK",
+      "type": "triggerNode",
+      "data": {
+        "name": "L1_WORK",
+        "struct": "Trigger",
+        "label": "L1_WORK",
+        "position": {
+          "x": 660,
+          "y": 2100
+        }
+      },
+      "position": {
+        "x": 660,
+        "y": 2100
+      }
+    },
+    {
+      "id": "L1_WORK_DRAW",
+      "type": "gateNode",
+      "data": {
+        "name": "L1_WORK_DRAW",
+        "struct": "Gate",
+        "label": "L1_WORK_DRAW",
+        "position": {
+          "x": 0,
+          "y": 2350
+        },
+        "gateType": "probabilistic"
+      },
+      "position": {
+        "x": 0,
+        "y": 2350
+      }
+    },
+    {
+      "id": "L1_WORK_OK",
+      "type": "triggerNode",
+      "data": {
+        "name": "L1_WORK_OK",
+        "struct": "Trigger",
+        "label": "L1_WORK_OK",
+        "position": {
+          "x": 330,
+          "y": 2350
+        }
+      },
+      "position": {
+        "x": 330,
+        "y": 2350
+      }
+    },
+    {
+      "id": "L1_WORK_FAIL",
+      "type": "triggerNode",
+      "data": {
+        "name": "L1_WORK_FAIL",
+        "struct": "Trigger",
+        "label": "L1_WORK_FAIL",
+        "position": {
+          "x": 660,
+          "y": 2350
+        }
+      },
+      "position": {
+        "x": 660,
+        "y": 2350
+      }
+    },
+    {
+      "id": "L1_JOIN",
+      "type": "triggerNode",
+      "data": {
+        "name": "L1_JOIN",
+        "struct": "Trigger",
+        "label": "L1_JOIN",
+        "position": {
+          "x": 0,
+          "y": 2600
+        }
+      },
+      "position": {
+        "x": 0,
+        "y": 2600
+      }
+    },
+    {
+      "id": "L1_DEPART",
+      "type": "converterNode",
+      "data": {
+        "name": "L1_DEPART",
+        "struct": "Converter",
+        "label": "L1_DEPART",
+        "position": {
+          "x": 0,
+          "y": 2900
+        }
+      },
+      "position": {
+        "x": 0,
+        "y": 2900
+      }
+    },
+    {
+      "id": "L1_CHARGE2",
+      "type": "converterNode",
+      "data": {
+        "name": "L1_CHARGE2",
+        "struct": "Converter",
+        "label": "L1_CHARGE2",
+        "position": {
+          "x": 270,
+          "y": 2900
+        }
+      },
+      "position": {
+        "x": 270,
+        "y": 2900
+      }
+    },
+    {
+      "id": "L1_CHARGE1",
+      "type": "converterNode",
+      "data": {
+        "name": "L1_CHARGE1",
+        "struct": "Converter",
+        "label": "L1_CHARGE1",
+        "position": {
+          "x": 540,
+          "y": 2900
+        }
+      },
+      "position": {
+        "x": 540,
+        "y": 2900
+      }
+    },
+    {
+      "id": "L1_WAIT_BASE",
+      "type": "converterNode",
+      "data": {
+        "name": "L1_WAIT_BASE",
+        "struct": "Converter",
+        "label": "L1_WAIT_BASE",
+        "position": {
+          "x": 810,
+          "y": 2900
+        }
+      },
+      "position": {
+        "x": 810,
+        "y": 2900
+      }
+    },
+    {
+      "id": "L1_STAY",
+      "type": "converterNode",
+      "data": {
+        "name": "L1_STAY",
+        "struct": "Converter",
+        "label": "L1_STAY",
+        "position": {
+          "x": 0,
+          "y": 3050
+        }
+      },
+      "position": {
+        "x": 0,
+        "y": 3050
+      }
+    },
+    {
+      "id": "L1_STEP",
+      "type": "converterNode",
+      "data": {
+        "name": "L1_STEP",
+        "struct": "Converter",
+        "label": "L1_STEP",
+        "position": {
+          "x": 270,
+          "y": 3050
+        }
+      },
+      "position": {
+        "x": 270,
+        "y": 3050
+      }
+    },
+    {
+      "id": "L1_ARRIVE_WORK",
+      "type": "converterNode",
+      "data": {
+        "name": "L1_ARRIVE_WORK",
+        "struct": "Converter",
+        "label": "L1_ARRIVE_WORK",
+        "position": {
+          "x": 540,
+          "y": 3050
+        }
+      },
+      "position": {
+        "x": 540,
+        "y": 3050
+      }
+    },
+    {
+      "id": "L1_ARRIVE_BASE",
+      "type": "converterNode",
+      "data": {
+        "name": "L1_ARRIVE_BASE",
+        "struct": "Converter",
+        "label": "L1_ARRIVE_BASE",
+        "position": {
+          "x": 810,
+          "y": 3050
+        }
+      },
+      "position": {
+        "x": 810,
+        "y": 3050
+      }
+    },
+    {
+      "id": "L1_DETOUR",
+      "type": "converterNode",
+      "data": {
+        "name": "L1_DETOUR",
+        "struct": "Converter",
+        "label": "L1_DETOUR",
+        "position": {
+          "x": 0,
+          "y": 3200
+        }
+      },
+      "position": {
+        "x": 0,
+        "y": 3200
+      }
+    },
+    {
+      "id": "L1_STRAND_GO",
+      "type": "converterNode",
+      "data": {
+        "name": "L1_STRAND_GO",
+        "struct": "Converter",
+        "label": "L1_STRAND_GO",
+        "position": {
+          "x": 270,
+          "y": 3200
+        }
+      },
+      "position": {
+        "x": 270,
+        "y": 3200
+      }
+    },
+    {
+      "id": "L1_STRAND_BACK",
+      "type": "converterNode",
+      "data": {
+        "name": "L1_STRAND_BACK",
+        "struct": "Converter",
+        "label": "L1_STRAND_BACK",
+        "position": {
+          "x": 540,
+          "y": 3200
+        }
+      },
+      "position": {
+        "x": 540,
+        "y": 3200
+      }
+    },
+    {
+      "id": "L1_RETURN",
+      "type": "converterNode",
+      "data": {
+        "name": "L1_RETURN",
+        "struct": "Converter",
+        "label": "L1_RETURN",
+        "position": {
+          "x": 810,
+          "y": 3200
+        }
+      },
+      "position": {
+        "x": 810,
+        "y": 3200
+      }
+    },
+    {
+      "id": "L1_PRODUCE",
+      "type": "converterNode",
+      "data": {
+        "name": "L1_PRODUCE",
+        "struct": "Converter",
+        "label": "L1_PRODUCE",
+        "position": {
+          "x": 0,
+          "y": 3350
+        }
+      },
+      "position": {
+        "x": 0,
+        "y": 3350
+      }
+    },
+    {
+      "id": "L1_NO_PRODUCTION",
+      "type": "converterNode",
+      "data": {
+        "name": "L1_NO_PRODUCTION",
+        "struct": "Converter",
+        "label": "L1_NO_PRODUCTION",
+        "position": {
+          "x": 270,
+          "y": 3350
+        }
+      },
+      "position": {
+        "x": 270,
+        "y": 3350
+      }
+    },
+    {
+      "id": "L1_PRODUCE_STRAND",
+      "type": "converterNode",
+      "data": {
+        "name": "L1_PRODUCE_STRAND",
+        "struct": "Converter",
+        "label": "L1_PRODUCE_STRAND",
+        "position": {
+          "x": 540,
+          "y": 3350
+        }
+      },
+      "position": {
+        "x": 540,
+        "y": 3350
+      }
+    },
+    {
+      "id": "L1_NO_PRODUCTION_STRAND",
+      "type": "converterNode",
+      "data": {
+        "name": "L1_NO_PRODUCTION_STRAND",
+        "struct": "Converter",
+        "label": "L1_NO_PRODUCTION_STRAND",
+        "position": {
+          "x": 810,
+          "y": 3350
+        }
+      },
+      "position": {
+        "x": 810,
+        "y": 3350
+      }
+    },
+    {
+      "id": "L1_EVACUATE",
+      "type": "converterNode",
+      "data": {
+        "name": "L1_EVACUATE",
+        "struct": "Converter",
+        "label": "L1_EVACUATE",
+        "position": {
+          "x": 0,
+          "y": 3500
+        }
+      },
+      "position": {
+        "x": 0,
+        "y": 3500
+      }
+    },
+    {
+      "id": "M1_MODE",
+      "type": "poolNode",
+      "data": {
+        "name": "M1_MODE",
+        "struct": "Pool",
+        "label": "0",
+        "position": {
+          "x": 1200,
+          "y": 1070
+        },
+        "type": "int",
+        "const": false,
+        "initialValue": 0,
+        "value": 0,
+        "range": [
+          0,
+          4
+        ],
+        "listType": "",
+        "enumValues": []
+      },
+      "position": {
+        "x": 1200,
+        "y": 1070
+      }
+    },
+    {
+      "id": "M1_DISTANCE",
+      "type": "poolNode",
+      "data": {
+        "name": "M1_DISTANCE",
+        "struct": "Pool",
+        "label": "0",
+        "position": {
+          "x": 1540,
+          "y": 1070
+        },
+        "type": "int",
+        "const": false,
+        "initialValue": 0,
+        "value": 0,
+        "range": [
+          0,
+          2
+        ],
+        "listType": "",
+        "enumValues": []
+      },
+      "position": {
+        "x": 1540,
+        "y": 1070
+      }
+    },
+    {
+      "id": "M1_BATTERY",
+      "type": "poolNode",
+      "data": {
+        "name": "M1_BATTERY",
+        "struct": "Pool",
+        "label": "10",
+        "position": {
+          "x": 1880,
+          "y": 1070
+        },
+        "type": "int",
+        "const": false,
+        "initialValue": 10,
+        "value": 10,
+        "range": [
+          0,
+          10
+        ],
+        "listType": "",
+        "enumValues": []
+      },
+      "position": {
+        "x": 1880,
+        "y": 1070
+      }
+    },
+    {
+      "id": "M1_Y",
+      "type": "poolNode",
+      "data": {
+        "name": "M1_Y",
+        "struct": "Pool",
+        "label": "0",
+        "position": {
+          "x": 1200,
+          "y": 1215
+        },
+        "type": "int",
+        "const": false,
+        "initialValue": 0,
+        "value": 0,
+        "range": [
+          0,
+          200
+        ],
+        "listType": "",
+        "enumValues": []
+      },
+      "position": {
+        "x": 1200,
+        "y": 1215
+      }
+    },
+    {
+      "id": "M1_S",
+      "type": "poolNode",
+      "data": {
+        "name": "M1_S",
+        "struct": "Pool",
+        "label": "0",
+        "position": {
+          "x": 1540,
+          "y": 1215
+        },
+        "type": "int",
+        "const": false,
+        "initialValue": 0,
+        "value": 0,
+        "range": [
+          0,
+          200
+        ],
+        "listType": "",
+        "enumValues": []
+      },
+      "position": {
+        "x": 1540,
+        "y": 1215
+      }
+    },
+    {
+      "id": "M1_CHARGE",
+      "type": "poolNode",
+      "data": {
+        "name": "M1_CHARGE",
+        "struct": "Pool",
+        "label": "0",
+        "position": {
+          "x": 1880,
+          "y": 1215
+        },
+        "type": "int",
+        "const": false,
+        "initialValue": 0,
+        "value": 0,
+        "range": [
+          0,
+          200
+        ],
+        "listType": "",
+        "enumValues": []
+      },
+      "position": {
+        "x": 1880,
+        "y": 1215
+      }
+    },
+    {
+      "id": "M1_WAIT",
+      "type": "poolNode",
+      "data": {
+        "name": "M1_WAIT",
+        "struct": "Pool",
+        "label": "0",
+        "position": {
+          "x": 1200,
+          "y": 1360
+        },
+        "type": "int",
+        "const": false,
+        "initialValue": 0,
+        "value": 0,
+        "range": [
+          0,
+          200
+        ],
+        "listType": "",
+        "enumValues": []
+      },
+      "position": {
+        "x": 1200,
+        "y": 1360
+      }
+    },
+    {
+      "id": "M1_USE_MODE",
+      "type": "consumerNode",
+      "data": {
+        "name": "M1_USE_MODE",
+        "struct": "Consumer",
+        "label": "M1_USE_MODE",
+        "position": {
+          "x": 2200,
+          "y": 1260
+        },
+        "targetPoolId": "M1_MODE"
+      },
+      "position": {
+        "x": 2200,
+        "y": 1260
+      }
+    },
+    {
+      "id": "M1_USE_DISTANCE",
+      "type": "consumerNode",
+      "data": {
+        "name": "M1_USE_DISTANCE",
+        "struct": "Consumer",
+        "label": "M1_USE_DISTANCE",
+        "position": {
+          "x": 2200,
+          "y": 1400
+        },
+        "targetPoolId": "M1_DISTANCE"
+      },
+      "position": {
+        "x": 2200,
+        "y": 1400
+      }
+    },
+    {
+      "id": "M1_USE_BATTERY",
+      "type": "consumerNode",
+      "data": {
+        "name": "M1_USE_BATTERY",
+        "struct": "Consumer",
+        "label": "M1_USE_BATTERY",
+        "position": {
+          "x": 2200,
+          "y": 1540
+        },
+        "targetPoolId": "M1_BATTERY"
+      },
+      "position": {
+        "x": 2200,
+        "y": 1540
+      }
+    },
+    {
+      "id": "M1_MODE_SELECT",
+      "type": "triggerNode",
+      "data": {
+        "name": "M1_MODE_SELECT",
+        "struct": "Trigger",
+        "label": "M1_MODE_SELECT",
+        "position": {
+          "x": 1200,
+          "y": 1600
+        }
+      },
+      "position": {
+        "x": 1200,
+        "y": 1600
+      }
+    },
+    {
+      "id": "M1_BASE",
+      "type": "triggerNode",
+      "data": {
+        "name": "M1_BASE",
+        "struct": "Trigger",
+        "label": "M1_BASE",
+        "position": {
+          "x": 1530,
+          "y": 1600
+        }
+      },
+      "position": {
+        "x": 1530,
+        "y": 1600
+      }
+    },
+    {
+      "id": "M1_CHARGE_SELECT",
+      "type": "triggerNode",
+      "data": {
+        "name": "M1_CHARGE_SELECT",
+        "struct": "Trigger",
+        "label": "M1_CHARGE_SELECT",
+        "position": {
+          "x": 1860,
+          "y": 1600
+        }
+      },
+      "position": {
+        "x": 1860,
+        "y": 1600
+      }
+    },
+    {
+      "id": "M1_TRAVEL",
+      "type": "triggerNode",
+      "data": {
+        "name": "M1_TRAVEL",
+        "struct": "Trigger",
+        "label": "M1_TRAVEL",
+        "position": {
+          "x": 1200,
+          "y": 1850
+        }
+      },
+      "position": {
+        "x": 1200,
+        "y": 1850
+      }
+    },
+    {
+      "id": "M1_MOVE_DRAW",
+      "type": "gateNode",
+      "data": {
+        "name": "M1_MOVE_DRAW",
+        "struct": "Gate",
+        "label": "M1_MOVE_DRAW",
+        "position": {
+          "x": 1530,
+          "y": 1850
+        },
+        "gateType": "probabilistic"
+      },
+      "position": {
+        "x": 1530,
+        "y": 1850
+      }
+    },
+    {
+      "id": "M1_MOVE_OK",
+      "type": "triggerNode",
+      "data": {
+        "name": "M1_MOVE_OK",
+        "struct": "Trigger",
+        "label": "M1_MOVE_OK",
+        "position": {
+          "x": 1860,
+          "y": 1850
+        }
+      },
+      "position": {
+        "x": 1860,
+        "y": 1850
+      }
+    },
+    {
+      "id": "M1_MOVE_DETOUR",
+      "type": "triggerNode",
+      "data": {
+        "name": "M1_MOVE_DETOUR",
+        "struct": "Trigger",
+        "label": "M1_MOVE_DETOUR",
+        "position": {
+          "x": 1200,
+          "y": 2100
+        }
+      },
+      "position": {
+        "x": 1200,
+        "y": 2100
+      }
+    },
+    {
+      "id": "M1_ZERO_STRAND",
+      "type": "triggerNode",
+      "data": {
+        "name": "M1_ZERO_STRAND",
+        "struct": "Trigger",
+        "label": "M1_ZERO_STRAND",
+        "position": {
+          "x": 1530,
+          "y": 2100
+        }
+      },
+      "position": {
+        "x": 1530,
+        "y": 2100
+      }
+    },
+    {
+      "id": "M1_WORK",
+      "type": "triggerNode",
+      "data": {
+        "name": "M1_WORK",
+        "struct": "Trigger",
+        "label": "M1_WORK",
+        "position": {
+          "x": 1860,
+          "y": 2100
+        }
+      },
+      "position": {
+        "x": 1860,
+        "y": 2100
+      }
+    },
+    {
+      "id": "M1_WORK_DRAW",
+      "type": "gateNode",
+      "data": {
+        "name": "M1_WORK_DRAW",
+        "struct": "Gate",
+        "label": "M1_WORK_DRAW",
+        "position": {
+          "x": 1200,
+          "y": 2350
+        },
+        "gateType": "probabilistic"
+      },
+      "position": {
+        "x": 1200,
+        "y": 2350
+      }
+    },
+    {
+      "id": "M1_WORK_OK",
+      "type": "triggerNode",
+      "data": {
+        "name": "M1_WORK_OK",
+        "struct": "Trigger",
+        "label": "M1_WORK_OK",
+        "position": {
+          "x": 1530,
+          "y": 2350
+        }
+      },
+      "position": {
+        "x": 1530,
+        "y": 2350
+      }
+    },
+    {
+      "id": "M1_WORK_FAIL",
+      "type": "triggerNode",
+      "data": {
+        "name": "M1_WORK_FAIL",
+        "struct": "Trigger",
+        "label": "M1_WORK_FAIL",
+        "position": {
+          "x": 1860,
+          "y": 2350
+        }
+      },
+      "position": {
+        "x": 1860,
+        "y": 2350
+      }
+    },
+    {
+      "id": "M1_JOIN",
+      "type": "triggerNode",
+      "data": {
+        "name": "M1_JOIN",
+        "struct": "Trigger",
+        "label": "M1_JOIN",
+        "position": {
+          "x": 1200,
+          "y": 2600
+        }
+      },
+      "position": {
+        "x": 1200,
+        "y": 2600
+      }
+    },
+    {
+      "id": "M1_DEPART",
+      "type": "converterNode",
+      "data": {
+        "name": "M1_DEPART",
+        "struct": "Converter",
+        "label": "M1_DEPART",
+        "position": {
+          "x": 1200,
+          "y": 2900
+        }
+      },
+      "position": {
+        "x": 1200,
+        "y": 2900
+      }
+    },
+    {
+      "id": "M1_CHARGE2",
+      "type": "converterNode",
+      "data": {
+        "name": "M1_CHARGE2",
+        "struct": "Converter",
+        "label": "M1_CHARGE2",
+        "position": {
+          "x": 1470,
+          "y": 2900
+        }
+      },
+      "position": {
+        "x": 1470,
+        "y": 2900
+      }
+    },
+    {
+      "id": "M1_CHARGE1",
+      "type": "converterNode",
+      "data": {
+        "name": "M1_CHARGE1",
+        "struct": "Converter",
+        "label": "M1_CHARGE1",
+        "position": {
+          "x": 1740,
+          "y": 2900
+        }
+      },
+      "position": {
+        "x": 1740,
+        "y": 2900
+      }
+    },
+    {
+      "id": "M1_WAIT_BASE",
+      "type": "converterNode",
+      "data": {
+        "name": "M1_WAIT_BASE",
+        "struct": "Converter",
+        "label": "M1_WAIT_BASE",
+        "position": {
+          "x": 2010,
+          "y": 2900
+        }
+      },
+      "position": {
+        "x": 2010,
+        "y": 2900
+      }
+    },
+    {
+      "id": "M1_STAY",
+      "type": "converterNode",
+      "data": {
+        "name": "M1_STAY",
+        "struct": "Converter",
+        "label": "M1_STAY",
+        "position": {
+          "x": 1200,
+          "y": 3050
+        }
+      },
+      "position": {
+        "x": 1200,
+        "y": 3050
+      }
+    },
+    {
+      "id": "M1_STEP",
+      "type": "converterNode",
+      "data": {
+        "name": "M1_STEP",
+        "struct": "Converter",
+        "label": "M1_STEP",
+        "position": {
+          "x": 1470,
+          "y": 3050
+        }
+      },
+      "position": {
+        "x": 1470,
+        "y": 3050
+      }
+    },
+    {
+      "id": "M1_ARRIVE_WORK",
+      "type": "converterNode",
+      "data": {
+        "name": "M1_ARRIVE_WORK",
+        "struct": "Converter",
+        "label": "M1_ARRIVE_WORK",
+        "position": {
+          "x": 1740,
+          "y": 3050
+        }
+      },
+      "position": {
+        "x": 1740,
+        "y": 3050
+      }
+    },
+    {
+      "id": "M1_ARRIVE_BASE",
+      "type": "converterNode",
+      "data": {
+        "name": "M1_ARRIVE_BASE",
+        "struct": "Converter",
+        "label": "M1_ARRIVE_BASE",
+        "position": {
+          "x": 2010,
+          "y": 3050
+        }
+      },
+      "position": {
+        "x": 2010,
+        "y": 3050
+      }
+    },
+    {
+      "id": "M1_DETOUR",
+      "type": "converterNode",
+      "data": {
+        "name": "M1_DETOUR",
+        "struct": "Converter",
+        "label": "M1_DETOUR",
+        "position": {
+          "x": 1200,
+          "y": 3200
+        }
+      },
+      "position": {
+        "x": 1200,
+        "y": 3200
+      }
+    },
+    {
+      "id": "M1_STRAND_GO",
+      "type": "converterNode",
+      "data": {
+        "name": "M1_STRAND_GO",
+        "struct": "Converter",
+        "label": "M1_STRAND_GO",
+        "position": {
+          "x": 1470,
+          "y": 3200
+        }
+      },
+      "position": {
+        "x": 1470,
+        "y": 3200
+      }
+    },
+    {
+      "id": "M1_STRAND_BACK",
+      "type": "converterNode",
+      "data": {
+        "name": "M1_STRAND_BACK",
+        "struct": "Converter",
+        "label": "M1_STRAND_BACK",
+        "position": {
+          "x": 1740,
+          "y": 3200
+        }
+      },
+      "position": {
+        "x": 1740,
+        "y": 3200
+      }
+    },
+    {
+      "id": "M1_RETURN",
+      "type": "converterNode",
+      "data": {
+        "name": "M1_RETURN",
+        "struct": "Converter",
+        "label": "M1_RETURN",
+        "position": {
+          "x": 2010,
+          "y": 3200
+        }
+      },
+      "position": {
+        "x": 2010,
+        "y": 3200
+      }
+    },
+    {
+      "id": "M1_PRODUCE",
+      "type": "converterNode",
+      "data": {
+        "name": "M1_PRODUCE",
+        "struct": "Converter",
+        "label": "M1_PRODUCE",
+        "position": {
+          "x": 1200,
+          "y": 3350
+        }
+      },
+      "position": {
+        "x": 1200,
+        "y": 3350
+      }
+    },
+    {
+      "id": "M1_NO_PRODUCTION",
+      "type": "converterNode",
+      "data": {
+        "name": "M1_NO_PRODUCTION",
+        "struct": "Converter",
+        "label": "M1_NO_PRODUCTION",
+        "position": {
+          "x": 1470,
+          "y": 3350
+        }
+      },
+      "position": {
+        "x": 1470,
+        "y": 3350
+      }
+    },
+    {
+      "id": "M1_PRODUCE_STRAND",
+      "type": "converterNode",
+      "data": {
+        "name": "M1_PRODUCE_STRAND",
+        "struct": "Converter",
+        "label": "M1_PRODUCE_STRAND",
+        "position": {
+          "x": 1740,
+          "y": 3350
+        }
+      },
+      "position": {
+        "x": 1740,
+        "y": 3350
+      }
+    },
+    {
+      "id": "M1_NO_PRODUCTION_STRAND",
+      "type": "converterNode",
+      "data": {
+        "name": "M1_NO_PRODUCTION_STRAND",
+        "struct": "Converter",
+        "label": "M1_NO_PRODUCTION_STRAND",
+        "position": {
+          "x": 2010,
+          "y": 3350
+        }
+      },
+      "position": {
+        "x": 2010,
+        "y": 3350
+      }
+    },
+    {
+      "id": "M1_EVACUATE",
+      "type": "converterNode",
+      "data": {
+        "name": "M1_EVACUATE",
+        "struct": "Converter",
+        "label": "M1_EVACUATE",
+        "position": {
+          "x": 1200,
+          "y": 3500
+        }
+      },
+      "position": {
+        "x": 1200,
+        "y": 3500
+      }
+    },
+    {
+      "id": "H1_MODE",
+      "type": "poolNode",
+      "data": {
+        "name": "H1_MODE",
+        "struct": "Pool",
+        "label": "0",
+        "position": {
+          "x": 2400,
+          "y": 1070
+        },
+        "type": "int",
+        "const": false,
+        "initialValue": 0,
+        "value": 0,
+        "range": [
+          0,
+          4
+        ],
+        "listType": "",
+        "enumValues": []
+      },
+      "position": {
+        "x": 2400,
+        "y": 1070
+      }
+    },
+    {
+      "id": "H1_DISTANCE",
+      "type": "poolNode",
+      "data": {
+        "name": "H1_DISTANCE",
+        "struct": "Pool",
+        "label": "0",
+        "position": {
+          "x": 2740,
+          "y": 1070
+        },
+        "type": "int",
+        "const": false,
+        "initialValue": 0,
+        "value": 0,
+        "range": [
+          0,
+          2
+        ],
+        "listType": "",
+        "enumValues": []
+      },
+      "position": {
+        "x": 2740,
+        "y": 1070
+      }
+    },
+    {
+      "id": "H1_BATTERY",
+      "type": "poolNode",
+      "data": {
+        "name": "H1_BATTERY",
+        "struct": "Pool",
+        "label": "12",
+        "position": {
+          "x": 3080,
+          "y": 1070
+        },
+        "type": "int",
+        "const": false,
+        "initialValue": 12,
+        "value": 12,
+        "range": [
+          0,
+          12
+        ],
+        "listType": "",
+        "enumValues": []
+      },
+      "position": {
+        "x": 3080,
+        "y": 1070
+      }
+    },
+    {
+      "id": "H1_Y",
+      "type": "poolNode",
+      "data": {
+        "name": "H1_Y",
+        "struct": "Pool",
+        "label": "0",
+        "position": {
+          "x": 2400,
+          "y": 1215
+        },
+        "type": "int",
+        "const": false,
+        "initialValue": 0,
+        "value": 0,
+        "range": [
+          0,
+          200
+        ],
+        "listType": "",
+        "enumValues": []
+      },
+      "position": {
+        "x": 2400,
+        "y": 1215
+      }
+    },
+    {
+      "id": "H1_S",
+      "type": "poolNode",
+      "data": {
+        "name": "H1_S",
+        "struct": "Pool",
+        "label": "0",
+        "position": {
+          "x": 2740,
+          "y": 1215
+        },
+        "type": "int",
+        "const": false,
+        "initialValue": 0,
+        "value": 0,
+        "range": [
+          0,
+          200
+        ],
+        "listType": "",
+        "enumValues": []
+      },
+      "position": {
+        "x": 2740,
+        "y": 1215
+      }
+    },
+    {
+      "id": "H1_CHARGE",
+      "type": "poolNode",
+      "data": {
+        "name": "H1_CHARGE",
+        "struct": "Pool",
+        "label": "0",
+        "position": {
+          "x": 3080,
+          "y": 1215
+        },
+        "type": "int",
+        "const": false,
+        "initialValue": 0,
+        "value": 0,
+        "range": [
+          0,
+          200
+        ],
+        "listType": "",
+        "enumValues": []
+      },
+      "position": {
+        "x": 3080,
+        "y": 1215
+      }
+    },
+    {
+      "id": "H1_WAIT",
+      "type": "poolNode",
+      "data": {
+        "name": "H1_WAIT",
+        "struct": "Pool",
+        "label": "0",
+        "position": {
+          "x": 2400,
+          "y": 1360
+        },
+        "type": "int",
+        "const": false,
+        "initialValue": 0,
+        "value": 0,
+        "range": [
+          0,
+          200
+        ],
+        "listType": "",
+        "enumValues": []
+      },
+      "position": {
+        "x": 2400,
+        "y": 1360
+      }
+    },
+    {
+      "id": "H1_USE_MODE",
+      "type": "consumerNode",
+      "data": {
+        "name": "H1_USE_MODE",
+        "struct": "Consumer",
+        "label": "H1_USE_MODE",
+        "position": {
+          "x": 3400,
+          "y": 1260
+        },
+        "targetPoolId": "H1_MODE"
+      },
+      "position": {
+        "x": 3400,
+        "y": 1260
+      }
+    },
+    {
+      "id": "H1_USE_DISTANCE",
+      "type": "consumerNode",
+      "data": {
+        "name": "H1_USE_DISTANCE",
+        "struct": "Consumer",
+        "label": "H1_USE_DISTANCE",
+        "position": {
+          "x": 3400,
+          "y": 1400
+        },
+        "targetPoolId": "H1_DISTANCE"
+      },
+      "position": {
+        "x": 3400,
+        "y": 1400
+      }
+    },
+    {
+      "id": "H1_USE_BATTERY",
+      "type": "consumerNode",
+      "data": {
+        "name": "H1_USE_BATTERY",
+        "struct": "Consumer",
+        "label": "H1_USE_BATTERY",
+        "position": {
+          "x": 3400,
+          "y": 1540
+        },
+        "targetPoolId": "H1_BATTERY"
+      },
+      "position": {
+        "x": 3400,
+        "y": 1540
+      }
+    },
+    {
+      "id": "H1_MODE_SELECT",
+      "type": "triggerNode",
+      "data": {
+        "name": "H1_MODE_SELECT",
+        "struct": "Trigger",
+        "label": "H1_MODE_SELECT",
+        "position": {
+          "x": 2400,
+          "y": 1600
+        }
+      },
+      "position": {
+        "x": 2400,
+        "y": 1600
+      }
+    },
+    {
+      "id": "H1_BASE",
+      "type": "triggerNode",
+      "data": {
+        "name": "H1_BASE",
+        "struct": "Trigger",
+        "label": "H1_BASE",
+        "position": {
+          "x": 2730,
+          "y": 1600
+        }
+      },
+      "position": {
+        "x": 2730,
+        "y": 1600
+      }
+    },
+    {
+      "id": "H1_CHARGE_SELECT",
+      "type": "triggerNode",
+      "data": {
+        "name": "H1_CHARGE_SELECT",
+        "struct": "Trigger",
+        "label": "H1_CHARGE_SELECT",
+        "position": {
+          "x": 3060,
+          "y": 1600
+        }
+      },
+      "position": {
+        "x": 3060,
+        "y": 1600
+      }
+    },
+    {
+      "id": "H1_TRAVEL",
+      "type": "triggerNode",
+      "data": {
+        "name": "H1_TRAVEL",
+        "struct": "Trigger",
+        "label": "H1_TRAVEL",
+        "position": {
+          "x": 2400,
+          "y": 1850
+        }
+      },
+      "position": {
+        "x": 2400,
+        "y": 1850
+      }
+    },
+    {
+      "id": "H1_MOVE_DRAW",
+      "type": "gateNode",
+      "data": {
+        "name": "H1_MOVE_DRAW",
+        "struct": "Gate",
+        "label": "H1_MOVE_DRAW",
+        "position": {
+          "x": 2730,
+          "y": 1850
+        },
+        "gateType": "probabilistic"
+      },
+      "position": {
+        "x": 2730,
+        "y": 1850
+      }
+    },
+    {
+      "id": "H1_MOVE_OK",
+      "type": "triggerNode",
+      "data": {
+        "name": "H1_MOVE_OK",
+        "struct": "Trigger",
+        "label": "H1_MOVE_OK",
+        "position": {
+          "x": 3060,
+          "y": 1850
+        }
+      },
+      "position": {
+        "x": 3060,
+        "y": 1850
+      }
+    },
+    {
+      "id": "H1_MOVE_DETOUR",
+      "type": "triggerNode",
+      "data": {
+        "name": "H1_MOVE_DETOUR",
+        "struct": "Trigger",
+        "label": "H1_MOVE_DETOUR",
+        "position": {
+          "x": 2400,
+          "y": 2100
+        }
+      },
+      "position": {
+        "x": 2400,
+        "y": 2100
+      }
+    },
+    {
+      "id": "H1_ZERO_STRAND",
+      "type": "triggerNode",
+      "data": {
+        "name": "H1_ZERO_STRAND",
+        "struct": "Trigger",
+        "label": "H1_ZERO_STRAND",
+        "position": {
+          "x": 2730,
+          "y": 2100
+        }
+      },
+      "position": {
+        "x": 2730,
+        "y": 2100
+      }
+    },
+    {
+      "id": "H1_WORK",
+      "type": "triggerNode",
+      "data": {
+        "name": "H1_WORK",
+        "struct": "Trigger",
+        "label": "H1_WORK",
+        "position": {
+          "x": 3060,
+          "y": 2100
+        }
+      },
+      "position": {
+        "x": 3060,
+        "y": 2100
+      }
+    },
+    {
+      "id": "H1_WORK_DRAW",
+      "type": "gateNode",
+      "data": {
+        "name": "H1_WORK_DRAW",
+        "struct": "Gate",
+        "label": "H1_WORK_DRAW",
+        "position": {
+          "x": 2400,
+          "y": 2350
+        },
+        "gateType": "probabilistic"
+      },
+      "position": {
+        "x": 2400,
+        "y": 2350
+      }
+    },
+    {
+      "id": "H1_WORK_OK",
+      "type": "triggerNode",
+      "data": {
+        "name": "H1_WORK_OK",
+        "struct": "Trigger",
+        "label": "H1_WORK_OK",
+        "position": {
+          "x": 2730,
+          "y": 2350
+        }
+      },
+      "position": {
+        "x": 2730,
+        "y": 2350
+      }
+    },
+    {
+      "id": "H1_WORK_FAIL",
+      "type": "triggerNode",
+      "data": {
+        "name": "H1_WORK_FAIL",
+        "struct": "Trigger",
+        "label": "H1_WORK_FAIL",
+        "position": {
+          "x": 3060,
+          "y": 2350
+        }
+      },
+      "position": {
+        "x": 3060,
+        "y": 2350
+      }
+    },
+    {
+      "id": "H1_JOIN",
+      "type": "triggerNode",
+      "data": {
+        "name": "H1_JOIN",
+        "struct": "Trigger",
+        "label": "H1_JOIN",
+        "position": {
+          "x": 2400,
+          "y": 2600
+        }
+      },
+      "position": {
+        "x": 2400,
+        "y": 2600
+      }
+    },
+    {
+      "id": "H1_DEPART",
+      "type": "converterNode",
+      "data": {
+        "name": "H1_DEPART",
+        "struct": "Converter",
+        "label": "H1_DEPART",
+        "position": {
+          "x": 2400,
+          "y": 2900
+        }
+      },
+      "position": {
+        "x": 2400,
+        "y": 2900
+      }
+    },
+    {
+      "id": "H1_CHARGE2",
+      "type": "converterNode",
+      "data": {
+        "name": "H1_CHARGE2",
+        "struct": "Converter",
+        "label": "H1_CHARGE2",
+        "position": {
+          "x": 2670,
+          "y": 2900
+        }
+      },
+      "position": {
+        "x": 2670,
+        "y": 2900
+      }
+    },
+    {
+      "id": "H1_CHARGE1",
+      "type": "converterNode",
+      "data": {
+        "name": "H1_CHARGE1",
+        "struct": "Converter",
+        "label": "H1_CHARGE1",
+        "position": {
+          "x": 2940,
+          "y": 2900
+        }
+      },
+      "position": {
+        "x": 2940,
+        "y": 2900
+      }
+    },
+    {
+      "id": "H1_WAIT_BASE",
+      "type": "converterNode",
+      "data": {
+        "name": "H1_WAIT_BASE",
+        "struct": "Converter",
+        "label": "H1_WAIT_BASE",
+        "position": {
+          "x": 3210,
+          "y": 2900
+        }
+      },
+      "position": {
+        "x": 3210,
+        "y": 2900
+      }
+    },
+    {
+      "id": "H1_STAY",
+      "type": "converterNode",
+      "data": {
+        "name": "H1_STAY",
+        "struct": "Converter",
+        "label": "H1_STAY",
+        "position": {
+          "x": 2400,
+          "y": 3050
+        }
+      },
+      "position": {
+        "x": 2400,
+        "y": 3050
+      }
+    },
+    {
+      "id": "H1_STEP",
+      "type": "converterNode",
+      "data": {
+        "name": "H1_STEP",
+        "struct": "Converter",
+        "label": "H1_STEP",
+        "position": {
+          "x": 2670,
+          "y": 3050
+        }
+      },
+      "position": {
+        "x": 2670,
+        "y": 3050
+      }
+    },
+    {
+      "id": "H1_ARRIVE_WORK",
+      "type": "converterNode",
+      "data": {
+        "name": "H1_ARRIVE_WORK",
+        "struct": "Converter",
+        "label": "H1_ARRIVE_WORK",
+        "position": {
+          "x": 2940,
+          "y": 3050
+        }
+      },
+      "position": {
+        "x": 2940,
+        "y": 3050
+      }
+    },
+    {
+      "id": "H1_ARRIVE_BASE",
+      "type": "converterNode",
+      "data": {
+        "name": "H1_ARRIVE_BASE",
+        "struct": "Converter",
+        "label": "H1_ARRIVE_BASE",
+        "position": {
+          "x": 3210,
+          "y": 3050
+        }
+      },
+      "position": {
+        "x": 3210,
+        "y": 3050
+      }
+    },
+    {
+      "id": "H1_DETOUR",
+      "type": "converterNode",
+      "data": {
+        "name": "H1_DETOUR",
+        "struct": "Converter",
+        "label": "H1_DETOUR",
+        "position": {
+          "x": 2400,
+          "y": 3200
+        }
+      },
+      "position": {
+        "x": 2400,
+        "y": 3200
+      }
+    },
+    {
+      "id": "H1_STRAND_GO",
+      "type": "converterNode",
+      "data": {
+        "name": "H1_STRAND_GO",
+        "struct": "Converter",
+        "label": "H1_STRAND_GO",
+        "position": {
+          "x": 2670,
+          "y": 3200
+        }
+      },
+      "position": {
+        "x": 2670,
+        "y": 3200
+      }
+    },
+    {
+      "id": "H1_STRAND_BACK",
+      "type": "converterNode",
+      "data": {
+        "name": "H1_STRAND_BACK",
+        "struct": "Converter",
+        "label": "H1_STRAND_BACK",
+        "position": {
+          "x": 2940,
+          "y": 3200
+        }
+      },
+      "position": {
+        "x": 2940,
+        "y": 3200
+      }
+    },
+    {
+      "id": "H1_RETURN",
+      "type": "converterNode",
+      "data": {
+        "name": "H1_RETURN",
+        "struct": "Converter",
+        "label": "H1_RETURN",
+        "position": {
+          "x": 3210,
+          "y": 3200
+        }
+      },
+      "position": {
+        "x": 3210,
+        "y": 3200
+      }
+    },
+    {
+      "id": "H1_PRODUCE",
+      "type": "converterNode",
+      "data": {
+        "name": "H1_PRODUCE",
+        "struct": "Converter",
+        "label": "H1_PRODUCE",
+        "position": {
+          "x": 2400,
+          "y": 3350
+        }
+      },
+      "position": {
+        "x": 2400,
+        "y": 3350
+      }
+    },
+    {
+      "id": "H1_NO_PRODUCTION",
+      "type": "converterNode",
+      "data": {
+        "name": "H1_NO_PRODUCTION",
+        "struct": "Converter",
+        "label": "H1_NO_PRODUCTION",
+        "position": {
+          "x": 2670,
+          "y": 3350
+        }
+      },
+      "position": {
+        "x": 2670,
+        "y": 3350
+      }
+    },
+    {
+      "id": "H1_PRODUCE_STRAND",
+      "type": "converterNode",
+      "data": {
+        "name": "H1_PRODUCE_STRAND",
+        "struct": "Converter",
+        "label": "H1_PRODUCE_STRAND",
+        "position": {
+          "x": 2940,
+          "y": 3350
+        }
+      },
+      "position": {
+        "x": 2940,
+        "y": 3350
+      }
+    },
+    {
+      "id": "H1_NO_PRODUCTION_STRAND",
+      "type": "converterNode",
+      "data": {
+        "name": "H1_NO_PRODUCTION_STRAND",
+        "struct": "Converter",
+        "label": "H1_NO_PRODUCTION_STRAND",
+        "position": {
+          "x": 3210,
+          "y": 3350
+        }
+      },
+      "position": {
+        "x": 3210,
+        "y": 3350
+      }
+    },
+    {
+      "id": "H1_EVACUATE",
+      "type": "converterNode",
+      "data": {
+        "name": "H1_EVACUATE",
+        "struct": "Converter",
+        "label": "H1_EVACUATE",
+        "position": {
+          "x": 2400,
+          "y": 3500
+        }
+      },
+      "position": {
+        "x": 2400,
+        "y": 3500
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e001",
+      "source": "START",
+      "target": "LIMIT",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e002",
+      "source": "LIMIT",
+      "target": "PREPARE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "TICK < 200",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e003",
+      "source": "LIMIT",
+      "target": "END",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "TICK >= 200",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e004",
+      "source": "PREPARE",
+      "target": "CLEAR_OWNER",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 3,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e005",
+      "source": "PREPARE",
+      "target": "BEFORE_P0",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e006",
+      "source": "BEFORE_P0",
+      "target": "STATION_P0",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e007",
+      "source": "FINISH",
+      "target": "TICK",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e008",
+      "source": "FINISH",
+      "target": "START",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e009",
+      "source": "STATION_P0",
+      "target": "SELECT_L1",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "(L1_MODE == 0 && L1_BATTERY < 8) && (!(M1_MODE == 0 && M1_BATTERY < 10) || L1_BATTERY <= M1_BATTERY) && (!(H1_MODE == 0 && H1_BATTERY < 9) || L1_BATTERY <= H1_BATTERY)",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e010",
+      "source": "SELECT_L1",
+      "target": "OWNER",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e011",
+      "source": "SELECT_L1",
+      "target": "OWNER_READY",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e012",
+      "source": "STATION_P0",
+      "target": "SELECT_M1",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "(M1_MODE == 0 && M1_BATTERY < 10) && (!(L1_MODE == 0 && L1_BATTERY < 8) || M1_BATTERY < L1_BATTERY) && (!(H1_MODE == 0 && H1_BATTERY < 9) || M1_BATTERY <= H1_BATTERY)",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e013",
+      "source": "SELECT_M1",
+      "target": "OWNER",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 2,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e014",
+      "source": "SELECT_M1",
+      "target": "OWNER_READY",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e015",
+      "source": "STATION_P0",
+      "target": "SELECT_H1",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "(H1_MODE == 0 && H1_BATTERY < 9) && (!(L1_MODE == 0 && L1_BATTERY < 8) || H1_BATTERY < L1_BATTERY) && (!(M1_MODE == 0 && M1_BATTERY < 10) || H1_BATTERY < M1_BATTERY)",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e016",
+      "source": "SELECT_H1",
+      "target": "OWNER",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 3,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e017",
+      "source": "SELECT_H1",
+      "target": "OWNER_READY",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e018",
+      "source": "STATION_P0",
+      "target": "SELECT_NONE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "!(L1_MODE == 0 && L1_BATTERY < 8) && !(M1_MODE == 0 && M1_BATTERY < 10) && !(H1_MODE == 0 && H1_BATTERY < 9)",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e019",
+      "source": "SELECT_NONE",
+      "target": "OWNER_READY",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e020",
+      "source": "OWNER_READY",
+      "target": "L1_MODE_SELECT",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e021",
+      "source": "L1_DEPART",
+      "target": "L1_MODE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e022",
+      "source": "L1_DEPART",
+      "target": "L1_DISTANCE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 2,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e023",
+      "source": "L1_DEPART",
+      "target": "L1_JOIN",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e024",
+      "source": "L1_CHARGE2",
+      "target": "L1_BATTERY",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 2,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e025",
+      "source": "L1_CHARGE2",
+      "target": "L1_CHARGE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e026",
+      "source": "L1_CHARGE2",
+      "target": "CHARGES",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e027",
+      "source": "L1_CHARGE2",
+      "target": "L1_JOIN",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e028",
+      "source": "L1_CHARGE1",
+      "target": "L1_BATTERY",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e029",
+      "source": "L1_CHARGE1",
+      "target": "L1_CHARGE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e030",
+      "source": "L1_CHARGE1",
+      "target": "CHARGES",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e031",
+      "source": "L1_CHARGE1",
+      "target": "L1_JOIN",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e032",
+      "source": "L1_WAIT_BASE",
+      "target": "L1_WAIT",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e033",
+      "source": "L1_WAIT_BASE",
+      "target": "WAITS",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e034",
+      "source": "L1_WAIT_BASE",
+      "target": "L1_JOIN",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e035",
+      "source": "L1_STAY",
+      "target": "L1_JOIN",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e036",
+      "source": "L1_STEP",
+      "target": "L1_USE_DISTANCE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e037",
+      "source": "L1_STEP",
+      "target": "L1_USE_BATTERY",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e038",
+      "source": "L1_STEP",
+      "target": "L1_JOIN",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e039",
+      "source": "L1_ARRIVE_WORK",
+      "target": "L1_MODE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e040",
+      "source": "L1_ARRIVE_WORK",
+      "target": "L1_USE_DISTANCE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e041",
+      "source": "L1_ARRIVE_WORK",
+      "target": "L1_USE_BATTERY",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e042",
+      "source": "L1_ARRIVE_WORK",
+      "target": "L1_JOIN",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e043",
+      "source": "L1_ARRIVE_BASE",
+      "target": "L1_USE_MODE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 3,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e044",
+      "source": "L1_ARRIVE_BASE",
+      "target": "L1_USE_DISTANCE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e045",
+      "source": "L1_ARRIVE_BASE",
+      "target": "L1_USE_BATTERY",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e046",
+      "source": "L1_ARRIVE_BASE",
+      "target": "L1_JOIN",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e047",
+      "source": "L1_DETOUR",
+      "target": "L1_USE_BATTERY",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e048",
+      "source": "L1_DETOUR",
+      "target": "L1_JOIN",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e049",
+      "source": "L1_STRAND_GO",
+      "target": "L1_MODE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 3,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e050",
+      "source": "L1_STRAND_GO",
+      "target": "L1_USE_DISTANCE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 2,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e051",
+      "source": "L1_STRAND_GO",
+      "target": "L1_USE_BATTERY",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e052",
+      "source": "L1_STRAND_GO",
+      "target": "L1_JOIN",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e053",
+      "source": "L1_STRAND_BACK",
+      "target": "L1_MODE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e054",
+      "source": "L1_STRAND_BACK",
+      "target": "L1_USE_DISTANCE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 2,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e055",
+      "source": "L1_STRAND_BACK",
+      "target": "L1_USE_BATTERY",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e056",
+      "source": "L1_STRAND_BACK",
+      "target": "L1_JOIN",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e057",
+      "source": "L1_RETURN",
+      "target": "L1_MODE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e058",
+      "source": "L1_RETURN",
+      "target": "L1_DISTANCE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 2,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e059",
+      "source": "L1_RETURN",
+      "target": "L1_JOIN",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e060",
+      "source": "L1_PRODUCE",
+      "target": "L1_USE_BATTERY",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 3,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e061",
+      "source": "L1_PRODUCE",
+      "target": "L1_Y",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e062",
+      "source": "L1_PRODUCE",
+      "target": "Q",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e063",
+      "source": "L1_PRODUCE",
+      "target": "L1_JOIN",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e064",
+      "source": "L1_NO_PRODUCTION",
+      "target": "L1_USE_BATTERY",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 3,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e065",
+      "source": "L1_NO_PRODUCTION",
+      "target": "L1_JOIN",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e066",
+      "source": "L1_PRODUCE_STRAND",
+      "target": "L1_MODE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 2,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e067",
+      "source": "L1_PRODUCE_STRAND",
+      "target": "L1_USE_BATTERY",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 3,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e068",
+      "source": "L1_PRODUCE_STRAND",
+      "target": "L1_Y",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e069",
+      "source": "L1_PRODUCE_STRAND",
+      "target": "Q",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e070",
+      "source": "L1_PRODUCE_STRAND",
+      "target": "L1_JOIN",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e071",
+      "source": "L1_NO_PRODUCTION_STRAND",
+      "target": "L1_MODE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 2,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e072",
+      "source": "L1_NO_PRODUCTION_STRAND",
+      "target": "L1_USE_BATTERY",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 3,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e073",
+      "source": "L1_NO_PRODUCTION_STRAND",
+      "target": "L1_JOIN",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e074",
+      "source": "L1_EVACUATE",
+      "target": "L1_USE_MODE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 4,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e075",
+      "source": "L1_EVACUATE",
+      "target": "L1_S",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e076",
+      "source": "L1_EVACUATE",
+      "target": "S",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e077",
+      "source": "L1_EVACUATE",
+      "target": "L1_JOIN",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e078",
+      "source": "L1_MODE_SELECT",
+      "target": "L1_BASE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "L1_MODE == 0",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e079",
+      "source": "L1_MODE_SELECT",
+      "target": "L1_TRAVEL",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "L1_MODE == 1 || L1_MODE == 3",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e080",
+      "source": "L1_MODE_SELECT",
+      "target": "L1_WORK",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "L1_MODE == 2",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e081",
+      "source": "L1_MODE_SELECT",
+      "target": "L1_EVACUATE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "L1_MODE == 4",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e082",
+      "source": "L1_BASE",
+      "target": "L1_DEPART",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "L1_BATTERY >= 8",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e083",
+      "source": "L1_BASE",
+      "target": "L1_CHARGE_SELECT",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "L1_BATTERY < 8 && OWNER == 1",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e084",
+      "source": "L1_BASE",
+      "target": "L1_WAIT_BASE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "L1_BATTERY < 8 && OWNER != 1",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e085",
+      "source": "L1_CHARGE_SELECT",
+      "target": "L1_CHARGE2",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "L1_BATTERY <= 6",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e086",
+      "source": "L1_CHARGE_SELECT",
+      "target": "L1_CHARGE1",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "L1_BATTERY > 6",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e087",
+      "source": "L1_TRAVEL",
+      "target": "L1_MOVE_DRAW",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "L1_BATTERY > 0",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e088",
+      "source": "L1_TRAVEL",
+      "target": "L1_ZERO_STRAND",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "L1_BATTERY == 0",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e089",
+      "source": "L1_ZERO_STRAND",
+      "target": "L1_STRAND_GO",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "L1_MODE == 1",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e090",
+      "source": "L1_ZERO_STRAND",
+      "target": "L1_STRAND_BACK",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "L1_MODE == 3",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e091",
+      "source": "L1_MOVE_DRAW",
+      "target": "L1_MOVE_OK",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "probabilistic",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "probabilityValue": 0.95
+      }
+    },
+    {
+      "id": "e092",
+      "source": "L1_MOVE_DRAW",
+      "target": "L1_MOVE_DETOUR",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "probabilistic",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "probabilityValue": 0.025
+      }
+    },
+    {
+      "id": "e093",
+      "source": "L1_MOVE_DRAW",
+      "target": "L1_STAY",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "probabilistic",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "probabilityValue": 0.025
+      }
+    },
+    {
+      "id": "e094",
+      "source": "L1_MOVE_OK",
+      "target": "L1_ARRIVE_BASE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "L1_MODE == 3 && L1_DISTANCE == 1",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e095",
+      "source": "L1_MOVE_OK",
+      "target": "L1_STRAND_GO",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "L1_BATTERY == 1 && L1_MODE == 1",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e096",
+      "source": "L1_MOVE_OK",
+      "target": "L1_STRAND_BACK",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "L1_BATTERY == 1 && L1_MODE == 3 && L1_DISTANCE > 1",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e097",
+      "source": "L1_MOVE_OK",
+      "target": "L1_STEP",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "L1_BATTERY > 1 && L1_DISTANCE > 1",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e098",
+      "source": "L1_MOVE_OK",
+      "target": "L1_ARRIVE_WORK",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "L1_BATTERY > 1 && L1_DISTANCE == 1 && L1_MODE == 1",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e099",
+      "source": "L1_MOVE_DETOUR",
+      "target": "L1_STRAND_GO",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "L1_BATTERY == 1 && L1_MODE == 1",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e100",
+      "source": "L1_MOVE_DETOUR",
+      "target": "L1_STRAND_BACK",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "L1_BATTERY == 1 && L1_MODE == 3",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e101",
+      "source": "L1_MOVE_DETOUR",
+      "target": "L1_DETOUR",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "L1_BATTERY > 1",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e102",
+      "source": "L1_WORK",
+      "target": "L1_RETURN",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "L1_BATTERY <= 4",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e103",
+      "source": "L1_WORK",
+      "target": "L1_WORK_DRAW",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "L1_BATTERY > 4",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e104",
+      "source": "L1_WORK_DRAW",
+      "target": "L1_WORK_OK",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "probabilistic",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "probabilityValue": 0.3
+      }
+    },
+    {
+      "id": "e105",
+      "source": "L1_WORK_DRAW",
+      "target": "L1_WORK_FAIL",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "probabilistic",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "probabilityValue": 0.7
+      }
+    },
+    {
+      "id": "e106",
+      "source": "L1_WORK_OK",
+      "target": "L1_PRODUCE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "L1_BATTERY > 3",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e107",
+      "source": "L1_WORK_OK",
+      "target": "L1_PRODUCE_STRAND",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "L1_BATTERY <= 3",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e108",
+      "source": "L1_WORK_FAIL",
+      "target": "L1_NO_PRODUCTION",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "L1_BATTERY > 3",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e109",
+      "source": "L1_WORK_FAIL",
+      "target": "L1_NO_PRODUCTION_STRAND",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "L1_BATTERY <= 3",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e110",
+      "source": "L1_JOIN",
+      "target": "M1_MODE_SELECT",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e111",
+      "source": "M1_DEPART",
+      "target": "M1_MODE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e112",
+      "source": "M1_DEPART",
+      "target": "M1_DISTANCE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 2,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e113",
+      "source": "M1_DEPART",
+      "target": "M1_JOIN",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e114",
+      "source": "M1_CHARGE2",
+      "target": "M1_BATTERY",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 2,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e115",
+      "source": "M1_CHARGE2",
+      "target": "M1_CHARGE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e116",
+      "source": "M1_CHARGE2",
+      "target": "CHARGES",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e117",
+      "source": "M1_CHARGE2",
+      "target": "M1_JOIN",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e118",
+      "source": "M1_CHARGE1",
+      "target": "M1_BATTERY",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e119",
+      "source": "M1_CHARGE1",
+      "target": "M1_CHARGE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e120",
+      "source": "M1_CHARGE1",
+      "target": "CHARGES",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e121",
+      "source": "M1_CHARGE1",
+      "target": "M1_JOIN",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e122",
+      "source": "M1_WAIT_BASE",
+      "target": "M1_WAIT",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e123",
+      "source": "M1_WAIT_BASE",
+      "target": "WAITS",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e124",
+      "source": "M1_WAIT_BASE",
+      "target": "M1_JOIN",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e125",
+      "source": "M1_STAY",
+      "target": "M1_JOIN",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e126",
+      "source": "M1_STEP",
+      "target": "M1_USE_DISTANCE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e127",
+      "source": "M1_STEP",
+      "target": "M1_USE_BATTERY",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e128",
+      "source": "M1_STEP",
+      "target": "M1_JOIN",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e129",
+      "source": "M1_ARRIVE_WORK",
+      "target": "M1_MODE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e130",
+      "source": "M1_ARRIVE_WORK",
+      "target": "M1_USE_DISTANCE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e131",
+      "source": "M1_ARRIVE_WORK",
+      "target": "M1_USE_BATTERY",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e132",
+      "source": "M1_ARRIVE_WORK",
+      "target": "M1_JOIN",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e133",
+      "source": "M1_ARRIVE_BASE",
+      "target": "M1_USE_MODE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 3,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e134",
+      "source": "M1_ARRIVE_BASE",
+      "target": "M1_USE_DISTANCE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e135",
+      "source": "M1_ARRIVE_BASE",
+      "target": "M1_USE_BATTERY",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e136",
+      "source": "M1_ARRIVE_BASE",
+      "target": "M1_JOIN",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e137",
+      "source": "M1_DETOUR",
+      "target": "M1_USE_BATTERY",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e138",
+      "source": "M1_DETOUR",
+      "target": "M1_JOIN",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e139",
+      "source": "M1_STRAND_GO",
+      "target": "M1_MODE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 3,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e140",
+      "source": "M1_STRAND_GO",
+      "target": "M1_USE_DISTANCE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 2,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e141",
+      "source": "M1_STRAND_GO",
+      "target": "M1_USE_BATTERY",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e142",
+      "source": "M1_STRAND_GO",
+      "target": "M1_JOIN",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e143",
+      "source": "M1_STRAND_BACK",
+      "target": "M1_MODE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e144",
+      "source": "M1_STRAND_BACK",
+      "target": "M1_USE_DISTANCE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 2,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e145",
+      "source": "M1_STRAND_BACK",
+      "target": "M1_USE_BATTERY",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e146",
+      "source": "M1_STRAND_BACK",
+      "target": "M1_JOIN",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e147",
+      "source": "M1_RETURN",
+      "target": "M1_MODE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e148",
+      "source": "M1_RETURN",
+      "target": "M1_DISTANCE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 2,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e149",
+      "source": "M1_RETURN",
+      "target": "M1_JOIN",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e150",
+      "source": "M1_PRODUCE",
+      "target": "M1_USE_BATTERY",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e151",
+      "source": "M1_PRODUCE",
+      "target": "M1_Y",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e152",
+      "source": "M1_PRODUCE",
+      "target": "Q",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e153",
+      "source": "M1_PRODUCE",
+      "target": "M1_JOIN",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e154",
+      "source": "M1_NO_PRODUCTION",
+      "target": "M1_USE_BATTERY",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e155",
+      "source": "M1_NO_PRODUCTION",
+      "target": "M1_JOIN",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e156",
+      "source": "M1_PRODUCE_STRAND",
+      "target": "M1_MODE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 2,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e157",
+      "source": "M1_PRODUCE_STRAND",
+      "target": "M1_USE_BATTERY",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e158",
+      "source": "M1_PRODUCE_STRAND",
+      "target": "M1_Y",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e159",
+      "source": "M1_PRODUCE_STRAND",
+      "target": "Q",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e160",
+      "source": "M1_PRODUCE_STRAND",
+      "target": "M1_JOIN",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e161",
+      "source": "M1_NO_PRODUCTION_STRAND",
+      "target": "M1_MODE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 2,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e162",
+      "source": "M1_NO_PRODUCTION_STRAND",
+      "target": "M1_USE_BATTERY",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e163",
+      "source": "M1_NO_PRODUCTION_STRAND",
+      "target": "M1_JOIN",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e164",
+      "source": "M1_EVACUATE",
+      "target": "M1_USE_MODE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 4,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e165",
+      "source": "M1_EVACUATE",
+      "target": "M1_S",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e166",
+      "source": "M1_EVACUATE",
+      "target": "S",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e167",
+      "source": "M1_EVACUATE",
+      "target": "M1_JOIN",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e168",
+      "source": "M1_MODE_SELECT",
+      "target": "M1_BASE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "M1_MODE == 0",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e169",
+      "source": "M1_MODE_SELECT",
+      "target": "M1_TRAVEL",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "M1_MODE == 1 || M1_MODE == 3",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e170",
+      "source": "M1_MODE_SELECT",
+      "target": "M1_WORK",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "M1_MODE == 2",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e171",
+      "source": "M1_MODE_SELECT",
+      "target": "M1_EVACUATE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "M1_MODE == 4",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e172",
+      "source": "M1_BASE",
+      "target": "M1_DEPART",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "M1_BATTERY >= 10",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e173",
+      "source": "M1_BASE",
+      "target": "M1_CHARGE_SELECT",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "M1_BATTERY < 10 && OWNER == 2",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e174",
+      "source": "M1_BASE",
+      "target": "M1_WAIT_BASE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "M1_BATTERY < 10 && OWNER != 2",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e175",
+      "source": "M1_CHARGE_SELECT",
+      "target": "M1_CHARGE2",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "M1_BATTERY <= 8",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e176",
+      "source": "M1_CHARGE_SELECT",
+      "target": "M1_CHARGE1",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "M1_BATTERY > 8",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e177",
+      "source": "M1_TRAVEL",
+      "target": "M1_MOVE_DRAW",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "M1_BATTERY > 0",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e178",
+      "source": "M1_TRAVEL",
+      "target": "M1_ZERO_STRAND",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "M1_BATTERY == 0",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e179",
+      "source": "M1_ZERO_STRAND",
+      "target": "M1_STRAND_GO",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "M1_MODE == 1",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e180",
+      "source": "M1_ZERO_STRAND",
+      "target": "M1_STRAND_BACK",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "M1_MODE == 3",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e181",
+      "source": "M1_MOVE_DRAW",
+      "target": "M1_MOVE_OK",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "probabilistic",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "probabilityValue": 0.9
+      }
+    },
+    {
+      "id": "e182",
+      "source": "M1_MOVE_DRAW",
+      "target": "M1_MOVE_DETOUR",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "probabilistic",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "probabilityValue": 0.05
+      }
+    },
+    {
+      "id": "e183",
+      "source": "M1_MOVE_DRAW",
+      "target": "M1_STAY",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "probabilistic",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "probabilityValue": 0.05
+      }
+    },
+    {
+      "id": "e184",
+      "source": "M1_MOVE_OK",
+      "target": "M1_ARRIVE_BASE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "M1_MODE == 3 && M1_DISTANCE == 1",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e185",
+      "source": "M1_MOVE_OK",
+      "target": "M1_STRAND_GO",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "M1_BATTERY == 1 && M1_MODE == 1",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e186",
+      "source": "M1_MOVE_OK",
+      "target": "M1_STRAND_BACK",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "M1_BATTERY == 1 && M1_MODE == 3 && M1_DISTANCE > 1",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e187",
+      "source": "M1_MOVE_OK",
+      "target": "M1_STEP",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "M1_BATTERY > 1 && M1_DISTANCE > 1",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e188",
+      "source": "M1_MOVE_OK",
+      "target": "M1_ARRIVE_WORK",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "M1_BATTERY > 1 && M1_DISTANCE == 1 && M1_MODE == 1",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e189",
+      "source": "M1_MOVE_DETOUR",
+      "target": "M1_STRAND_GO",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "M1_BATTERY == 1 && M1_MODE == 1",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e190",
+      "source": "M1_MOVE_DETOUR",
+      "target": "M1_STRAND_BACK",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "M1_BATTERY == 1 && M1_MODE == 3",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e191",
+      "source": "M1_MOVE_DETOUR",
+      "target": "M1_DETOUR",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "M1_BATTERY > 1",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e192",
+      "source": "M1_WORK",
+      "target": "M1_RETURN",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "M1_BATTERY <= 5",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e193",
+      "source": "M1_WORK",
+      "target": "M1_WORK_DRAW",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "M1_BATTERY > 5",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e194",
+      "source": "M1_WORK_DRAW",
+      "target": "M1_WORK_OK",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "probabilistic",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "probabilityValue": 0.15
+      }
+    },
+    {
+      "id": "e195",
+      "source": "M1_WORK_DRAW",
+      "target": "M1_WORK_FAIL",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "probabilistic",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "probabilityValue": 0.85
+      }
+    },
+    {
+      "id": "e196",
+      "source": "M1_WORK_OK",
+      "target": "M1_PRODUCE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "M1_BATTERY > 1",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e197",
+      "source": "M1_WORK_OK",
+      "target": "M1_PRODUCE_STRAND",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "M1_BATTERY <= 1",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e198",
+      "source": "M1_WORK_FAIL",
+      "target": "M1_NO_PRODUCTION",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "M1_BATTERY > 1",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e199",
+      "source": "M1_WORK_FAIL",
+      "target": "M1_NO_PRODUCTION_STRAND",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "M1_BATTERY <= 1",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e200",
+      "source": "M1_JOIN",
+      "target": "H1_MODE_SELECT",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e201",
+      "source": "H1_DEPART",
+      "target": "H1_MODE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e202",
+      "source": "H1_DEPART",
+      "target": "H1_DISTANCE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 2,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e203",
+      "source": "H1_DEPART",
+      "target": "H1_JOIN",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e204",
+      "source": "H1_CHARGE2",
+      "target": "H1_BATTERY",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 2,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e205",
+      "source": "H1_CHARGE2",
+      "target": "H1_CHARGE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e206",
+      "source": "H1_CHARGE2",
+      "target": "CHARGES",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e207",
+      "source": "H1_CHARGE2",
+      "target": "H1_JOIN",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e208",
+      "source": "H1_CHARGE1",
+      "target": "H1_BATTERY",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e209",
+      "source": "H1_CHARGE1",
+      "target": "H1_CHARGE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e210",
+      "source": "H1_CHARGE1",
+      "target": "CHARGES",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e211",
+      "source": "H1_CHARGE1",
+      "target": "H1_JOIN",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e212",
+      "source": "H1_WAIT_BASE",
+      "target": "H1_WAIT",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e213",
+      "source": "H1_WAIT_BASE",
+      "target": "WAITS",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e214",
+      "source": "H1_WAIT_BASE",
+      "target": "H1_JOIN",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e215",
+      "source": "H1_STAY",
+      "target": "H1_JOIN",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e216",
+      "source": "H1_STEP",
+      "target": "H1_USE_DISTANCE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e217",
+      "source": "H1_STEP",
+      "target": "H1_USE_BATTERY",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e218",
+      "source": "H1_STEP",
+      "target": "H1_JOIN",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e219",
+      "source": "H1_ARRIVE_WORK",
+      "target": "H1_MODE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e220",
+      "source": "H1_ARRIVE_WORK",
+      "target": "H1_USE_DISTANCE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e221",
+      "source": "H1_ARRIVE_WORK",
+      "target": "H1_USE_BATTERY",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e222",
+      "source": "H1_ARRIVE_WORK",
+      "target": "H1_JOIN",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e223",
+      "source": "H1_ARRIVE_BASE",
+      "target": "H1_USE_MODE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 3,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e224",
+      "source": "H1_ARRIVE_BASE",
+      "target": "H1_USE_DISTANCE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e225",
+      "source": "H1_ARRIVE_BASE",
+      "target": "H1_USE_BATTERY",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e226",
+      "source": "H1_ARRIVE_BASE",
+      "target": "H1_JOIN",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e227",
+      "source": "H1_DETOUR",
+      "target": "H1_USE_BATTERY",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e228",
+      "source": "H1_DETOUR",
+      "target": "H1_JOIN",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e229",
+      "source": "H1_STRAND_GO",
+      "target": "H1_MODE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 3,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e230",
+      "source": "H1_STRAND_GO",
+      "target": "H1_USE_DISTANCE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 2,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e231",
+      "source": "H1_STRAND_GO",
+      "target": "H1_USE_BATTERY",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e232",
+      "source": "H1_STRAND_GO",
+      "target": "H1_JOIN",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e233",
+      "source": "H1_STRAND_BACK",
+      "target": "H1_MODE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e234",
+      "source": "H1_STRAND_BACK",
+      "target": "H1_USE_DISTANCE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 2,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e235",
+      "source": "H1_STRAND_BACK",
+      "target": "H1_USE_BATTERY",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e236",
+      "source": "H1_STRAND_BACK",
+      "target": "H1_JOIN",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e237",
+      "source": "H1_RETURN",
+      "target": "H1_MODE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e238",
+      "source": "H1_RETURN",
+      "target": "H1_DISTANCE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 2,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e239",
+      "source": "H1_RETURN",
+      "target": "H1_JOIN",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e240",
+      "source": "H1_PRODUCE",
+      "target": "H1_USE_BATTERY",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e241",
+      "source": "H1_PRODUCE",
+      "target": "H1_Y",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e242",
+      "source": "H1_PRODUCE",
+      "target": "Q",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e243",
+      "source": "H1_PRODUCE",
+      "target": "H1_JOIN",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e244",
+      "source": "H1_NO_PRODUCTION",
+      "target": "H1_USE_BATTERY",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e245",
+      "source": "H1_NO_PRODUCTION",
+      "target": "H1_JOIN",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e246",
+      "source": "H1_PRODUCE_STRAND",
+      "target": "H1_MODE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 2,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e247",
+      "source": "H1_PRODUCE_STRAND",
+      "target": "H1_USE_BATTERY",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e248",
+      "source": "H1_PRODUCE_STRAND",
+      "target": "H1_Y",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e249",
+      "source": "H1_PRODUCE_STRAND",
+      "target": "Q",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e250",
+      "source": "H1_PRODUCE_STRAND",
+      "target": "H1_JOIN",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e251",
+      "source": "H1_NO_PRODUCTION_STRAND",
+      "target": "H1_MODE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 2,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e252",
+      "source": "H1_NO_PRODUCTION_STRAND",
+      "target": "H1_USE_BATTERY",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e253",
+      "source": "H1_NO_PRODUCTION_STRAND",
+      "target": "H1_JOIN",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e254",
+      "source": "H1_EVACUATE",
+      "target": "H1_USE_MODE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 4,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e255",
+      "source": "H1_EVACUATE",
+      "target": "H1_S",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e256",
+      "source": "H1_EVACUATE",
+      "target": "S",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e257",
+      "source": "H1_EVACUATE",
+      "target": "H1_JOIN",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    },
+    {
+      "id": "e258",
+      "source": "H1_MODE_SELECT",
+      "target": "H1_BASE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "H1_MODE == 0",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e259",
+      "source": "H1_MODE_SELECT",
+      "target": "H1_TRAVEL",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "H1_MODE == 1 || H1_MODE == 3",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e260",
+      "source": "H1_MODE_SELECT",
+      "target": "H1_WORK",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "H1_MODE == 2",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e261",
+      "source": "H1_MODE_SELECT",
+      "target": "H1_EVACUATE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "H1_MODE == 4",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e262",
+      "source": "H1_BASE",
+      "target": "H1_DEPART",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "H1_BATTERY >= 9",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e263",
+      "source": "H1_BASE",
+      "target": "H1_CHARGE_SELECT",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "H1_BATTERY < 9 && OWNER == 3",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e264",
+      "source": "H1_BASE",
+      "target": "H1_WAIT_BASE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "H1_BATTERY < 9 && OWNER != 3",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e265",
+      "source": "H1_CHARGE_SELECT",
+      "target": "H1_CHARGE2",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "H1_BATTERY <= 10",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e266",
+      "source": "H1_CHARGE_SELECT",
+      "target": "H1_CHARGE1",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "H1_BATTERY > 10",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e267",
+      "source": "H1_TRAVEL",
+      "target": "H1_MOVE_DRAW",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "H1_BATTERY > 0",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e268",
+      "source": "H1_TRAVEL",
+      "target": "H1_ZERO_STRAND",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "H1_BATTERY == 0",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e269",
+      "source": "H1_ZERO_STRAND",
+      "target": "H1_STRAND_GO",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "H1_MODE == 1",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e270",
+      "source": "H1_ZERO_STRAND",
+      "target": "H1_STRAND_BACK",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "H1_MODE == 3",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e271",
+      "source": "H1_MOVE_DRAW",
+      "target": "H1_MOVE_OK",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "probabilistic",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "probabilityValue": 0.85
+      }
+    },
+    {
+      "id": "e272",
+      "source": "H1_MOVE_DRAW",
+      "target": "H1_MOVE_DETOUR",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "probabilistic",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "probabilityValue": 0.075
+      }
+    },
+    {
+      "id": "e273",
+      "source": "H1_MOVE_DRAW",
+      "target": "H1_STAY",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "probabilistic",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "probabilityValue": 0.075
+      }
+    },
+    {
+      "id": "e274",
+      "source": "H1_MOVE_OK",
+      "target": "H1_ARRIVE_BASE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "H1_MODE == 3 && H1_DISTANCE == 1",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e275",
+      "source": "H1_MOVE_OK",
+      "target": "H1_STRAND_GO",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "H1_BATTERY == 1 && H1_MODE == 1",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e276",
+      "source": "H1_MOVE_OK",
+      "target": "H1_STRAND_BACK",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "H1_BATTERY == 1 && H1_MODE == 3 && H1_DISTANCE > 1",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e277",
+      "source": "H1_MOVE_OK",
+      "target": "H1_STEP",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "H1_BATTERY > 1 && H1_DISTANCE > 1",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e278",
+      "source": "H1_MOVE_OK",
+      "target": "H1_ARRIVE_WORK",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "H1_BATTERY > 1 && H1_DISTANCE == 1 && H1_MODE == 1",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e279",
+      "source": "H1_MOVE_DETOUR",
+      "target": "H1_STRAND_GO",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "H1_BATTERY == 1 && H1_MODE == 1",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e280",
+      "source": "H1_MOVE_DETOUR",
+      "target": "H1_STRAND_BACK",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "H1_BATTERY == 1 && H1_MODE == 3",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e281",
+      "source": "H1_MOVE_DETOUR",
+      "target": "H1_DETOUR",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "H1_BATTERY > 1",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e282",
+      "source": "H1_WORK",
+      "target": "H1_RETURN",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "H1_BATTERY <= 6",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e283",
+      "source": "H1_WORK",
+      "target": "H1_WORK_DRAW",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "H1_BATTERY > 6",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e284",
+      "source": "H1_WORK_DRAW",
+      "target": "H1_WORK_OK",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "probabilistic",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "probabilityValue": 0.2
+      }
+    },
+    {
+      "id": "e285",
+      "source": "H1_WORK_DRAW",
+      "target": "H1_WORK_FAIL",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "resource",
+        "edgeSubtype": "probabilistic",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "probabilityValue": 0.8
+      }
+    },
+    {
+      "id": "e286",
+      "source": "H1_WORK_OK",
+      "target": "H1_PRODUCE",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "H1_BATTERY > 1",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e287",
+      "source": "H1_WORK_OK",
+      "target": "H1_PRODUCE_STRAND",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "H1_BATTERY <= 1",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e288",
+      "source": "H1_WORK_FAIL",
+      "target": "H1_NO_PRODUCTION",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "H1_BATTERY > 1",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e289",
+      "source": "H1_WORK_FAIL",
+      "target": "H1_NO_PRODUCTION_STRAND",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "conditional",
+        "toBeDeleted": false,
+        "positionHandlers": [],
+        "conditionMode": "custom",
+        "conditionValue": "H1_BATTERY <= 1",
+        "conditionOperator": "=="
+      }
+    },
+    {
+      "id": "e290",
+      "source": "H1_JOIN",
+      "target": "FINISH",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "data": {
+        "type": "bezier",
+        "value": 1,
+        "edgeBlock": "trigger",
+        "edgeSubtype": "default",
+        "toBeDeleted": false,
+        "positionHandlers": []
+      }
+    }
+  ],
+  "parameters": [],
+  "abstractions": []
+}
