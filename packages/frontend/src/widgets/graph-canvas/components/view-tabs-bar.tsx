@@ -2,19 +2,28 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
+  ChevronDown,
   ChevronRight,
   Eye,
   GitBranch,
   Layers,
+  Pencil,
   Pin,
   Plus,
   RotateCcw,
   Search,
   Sparkles,
+  Trash2,
+  Ungroup,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { GraphViewTab, SubgraphGroup } from "@tula/shared-types";
+import {
+  GraphViewTab,
+  PrefixGroupingMode,
+  PrefixGroupingRule,
+  SubgraphGroup,
+} from "@tula/shared-types";
 import { getProjectionScopeKey } from "@tula/shared-utils";
 import { useStore } from "@/state/store/store";
 import { useShallow } from "zustand/react/shallow";
@@ -31,6 +40,39 @@ interface HierarchyRow {
   depth: number;
   totalNodes: number;
 }
+
+interface CustomRuleDraft {
+  id: string;
+  pattern: string;
+  title: string;
+}
+
+const GROUPING_MODE_OPTIONS: Array<{
+  mode: PrefixGroupingMode;
+  label: string;
+  desc: string;
+}> = [
+  {
+    mode: "auto",
+    label: "Авто (универсально + детект)",
+    desc: "Универсальные префиксы (_, -, ., /); пресет DroneStack только по сигнатурам",
+  },
+  {
+    mode: "universal",
+    label: "Универсально по префиксам",
+    desc: "Только общие разделители и топология без доменных эвристик",
+  },
+  {
+    mode: "dronestack",
+    label: "Пресет DroneStack",
+    desc: "Жёсткое разбиение дронов (L1/M1/H1), станции и экономики",
+  },
+  {
+    mode: "custom",
+    label: "Свои правила",
+    desc: "Пользовательское сопоставление «префикс → название блока»",
+  },
+];
 
 function buildHierarchyRows(groups: SubgraphGroup[]): HierarchyRow[] {
   const childrenByParent = new Map<string | undefined, SubgraphGroup[]>();
@@ -83,6 +125,8 @@ export const ViewTabsBar: React.FC<ViewTabsBarProps> = ({
     togglePinViewTab,
     togglePinGroup,
     closeUnpinnedTabs,
+    renameGroup,
+    ungroupSubgraph,
     resetScopeLayout,
     navigateBreadcrumb,
     applyPrefixGrouping,
@@ -101,6 +145,8 @@ export const ViewTabsBar: React.FC<ViewTabsBarProps> = ({
       togglePinViewTab: s.togglePinViewTab,
       togglePinGroup: s.togglePinGroup,
       closeUnpinnedTabs: s.closeUnpinnedTabs,
+      renameGroup: s.renameGroup,
+      ungroupSubgraph: s.ungroupSubgraph,
       resetScopeLayout: s.resetScopeLayout,
       navigateBreadcrumb: s.navigateBreadcrumb,
       applyPrefixGrouping: s.applyPrefixGrouping,
@@ -111,17 +157,36 @@ export const ViewTabsBar: React.FC<ViewTabsBarProps> = ({
 
   const [pickerOpen, setPickerOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [renamingGroupId, setRenamingGroupId] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState("");
   const pickerRef = useRef<HTMLDivElement | null>(null);
+
+  const [rulesMenuOpen, setRulesMenuOpen] = useState(false);
+  const [selectedMode, setSelectedMode] = useState<PrefixGroupingMode>("auto");
+  const [customRuleDrafts, setCustomRuleDrafts] = useState<CustomRuleDraft[]>([
+    { id: "cr_1", pattern: "AUTH_", title: "Авторизация" },
+  ]);
+  const rulesMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (presentation?.groupingMode) {
+      setSelectedMode(presentation.groupingMode);
+    }
+  }, [presentation?.groupingMode]);
 
   useEffect(() => {
     if (!pickerOpen) return;
     const onPointerDown = (e: MouseEvent) => {
       if (pickerRef.current && !pickerRef.current.contains(e.target as Node)) {
         setPickerOpen(false);
+        setRenamingGroupId(null);
       }
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setPickerOpen(false);
+      if (e.key === "Escape") {
+        setPickerOpen(false);
+        setRenamingGroupId(null);
+      }
     };
     document.addEventListener("mousedown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
@@ -130,6 +195,24 @@ export const ViewTabsBar: React.FC<ViewTabsBarProps> = ({
       document.removeEventListener("keydown", onKeyDown);
     };
   }, [pickerOpen]);
+
+  useEffect(() => {
+    if (!rulesMenuOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (rulesMenuRef.current && !rulesMenuRef.current.contains(e.target as Node)) {
+        setRulesMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setRulesMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [rulesMenuOpen]);
 
   const views = presentation?.views ?? [
     { id: "tab_full", title: "Полный граф", isFullGraph: true, isSystem: true, pinned: true },
@@ -179,14 +262,62 @@ export const ViewTabsBar: React.FC<ViewTabsBarProps> = ({
 
   const activeTab = views.find((v) => v.id === activeTabId) ?? views[0];
 
-  const handlePrefixGroup = () => {
+  const runGrouping = (modeOverride?: PrefixGroupingMode, rulesOverride?: PrefixGroupingRule[]) => {
     onBeforeSwitchTab?.();
-    const res = applyPrefixGrouping();
+    const res = applyPrefixGrouping({
+      mode: modeOverride ?? presentation?.groupingMode ?? "auto",
+      rules: rulesOverride,
+    });
     if (res.groups.length === 0) {
       toast.info("Подходящих префиксных групп не найдено — показан полный граф");
     } else {
       toast.success(`Создано групп: ${res.groups.length}`);
     }
+  };
+
+  const handleOpenRulesMenu = () => {
+    setRulesMenuOpen((prev) => {
+      const next = !prev;
+      if (next) {
+        setSelectedMode(presentation?.groupingMode ?? "auto");
+        if (
+          presentation?.groupingMode === "custom" &&
+          presentation.prefixRules.length > 0
+        ) {
+          setCustomRuleDrafts(
+            presentation.prefixRules.map((r, i) => ({
+              id: r.id || `cr_${i}`,
+              pattern: r.pattern,
+              title: r.groupTitle,
+            }))
+          );
+        }
+      }
+      return next;
+    });
+  };
+
+  const handleApplyRulesPopover = () => {
+    const validRules: PrefixGroupingRule[] =
+      selectedMode === "custom"
+        ? customRuleDrafts
+            .filter((r) => r.pattern.trim().length > 0 && r.title.trim().length > 0)
+            .map((r, idx) => {
+              const pat = r.pattern.trim();
+              const slug = pat.toLowerCase().replace(/[^a-z0-9_-]/g, "_") || `r${idx}`;
+              return {
+                id: r.id || `custom_${idx}`,
+                target: "both" as const,
+                pattern: pat,
+                isRegex: false,
+                groupId: `grp_custom_${slug}_${idx}`,
+                groupTitle: r.title.trim(),
+                priority: (idx + 1) * 10,
+              };
+            })
+        : [];
+    setRulesMenuOpen(false);
+    runGrouping(selectedMode, selectedMode === "custom" ? validRules : undefined);
   };
 
   const handleSelectTab = (tabId: string) => {
@@ -218,6 +349,13 @@ export const ViewTabsBar: React.FC<ViewTabsBarProps> = ({
       (presentation?.scopedNodePositions?.[currentScopeKey] ||
         presentation?.scopedEdgeWaypoints?.[currentScopeKey])
   );
+
+  const commitTreeRename = (groupId: string) => {
+    if (renameDraft.trim()) {
+      renameGroup(groupId, renameDraft.trim());
+    }
+    setRenamingGroupId(null);
+  };
 
   const renderTabPill = (tab: GraphViewTab) => {
     const isActive = tab.id === activeTabId;
@@ -322,7 +460,7 @@ export const ViewTabsBar: React.FC<ViewTabsBarProps> = ({
               <button
                 type="button"
                 onClick={() => setPickerOpen((v) => !v)}
-                title="Открыть или закрепить иерархию"
+                title="Открыть, переименовать или закрепить иерархию"
                 className={cn(
                   "inline-flex items-center gap-1 rounded-md border border-dashed px-2 py-1 text-xs font-medium transition-colors cursor-pointer",
                   pickerOpen
@@ -335,7 +473,7 @@ export const ViewTabsBar: React.FC<ViewTabsBarProps> = ({
               </button>
 
               {pickerOpen && (
-                <div className="absolute left-0 top-full mt-1.5 z-50 w-80 rounded-xl border border-slate-200 bg-white shadow-xl overflow-hidden">
+                <div className="absolute left-0 top-full mt-1.5 z-50 w-88 rounded-xl border border-slate-200 bg-white shadow-xl overflow-hidden">
                   <div className="p-2 border-b border-slate-100 bg-slate-50/70">
                     <div className="relative flex items-center">
                       <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 pointer-events-none" />
@@ -359,63 +497,109 @@ export const ViewTabsBar: React.FC<ViewTabsBarProps> = ({
                       filteredRows.map(({ group, depth, totalNodes }) => {
                         const isPinned = pinnedGroupIds.has(group.id);
                         const isCurrent = currentScopeGroupId === group.id;
+                        const isRenaming = renamingGroupId === group.id;
                         return (
                           <div
                             key={group.id}
                             style={{ paddingLeft: `${10 + depth * 14}px` }}
                             className={cn(
-                              "flex items-center justify-between gap-1.5 pr-2 py-1 text-xs hover:bg-slate-100/80 transition-colors",
+                              "group/row flex items-center justify-between gap-1 pr-2 py-1 text-xs hover:bg-slate-100/80 transition-colors",
                               isCurrent && "bg-indigo-50/70"
                             )}
                           >
-                            <button
-                              type="button"
-                              onClick={() => {
-                                onBeforeSwitchTab?.();
-                                openGroupTab(group.id, { ephemeral: false });
-                                setPickerOpen(false);
-                              }}
-                              className="flex items-center gap-1.5 min-w-0 flex-1 text-left cursor-pointer py-0.5"
-                            >
-                              {depth > 0 && (
-                                <ChevronRight className="h-3 w-3 text-slate-300 shrink-0" />
+                            {isRenaming ? (
+                              <input
+                                type="text"
+                                autoFocus
+                                value={renameDraft}
+                                onChange={(e) => setRenameDraft(e.target.value)}
+                                onBlur={() => commitTreeRename(group.id)}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter") commitTreeRename(group.id);
+                                  if (e.key === "Escape") setRenamingGroupId(null);
+                                }}
+                                className="flex-1 h-6 rounded border border-indigo-400 bg-white px-1.5 text-xs text-slate-900 focus:outline-none"
+                              />
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  onBeforeSwitchTab?.();
+                                  openGroupTab(group.id, { ephemeral: false });
+                                  setPickerOpen(false);
+                                }}
+                                className="flex items-center gap-1.5 min-w-0 flex-1 text-left cursor-pointer py-0.5"
+                              >
+                                {depth > 0 && (
+                                  <ChevronRight className="h-3 w-3 text-slate-300 shrink-0" />
+                                )}
+                                <span
+                                  className={cn(
+                                    "truncate",
+                                    depth === 0
+                                      ? "font-medium text-slate-800"
+                                      : "text-slate-600",
+                                    isCurrent && "text-indigo-700 font-semibold"
+                                  )}
+                                >
+                                  {group.title}
+                                </span>
+                                <span className="text-[10px] font-mono text-slate-400 shrink-0">
+                                  ({totalNodes})
+                                </span>
+                              </button>
+                            )}
+
+                            <div className="flex items-center gap-0.5 shrink-0">
+                              {!isRenaming && (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setRenamingGroupId(group.id);
+                                      setRenameDraft(group.title);
+                                    }}
+                                    title="Переименовать"
+                                    className="rounded p-1 text-slate-400 opacity-0 group-hover/row:opacity-100 hover:text-indigo-600 hover:bg-indigo-50 cursor-pointer transition-opacity"
+                                  >
+                                    <Pencil className="h-3 w-3" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      ungroupSubgraph(group.id);
+                                      toast.success("Группа расформирована — узлы сохранены");
+                                    }}
+                                    title="Расформировать группу (узлы останутся)"
+                                    className="rounded p-1 text-slate-400 opacity-0 group-hover/row:opacity-100 hover:text-rose-600 hover:bg-rose-50 cursor-pointer transition-opacity"
+                                  >
+                                    <Ungroup className="h-3 w-3" />
+                                  </button>
+                                </>
                               )}
-                              <span
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  togglePinGroup(group.id, { activate: false });
+                                }}
+                                title={
+                                  isPinned
+                                    ? "Открепить из верхней панели"
+                                    : "Закрепить в верхней панели"
+                                }
                                 className={cn(
-                                  "truncate",
-                                  depth === 0
-                                    ? "font-medium text-slate-800"
-                                    : "text-slate-600",
-                                  isCurrent && "text-indigo-700 font-semibold"
+                                  "rounded p-1 transition-colors cursor-pointer shrink-0",
+                                  isPinned
+                                    ? "text-amber-600 bg-amber-50 hover:bg-amber-100"
+                                    : "text-slate-400 hover:text-indigo-600 hover:bg-indigo-50"
                                 )}
                               >
-                                {group.title}
-                              </span>
-                              <span className="text-[10px] font-mono text-slate-400 shrink-0">
-                                ({totalNodes})
-                              </span>
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                togglePinGroup(group.id, { activate: false });
-                              }}
-                              title={
-                                isPinned
-                                  ? "Открепить из верхней панели"
-                                  : "Закрепить в верхней панели"
-                              }
-                              className={cn(
-                                "rounded p-1 transition-colors cursor-pointer shrink-0",
-                                isPinned
-                                  ? "text-amber-600 bg-amber-50 hover:bg-amber-100"
-                                  : "text-slate-400 hover:text-indigo-600 hover:bg-indigo-50"
-                              )}
-                            >
-                              <Pin className={cn("h-3 w-3", isPinned && "fill-current")} />
-                            </button>
+                                <Pin className={cn("h-3 w-3", isPinned && "fill-current")} />
+                              </button>
+                            </div>
                           </div>
                         );
                       })
@@ -504,7 +688,7 @@ export const ViewTabsBar: React.FC<ViewTabsBarProps> = ({
         )}
       </div>
 
-      {/* Right: Reset scoped layout, Prefix grouping, Mode toggle, Implicit Condition Dependencies */}
+      {/* Right: Reset scoped layout, Prefix grouping split-button + rules editor, Mode toggle, Implicit Condition Dependencies */}
       <div className="flex items-center gap-2 shrink-0">
         {hasSavedScopeLayout && (
           <Button
@@ -517,24 +701,160 @@ export const ViewTabsBar: React.FC<ViewTabsBarProps> = ({
               toast.success("Раскладка текущего вида сброшена на компактную");
             }}
             className="h-7 px-2 text-xs gap-1 bg-white text-slate-600 hover:text-indigo-700"
-            title="Сбросить ручные позиции в этом подграфе на компактную автораскладку"
+            title="Сбросить ручные позиции и изгибы в этом подграфе"
           >
             <RotateCcw className="h-3 w-3" />
             <span className="hidden lg:inline">Сбросить вид</span>
           </Button>
         )}
 
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={handlePrefixGroup}
-          className="h-7 px-2.5 text-xs gap-1.5 bg-white"
-          title="Автоматически сгруппировать узлы по префиксам (L_, M_, H_, ST_, TICK, Q/S)"
-        >
-          <Sparkles className="h-3.5 w-3.5 text-indigo-600" />
-          <span>По префиксам</span>
-        </Button>
+        <div className="relative inline-flex items-center" ref={rulesMenuRef}>
+          <button
+            type="button"
+            onClick={() => runGrouping()}
+            className="inline-flex h-7 items-center gap-1.5 rounded-l-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+            title="Сгруппировать узлы по текущему режиму и правилам"
+          >
+            <Sparkles className="h-3.5 w-3.5 text-indigo-600" />
+            <span>По префиксам</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleOpenRulesMenu}
+            className={cn(
+              "inline-flex h-7 items-center rounded-r-md border border-l-0 border-slate-200 bg-white px-1.5 text-slate-500 hover:bg-slate-50 hover:text-indigo-700 cursor-pointer",
+              rulesMenuOpen && "bg-indigo-50 text-indigo-700"
+            )}
+            title="Выбрать режим группировки и настроить правила префиксов"
+          >
+            <ChevronDown className="h-3.5 w-3.5" />
+          </button>
+
+          {rulesMenuOpen && (
+            <div className="absolute right-0 top-full mt-1.5 z-50 w-96 rounded-xl border border-slate-200 bg-white p-3 shadow-xl space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-slate-900">
+                  Режим и правила группировки
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setRulesMenuOpen(false)}
+                  className="rounded p-0.5 text-slate-400 hover:text-slate-700 cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+
+              <div className="space-y-1.5">
+                {GROUPING_MODE_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.mode}
+                    type="button"
+                    onClick={() => setSelectedMode(opt.mode)}
+                    className={cn(
+                      "w-full rounded-lg border px-2.5 py-1.5 text-left transition-colors cursor-pointer",
+                      selectedMode === opt.mode
+                        ? "border-indigo-400 bg-indigo-50/70"
+                        : "border-slate-200 hover:border-slate-300 bg-white"
+                    )}
+                  >
+                    <div
+                      className={cn(
+                        "text-xs font-medium",
+                        selectedMode === opt.mode ? "text-indigo-800" : "text-slate-800"
+                      )}
+                    >
+                      {opt.label}
+                    </div>
+                    <div className="text-[10px] text-slate-500">{opt.desc}</div>
+                  </button>
+                ))}
+              </div>
+
+              {selectedMode === "custom" && (
+                <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50/70 p-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-semibold text-slate-700">
+                      Префикс → Название группы
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCustomRuleDrafts((prev) => [
+                          ...prev,
+                          { id: `cr_${Date.now()}`, pattern: "", title: "" },
+                        ])
+                      }
+                      className="inline-flex items-center gap-0.5 text-[11px] font-medium text-indigo-600 hover:text-indigo-800 cursor-pointer"
+                    >
+                      <Plus className="h-3 w-3" />
+                      <span>Правило</span>
+                    </button>
+                  </div>
+
+                  <div className="max-h-40 overflow-y-auto space-y-1.5">
+                    {customRuleDrafts.map((rule) => (
+                      <div key={rule.id} className="flex items-center gap-1.5">
+                        <input
+                          type="text"
+                          value={rule.pattern}
+                          onChange={(e) =>
+                            setCustomRuleDrafts((prev) =>
+                              prev.map((item) =>
+                                item.id === rule.id
+                                  ? { ...item, pattern: e.target.value }
+                                  : item
+                              )
+                            )
+                          }
+                          placeholder="Префикс (напр. INV_)"
+                          className="w-28 h-7 rounded border border-slate-200 bg-white px-2 text-xs text-slate-800 focus:outline-none focus:border-indigo-400"
+                        />
+                        <span className="text-slate-400">→</span>
+                        <input
+                          type="text"
+                          value={rule.title}
+                          onChange={(e) =>
+                            setCustomRuleDrafts((prev) =>
+                              prev.map((item) =>
+                                item.id === rule.id
+                                  ? { ...item, title: e.target.value }
+                                  : item
+                              )
+                            )
+                          }
+                          placeholder="Название блока"
+                          className="flex-1 h-7 rounded border border-slate-200 bg-white px-2 text-xs text-slate-800 focus:outline-none focus:border-indigo-400"
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCustomRuleDrafts((prev) =>
+                              prev.filter((item) => item.id !== rule.id)
+                            )
+                          }
+                          className="rounded p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
+                          title="Удалить правило"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <Button
+                type="button"
+                size="sm"
+                onClick={handleApplyRulesPopover}
+                className="w-full h-7 text-xs bg-indigo-600 hover:bg-indigo-700 text-white"
+              >
+                Применить группировку
+              </Button>
+            </div>
+          )}
+        </div>
 
         <div className="flex items-center rounded-md border border-slate-200 bg-white p-0.5">
           <button

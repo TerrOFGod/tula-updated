@@ -5,6 +5,7 @@ import {
   GraphViewTab,
   NodeVisualRole,
   Parameter,
+  PrefixGroupingMode,
   PrefixGroupingRule,
   PresentationMode,
   ScopedEdgePathType,
@@ -17,6 +18,7 @@ import {
   extractSubgraphTemplate,
   generatePrefixPresentation,
   mergeGroupPorts,
+  recomputePresentationPorts,
   renameGroupPort,
   reorderGroupPort,
   reparameterizeSubgraphInstance,
@@ -41,7 +43,11 @@ export interface ViewSlice {
 
   setPresentation: (presentation: GraphPresentation | null) => void;
   setSubgraphTemplates: (templates: SubgraphTemplate[]) => void;
-  applyPrefixGrouping: (rules?: PrefixGroupingRule[]) => GraphPresentation;
+  applyPrefixGrouping: (
+    rulesOrOptions?:
+      | PrefixGroupingRule[]
+      | { rules?: PrefixGroupingRule[]; mode?: PrefixGroupingMode }
+  ) => GraphPresentation;
   setActiveTab: (tabId: string) => void;
   openGroupTab: (groupId: string, options?: { pin?: boolean; ephemeral?: boolean }) => void;
   closeViewTab: (tabId: string) => void;
@@ -97,6 +103,16 @@ export interface ViewSlice {
   resetScopedEdgeWaypoints: (scopeKey: string, edgeId: string) => void;
   clearAllScopedEdgeWaypoints: (scopeKey: string) => void;
   renameGroup: (groupId: string, title: string) => void;
+  setGroupAccentColor: (groupId: string, accentColor?: string) => void;
+  createManualGroup: (options: {
+    title: string;
+    nodeIds: string[];
+    childGroupIds?: string[];
+    parentGroupId?: string;
+    accentColor?: string;
+    position?: { x: number; y: number };
+  }) => string | null;
+  ungroupSubgraph: (groupId: string) => void;
   reassignNodeGroup: (nodeId: string, targetGroupId: string | null) => void;
   setNodeVisualRole: (nodeId: string, role: NodeVisualRole) => void;
   setTabViewport: (tabId: string, viewport: { x: number; y: number; zoom: number }) => void;
@@ -213,12 +229,16 @@ export const createViewSlice: StateCreator<ViewSlice> = (set, get) => ({
 
   setSubgraphTemplates: (templates) => set({ subgraphTemplates: templates }),
 
-  applyPrefixGrouping: (rules) => {
+  applyPrefixGrouping: (rulesOrOptions) => {
     const state = get() as StoreWithGraph;
     const nodes = state.nodes ?? [];
     const edges = state.edges ?? [];
+    const opts = Array.isArray(rulesOrOptions)
+      ? { rules: rulesOrOptions }
+      : (rulesOrOptions ?? {});
     const nextPresentation = generatePrefixPresentation(nodes as any, edges as any, {
-      rules,
+      rules: opts.rules,
+      mode: opts.mode,
       existingPresentation: state.presentation,
     });
     const hasGroups = nextPresentation.groups.length > 0;
@@ -738,23 +758,175 @@ export const createViewSlice: StateCreator<ViewSlice> = (set, get) => ({
   renameGroup: (groupId, title) =>
     set((state) => {
       if (!state.presentation) return {};
+      const trimmed = title.trim();
+      if (!trimmed) return {};
+      const prevCustom = state.presentation.groupCustomizations?.[groupId] ?? {};
       return {
         presentation: {
           ...state.presentation,
           groups: state.presentation.groups.map((g) =>
-            g.id === groupId ? { ...g, title } : g
+            g.id === groupId ? { ...g, title: trimmed } : g
           ),
           views: state.presentation.views.map((v) =>
-            v.rootGroupId === groupId ? { ...v, title } : v
+            v.rootGroupId === groupId ? { ...v, title: trimmed } : v
           ),
+          groupCustomizations: {
+            ...(state.presentation.groupCustomizations ?? {}),
+            [groupId]: { ...prevCustom, customTitle: trimmed },
+          },
         },
+      };
+    }),
+
+  setGroupAccentColor: (groupId, accentColor) =>
+    set((state) => {
+      if (!state.presentation) return {};
+      const prevCustom = state.presentation.groupCustomizations?.[groupId] ?? {};
+      const nextGroupCustom = { ...prevCustom, accentColor };
+      if (!nextGroupCustom.accentColor) delete nextGroupCustom.accentColor;
+
+      const nextCustomizations = { ...(state.presentation.groupCustomizations ?? {}) };
+      if (Object.keys(nextGroupCustom).length === 0) {
+        delete nextCustomizations[groupId];
+      } else {
+        nextCustomizations[groupId] = nextGroupCustom;
+      }
+
+      return {
+        presentation: {
+          ...state.presentation,
+          groups: state.presentation.groups.map((g) =>
+            g.id === groupId ? { ...g, accentColor } : g
+          ),
+          groupCustomizations:
+            Object.keys(nextCustomizations).length > 0 ? nextCustomizations : undefined,
+        },
+      };
+    }),
+
+  createManualGroup: (options) => {
+    const state = get() as StoreWithGraph;
+    const nodes = state.nodes ?? [];
+    const edges = state.edges ?? [];
+    const uniqueNodeIds = Array.from(new Set(options.nodeIds));
+    const uniqueChildGroupIds = new Set(options.childGroupIds ?? []);
+    if (uniqueNodeIds.length === 0 && uniqueChildGroupIds.size === 0) return null;
+
+    const basePres: GraphPresentation = state.presentation ?? {
+      version: 1,
+      groups: [],
+      views: normalizeViews([]),
+      prefixRules: [],
+      groupingMode: "auto",
+      nodeRoles: {},
+      groupPositions: {},
+    };
+
+    const groupId = `grp_manual_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+    const title = options.title.trim() || "Новая группа";
+    const selectedNodeSet = new Set(uniqueNodeIds);
+
+    const updatedExistingGroups = basePres.groups.map((g) => {
+      const nextNodeIds = g.nodeIds.filter((id) => !selectedNodeSet.has(id));
+      const nextParent = uniqueChildGroupIds.has(g.id) ? groupId : g.parentGroupId;
+      if (nextNodeIds.length === g.nodeIds.length && nextParent === g.parentGroupId) return g;
+      return { ...g, nodeIds: nextNodeIds, parentGroupId: nextParent };
+    });
+
+    const newGroup: SubgraphGroup = {
+      id: groupId,
+      title,
+      parentGroupId: options.parentGroupId,
+      nodeIds: uniqueNodeIds,
+      ports: [],
+      collapsedByDefault: true,
+      layoutHint: "free",
+      accentColor: options.accentColor,
+      isManual: true,
+    };
+
+    const scopeKey = options.parentGroupId ? `group::${options.parentGroupId}` : "overview";
+    const nextScopedNodes = options.position
+      ? {
+          ...(basePres.scopedNodePositions ?? {}),
+          [scopeKey]: {
+            ...(basePres.scopedNodePositions?.[scopeKey] ?? {}),
+            [`group::${groupId}`]: options.position,
+          },
+        }
+      : basePres.scopedNodePositions;
+
+    const draftPres: GraphPresentation = {
+      ...basePres,
+      groups: [...updatedExistingGroups, newGroup],
+      views: normalizeViews(basePres.views),
+      scopedNodePositions: nextScopedNodes,
+      groupCustomizations: {
+        ...(basePres.groupCustomizations ?? {}),
+        [groupId]: {
+          customTitle: title,
+          ...(options.accentColor ? { accentColor: options.accentColor } : {}),
+        },
+      },
+    };
+
+    const finalPres = recomputePresentationPorts(draftPres, nodes as any, edges as any);
+    set({
+      presentation: finalPres,
+      activeTabId: state.activeTabId === "tab_full" ? "tab_overview" : state.activeTabId,
+      selectedAggregatedEdgeId: null,
+    });
+    return groupId;
+  },
+
+  ungroupSubgraph: (groupId) =>
+    set((state) => {
+      const fullState = state as StoreWithGraph;
+      const pres = fullState.presentation;
+      if (!pres) return {};
+      const target = pres.groups.find((g) => g.id === groupId);
+      if (!target) return {};
+
+      const nextGroups = pres.groups
+        .filter((g) => g.id !== groupId)
+        .map((g) => {
+          let updated = g;
+          if (g.parentGroupId === groupId) {
+            updated = { ...updated, parentGroupId: target.parentGroupId };
+          }
+          if (target.parentGroupId && g.id === target.parentGroupId && target.nodeIds.length > 0) {
+            const merged = Array.from(new Set([...updated.nodeIds, ...target.nodeIds]));
+            updated = { ...updated, nodeIds: merged };
+          }
+          return updated;
+        });
+
+      const nextViews = normalizeViews(pres.views.filter((v) => v.rootGroupId !== groupId));
+      const activeRemoved = !nextViews.some((v) => v.id === state.activeTabId);
+
+      const nextPres = recomputePresentationPorts(
+        {
+          ...pres,
+          groups: nextGroups,
+          views: nextViews,
+        },
+        (fullState.nodes ?? []) as any,
+        (fullState.edges ?? []) as any
+      );
+
+      return {
+        presentation: nextPres,
+        activeTabId: activeRemoved ? "tab_overview" : state.activeTabId,
+        breadcrumbGroupIds: activeRemoved ? [] : state.breadcrumbGroupIds,
+        selectedAggregatedEdgeId: null,
       };
     }),
 
   reassignNodeGroup: (nodeId, targetGroupId) =>
     set((state) => {
-      if (!state.presentation) return {};
-      const nextGroups = state.presentation.groups.map((g) => {
+      const fullState = state as StoreWithGraph;
+      if (!fullState.presentation) return {};
+      const nextGroups = fullState.presentation.groups.map((g) => {
         const filtered = g.nodeIds.filter((id) => id !== nodeId);
         if (targetGroupId && g.id === targetGroupId) {
           return { ...g, nodeIds: [...filtered, nodeId] };
@@ -762,10 +934,14 @@ export const createViewSlice: StateCreator<ViewSlice> = (set, get) => ({
         return filtered.length !== g.nodeIds.length ? { ...g, nodeIds: filtered } : g;
       });
       return {
-        presentation: {
-          ...state.presentation,
-          groups: nextGroups,
-        },
+        presentation: recomputePresentationPorts(
+          {
+            ...fullState.presentation,
+            groups: nextGroups,
+          },
+          (fullState.nodes ?? []) as any,
+          (fullState.edges ?? []) as any
+        ),
       };
     }),
 

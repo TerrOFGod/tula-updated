@@ -49,6 +49,13 @@ export interface PortDefinition {
   isCustom?: boolean;
 }
 
+export type PrefixGroupingMode = 'auto' | 'universal' | 'dronestack' | 'custom';
+
+export interface GroupCustomization {
+  customTitle?: string;
+  accentColor?: string;
+}
+
 export interface SubgraphGroup {
   id: string;
   title: string;
@@ -57,6 +64,8 @@ export interface SubgraphGroup {
   ports: PortDefinition[];
   collapsedByDefault?: boolean;
   layoutHint?: 'zone_left_center_right' | 'metric_strip' | 'free';
+  accentColor?: string;
+  isManual?: boolean;
 }
 
 export interface GraphViewTab {
@@ -91,6 +100,7 @@ export interface GraphPresentation {
   groups: SubgraphGroup[];
   views: GraphViewTab[];
   prefixRules: PrefixGroupingRule[];
+  groupingMode?: PrefixGroupingMode;
   nodeRoles: Record<string, NodeVisualRole>;
   groupPositions?: Record<string, { x: number; y: number }>;
   scopedNodePositions?: Record<string, Record<string, { x: number; y: number }>>;
@@ -98,6 +108,7 @@ export interface GraphPresentation {
   tickBoundary?: TickBoundaryConfig;
   instances?: Record<string, SubgraphInstanceMeta>;
   portCustomizations?: Record<string, PortCustomization>;
+  groupCustomizations?: Record<string, GroupCustomization>;
 }
 
 export interface ImplicitConditionDependency {

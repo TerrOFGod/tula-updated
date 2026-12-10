@@ -25,7 +25,7 @@ import "@xyflow/react/dist/style.css";
 
 import dynamic from "next/dynamic";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, FolderPlus } from "lucide-react";
 import { Button } from '@/shared/ui/button';
 import { Toolbar } from "./components/toolbar";
 import { useStore } from "@/state/store/store";
@@ -137,6 +137,7 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
     attachEdgeToGroupPort,
     updateGroupPosition,
     updateScopedNodePosition,
+    createManualGroup,
     setTabViewport,
     setFocusedCanonicalNodeId,
   } = useStore(
@@ -164,6 +165,7 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
       attachEdgeToGroupPort: s.attachEdgeToGroupPort,
       updateGroupPosition: s.updateGroupPosition,
       updateScopedNodePosition: s.updateScopedNodePosition,
+      createManualGroup: s.createManualGroup,
       setTabViewport: s.setTabViewport,
       setFocusedCanonicalNodeId: s.setFocusedCanonicalNodeId,
     }))
@@ -176,6 +178,9 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
   const [focusMode, setFocusMode] = useState(false);
   const [layoutDir, setLayoutDir] = useState<'RIGHT' | 'DOWN'>('RIGHT');
   const [svgExportOpen, setSvgExportOpen] = useState(false);
+  const [selectedSubgraphIds, setSelectedSubgraphIds] = useState<string[]>([]);
+  const [groupingPromptOpen, setGroupingPromptOpen] = useState(false);
+  const [manualGroupTitle, setManualGroupTitle] = useState("");
   const isEraserActive = canvasMode === 'eraser';
 
   const handleToggleGrid = useCallback(() => setShowGrid((v) => !v), []);
@@ -235,6 +240,8 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
 
     for (let i = 0; i < rawList.length; i++) {
       const raw = rawList[i];
+      const isSub = raw.id.startsWith(SUBGRAPH_NODE_PREFIX);
+      const effectiveSelected = isSub ? selectedSubgraphIds.includes(raw.id) : raw.selected;
       const lookupMeasured = nodeLookup.get(raw.id)?.measured;
       const resolvedMeasured =
         raw.measured?.width !== undefined && raw.measured?.height !== undefined
@@ -247,8 +254,7 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
       const prev = prevMap.get(raw.id);
       const dataEqual = prev
         ? prev.data === raw.data ||
-          (raw.id.startsWith(SUBGRAPH_NODE_PREFIX) &&
-            JSON.stringify(prev.data) === JSON.stringify(raw.data))
+          (isSub && JSON.stringify(prev.data) === JSON.stringify(raw.data))
         : false;
 
       if (
@@ -257,7 +263,7 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
         prev.type === raw.type &&
         prev.parentId === raw.parentId &&
         prev.hidden === raw.hidden &&
-        prev.selected === raw.selected &&
+        prev.selected === effectiveSelected &&
         prev.position.x === raw.position.x &&
         prev.position.y === raw.position.y &&
         prev.measured?.width === resolvedMeasured?.width &&
@@ -266,7 +272,11 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
         nextList[i] = prev;
         nextMap.set(raw.id, prev);
       } else {
-        const stabilized: Node = resolvedMeasured ? { ...raw, measured: resolvedMeasured } : raw;
+        const stabilized: Node = {
+          ...raw,
+          ...(effectiveSelected !== undefined ? { selected: effectiveSelected } : {}),
+          ...(resolvedMeasured ? { measured: resolvedMeasured } : {}),
+        };
         nextList[i] = stabilized;
         nextMap.set(raw.id, stabilized);
       }
@@ -279,7 +289,7 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
     }
     prevProjectedNodesArrayRef.current = nextList;
     return nextList;
-  }, [projection.viewNodes, rfStore]);
+  }, [projection.viewNodes, rfStore, selectedSubgraphIds]);
 
   const projectedEdges = projection.viewEdges as Edge[];
   const currentScopeKey = getProjectionScopeKey(projection.activeRootGroupId);
@@ -345,6 +355,17 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
         const id = "id" in ch ? ch.id : "";
         const isSubgraph = typeof id === "string" && id.startsWith(SUBGRAPH_NODE_PREFIX);
 
+        if (isSubgraph && ch.type === "select") {
+          setSelectedSubgraphIds((prev) =>
+            ch.selected
+              ? prev.includes(id)
+                ? prev
+                : [...prev, id]
+              : prev.filter((item) => item !== id)
+          );
+          continue;
+        }
+
         if (isSubgraph && ch.type === "dimensions" && ch.dimensions) {
           subgraphMeasuredRef.current.set(id, {
             width: ch.dimensions.width,
@@ -398,6 +419,69 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
     },
     [onEdgesChange]
   );
+
+  const selectionInfo = useMemo(() => {
+    const canonicalIds: string[] = [];
+    const childGroupIds: string[] = [];
+    let sumX = 0;
+    let sumY = 0;
+    let count = 0;
+
+    for (let i = 0; i < projectedNodes.length; i++) {
+      const n = projectedNodes[i];
+      if (!n.selected || n.data?.hidden) continue;
+      count++;
+      sumX += n.position.x;
+      sumY += n.position.y;
+      if (n.id.startsWith(SUBGRAPH_NODE_PREFIX)) {
+        childGroupIds.push(n.id.slice(SUBGRAPH_NODE_PREFIX.length));
+      } else {
+        canonicalIds.push(n.id);
+      }
+    }
+
+    const suggestTitle = () => {
+      if (canonicalIds.length === 0) return "Новая группа";
+      const firstNode = nodes.find((n) => n.id === canonicalIds[0]);
+      const raw = String(firstNode?.data?.name ?? canonicalIds[0]);
+      const firstSeg = raw.split(/[_\-./]+/).filter(Boolean)[0];
+      if (firstSeg && firstSeg.length >= 2 && firstSeg.length <= 18) {
+        return firstSeg === firstSeg.toUpperCase()
+          ? firstSeg
+          : firstSeg.charAt(0).toUpperCase() + firstSeg.slice(1);
+      }
+      return "Новая группа";
+    };
+
+    return {
+      canonicalIds,
+      childGroupIds,
+      count,
+      centroid: count > 0 ? { x: Math.round(sumX / count), y: Math.round(sumY / count) } : undefined,
+      suggestedTitle: count >= 2 ? suggestTitle() : "Новая группа",
+    };
+  }, [projectedNodes, nodes]);
+
+  useEffect(() => {
+    if (selectionInfo.count < 2 && groupingPromptOpen) {
+      setGroupingPromptOpen(false);
+    }
+  }, [selectionInfo.count, groupingPromptOpen]);
+
+  const handleConfirmManualGroup = useCallback(() => {
+    const newId = createManualGroup({
+      title: manualGroupTitle.trim() || selectionInfo.suggestedTitle,
+      nodeIds: selectionInfo.canonicalIds,
+      childGroupIds: selectionInfo.childGroupIds,
+      parentGroupId: projection.isFullGraph ? undefined : projection.activeRootGroupId,
+      position: selectionInfo.centroid,
+    });
+    if (newId) {
+      toast.success("Создана новая иерархическая группа");
+    }
+    setGroupingPromptOpen(false);
+    setSelectedSubgraphIds([]);
+  }, [createManualGroup, manualGroupTitle, selectionInfo, projection.isFullGraph, projection.activeRootGroupId]);
 
   const focusNeighborhood = useMemo(() => {
     if (!focusMode) return null;
@@ -725,6 +809,57 @@ function Flow({ onBack, graphId }: { onBack?: () => void; graphId?: string | nul
                         <AggregatedEdgePopover aggregatedEdgesById={projection.aggregatedEdgesById} />
                         <SubgraphInstanceInspector />
                         <PortManagerPopover />
+                        {selectionInfo.count >= 2 && !isSimulating && !isEraserActive && (
+                          <Panel position="top-center" className="z-40 mt-2">
+                            {!groupingPromptOpen ? (
+                              <Button
+                                type="button"
+                                size="sm"
+                                onClick={() => {
+                                  setManualGroupTitle(selectionInfo.suggestedTitle);
+                                  setGroupingPromptOpen(true);
+                                }}
+                                className="h-8 rounded-full bg-indigo-600 px-3.5 text-xs font-medium text-white shadow-md hover:bg-indigo-700 gap-1.5"
+                              >
+                                <FolderPlus className="h-3.5 w-3.5" />
+                                <span>Сгруппировать ({selectionInfo.count})</span>
+                              </Button>
+                            ) : (
+                              <div className="flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-white/95 px-2.5 py-1.5 shadow-lg backdrop-blur-md text-xs">
+                                <FolderPlus className="h-3.5 w-3.5 text-indigo-600 shrink-0" />
+                                <input
+                                  type="text"
+                                  autoFocus
+                                  value={manualGroupTitle}
+                                  onChange={(e) => setManualGroupTitle(e.target.value)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === "Enter") handleConfirmManualGroup();
+                                    if (e.key === "Escape") setGroupingPromptOpen(false);
+                                  }}
+                                  placeholder="Название группы..."
+                                  className="h-7 w-44 rounded border border-slate-200 bg-white px-2 text-xs text-slate-900 focus:outline-none focus:border-indigo-400"
+                                />
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  onClick={handleConfirmManualGroup}
+                                  className="h-7 px-2.5 text-xs bg-indigo-600 hover:bg-indigo-700 text-white"
+                                >
+                                  Создать
+                                </Button>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => setGroupingPromptOpen(false)}
+                                  className="h-7 px-2 text-xs text-slate-500"
+                                >
+                                  Отмена
+                                </Button>
+                              </div>
+                            )}
+                          </Panel>
+                        )}
                         {pendingPinConnection && (
                           <Panel position="top-center" className="z-50 mt-2">
                             <div className="w-[340px] rounded-xl border border-indigo-200 bg-white/95 p-3 shadow-lg backdrop-blur-md space-y-2.5 text-xs">

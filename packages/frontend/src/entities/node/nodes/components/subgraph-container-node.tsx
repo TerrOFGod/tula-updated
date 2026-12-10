@@ -33,29 +33,59 @@ const PIN_COLOR: Record<EdgeChannelKind, string> = {
   implicit_condition: "#9333ea",
 };
 
-function getHeaderAccent(groupId: string): { bar: string; iconBg: string } {
-  if (groupId.includes("station")) {
-    return {
-      bar: "bg-gradient-to-r from-cyan-50 via-sky-50 to-white border-b-cyan-200/80",
-      iconBg: "bg-cyan-100 text-cyan-700",
-    };
-  }
-  if (groupId.includes("economy")) {
-    return {
-      bar: "bg-gradient-to-r from-emerald-50 via-teal-50 to-white border-b-emerald-200/80",
-      iconBg: "bg-emerald-100 text-emerald-700",
-    };
-  }
-  if (groupId.includes("session")) {
-    return {
-      bar: "bg-gradient-to-r from-slate-100 via-slate-50 to-white border-b-slate-200",
-      iconBg: "bg-slate-200 text-slate-700",
-    };
-  }
-  return {
+const ACCENT_PALETTE: Record<string, { bar: string; iconBg: string; dot: string; label: string }> = {
+  indigo: {
     bar: "bg-gradient-to-r from-indigo-50 via-blue-50/50 to-white border-b-indigo-200/80",
     iconBg: "bg-indigo-100 text-indigo-700",
-  };
+    dot: "bg-indigo-500",
+    label: "Индиго",
+  },
+  cyan: {
+    bar: "bg-gradient-to-r from-cyan-50 via-sky-50 to-white border-b-cyan-200/80",
+    iconBg: "bg-cyan-100 text-cyan-700",
+    dot: "bg-cyan-500",
+    label: "Голубой",
+  },
+  emerald: {
+    bar: "bg-gradient-to-r from-emerald-50 via-teal-50 to-white border-b-emerald-200/80",
+    iconBg: "bg-emerald-100 text-emerald-700",
+    dot: "bg-emerald-500",
+    label: "Изумрудный",
+  },
+  amber: {
+    bar: "bg-gradient-to-r from-amber-50 via-orange-50/50 to-white border-b-amber-200/80",
+    iconBg: "bg-amber-100 text-amber-700",
+    dot: "bg-amber-500",
+    label: "Янтарный",
+  },
+  rose: {
+    bar: "bg-gradient-to-r from-rose-50 via-pink-50/50 to-white border-b-rose-200/80",
+    iconBg: "bg-rose-100 text-rose-700",
+    dot: "bg-rose-500",
+    label: "Розовый",
+  },
+  violet: {
+    bar: "bg-gradient-to-r from-violet-50 via-purple-50/50 to-white border-b-violet-200/80",
+    iconBg: "bg-violet-100 text-violet-700",
+    dot: "bg-violet-500",
+    label: "Фиолетовый",
+  },
+  slate: {
+    bar: "bg-gradient-to-r from-slate-100 via-slate-50 to-white border-b-slate-200",
+    iconBg: "bg-slate-200 text-slate-700",
+    dot: "bg-slate-500",
+    label: "Серый",
+  },
+};
+
+function getHeaderAccent(groupId: string, accentColor?: string): { bar: string; iconBg: string } {
+  if (accentColor && ACCENT_PALETTE[accentColor]) {
+    return ACCENT_PALETTE[accentColor];
+  }
+  if (groupId.includes("station")) return ACCENT_PALETTE.cyan;
+  if (groupId.includes("economy")) return ACCENT_PALETTE.emerald;
+  if (groupId.includes("session")) return ACCENT_PALETTE.slate;
+  return ACCENT_PALETTE.indigo;
 }
 
 const BlueprintPinShape: React.FC<{
@@ -140,6 +170,7 @@ export const SubgraphContainerNode: React.FC<SubgraphContainerNodeProps> = ({ no
   const data = (node.data ?? {}) as Record<string, unknown>;
   const groupId = String(data.groupId ?? node.id.replace(/^group::/, ""));
   const title = String(data.title ?? groupId);
+  const accentColor = typeof data.accentColor === "string" ? data.accentColor : undefined;
   const memberCount = Number(data.memberCount ?? 0);
   const poolSummaries = Array.isArray(data.poolSummaries) ? (data.poolSummaries as PoolSummary[]) : [];
   const rawPorts = Array.isArray(data.ports) ? (data.ports as PortDefinition[]) : [];
@@ -155,6 +186,8 @@ export const SubgraphContainerNode: React.FC<SubgraphContainerNodeProps> = ({ no
   const hoveredPin = useStore((s) => s.hoveredPin);
   const setHoveredPin = useStore((s) => s.setHoveredPin);
   const renamePort = useStore((s) => s.renamePort);
+  const renameGroup = useStore((s) => s.renameGroup);
+  const setGroupAccentColor = useStore((s) => s.setGroupAccentColor);
   const setManagingPortsGroupId = useStore((s) => s.setManagingPortsGroupId);
   const isPinnedTab = useStore((s) =>
     Boolean(s.presentation?.views.some((v) => !v.isFullGraph && v.rootGroupId === groupId && v.pinned))
@@ -162,6 +195,8 @@ export const SubgraphContainerNode: React.FC<SubgraphContainerNodeProps> = ({ no
 
   const [editingPortId, setEditingPortId] = useState<string | null>(null);
   const [draftPortLabel, setDraftPortLabel] = useState("");
+  const [editingTitle, setEditingTitle] = useState(false);
+  const [draftTitle, setDraftTitle] = useState(title);
 
   const inPorts = useMemo(
     () => ports.filter((p) => p.direction === "in" || p.direction === "bidirectional"),
@@ -187,7 +222,19 @@ export const SubgraphContainerNode: React.FC<SubgraphContainerNodeProps> = ({ no
       (diagnostic?.deadlockedCount ?? 0) > 0 ||
       (diagnostic?.failedVerificationCount ?? 0) > 0);
 
-  const accent = getHeaderAccent(groupId);
+  const accent = getHeaderAccent(groupId, accentColor);
+
+  const startEditingTitle = () => {
+    setDraftTitle(title);
+    setEditingTitle(true);
+  };
+
+  const commitTitleRename = () => {
+    if (draftTitle.trim()) {
+      renameGroup(groupId, draftTitle.trim());
+    }
+    setEditingTitle(false);
+  };
 
   const startEditingPort = (port: PortDefinition) => {
     setEditingPortId(port.id);
@@ -329,16 +376,83 @@ export const SubgraphContainerNode: React.FC<SubgraphContainerNodeProps> = ({ no
             <Layers className="h-3.5 w-3.5" />
           </div>
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5 min-w-0">
-              <div className="truncate text-xs font-semibold text-slate-900">{title}</div>
-              {instanceMeta && (
-                <span className="rounded bg-indigo-50 px-1 text-[9px] font-mono text-indigo-700 border border-indigo-200 shrink-0">
-                  v{instanceMeta.templateVersion}
-                  {instanceMeta.detached ? "·detached" : ""}
-                </span>
-              )}
-            </div>
-            <div className="text-[10px] text-slate-500">{memberCount} узлов</div>
+            {editingTitle ? (
+              <div className="nodrag nopan space-y-1">
+                <input
+                  type="text"
+                  autoFocus
+                  value={draftTitle}
+                  onChange={(e) => setDraftTitle(e.target.value)}
+                  onMouseDown={(e) => e.stopPropagation()}
+                  onClick={(e) => e.stopPropagation()}
+                  onDoubleClick={(e) => e.stopPropagation()}
+                  onBlur={commitTitleRename}
+                  onKeyDown={(e) => {
+                    e.stopPropagation();
+                    if (e.key === "Enter") commitTitleRename();
+                    if (e.key === "Escape") setEditingTitle(false);
+                  }}
+                  className="w-36 h-6 px-1.5 text-xs font-semibold rounded border border-indigo-400 bg-white text-slate-900 focus:outline-none"
+                />
+                <div className="flex items-center gap-1">
+                  {Object.entries(ACCENT_PALETTE).map(([key, cfg]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      title={cfg.label}
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                      }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setGroupAccentColor(groupId, key);
+                      }}
+                      className={cn(
+                        "h-3 w-3 rounded-full cursor-pointer transition-transform hover:scale-125",
+                        cfg.dot,
+                        accentColor === key && "ring-2 ring-slate-700 ring-offset-1"
+                      )}
+                    />
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="group/title flex items-center gap-1 min-w-0">
+                  <div
+                    onDoubleClick={(e) => {
+                      e.stopPropagation();
+                      startEditingTitle();
+                    }}
+                    title={`${title} (двойной клик для переименования)`}
+                    className="truncate text-xs font-semibold text-slate-900 cursor-text"
+                  >
+                    {title}
+                  </div>
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      startEditingTitle();
+                    }}
+                    onDoubleClick={(e) => e.stopPropagation()}
+                    title="Переименовать блок или сменить цвет"
+                    className="nodrag nopan opacity-0 group-hover/title:opacity-100 text-slate-400 hover:text-indigo-600 p-0.5 cursor-pointer shrink-0 transition-opacity"
+                  >
+                    <Pencil className="h-2.5 w-2.5" />
+                  </button>
+                  {instanceMeta && (
+                    <span className="rounded bg-indigo-50 px-1 text-[9px] font-mono text-indigo-700 border border-indigo-200 shrink-0">
+                      v{instanceMeta.templateVersion}
+                      {instanceMeta.detached ? "·detached" : ""}
+                    </span>
+                  )}
+                </div>
+                <div className="text-[10px] text-slate-500">{memberCount} узлов</div>
+              </>
+            )}
           </div>
         </div>
 

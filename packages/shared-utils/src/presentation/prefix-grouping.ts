@@ -5,6 +5,7 @@ import {
   NodeVisualRole,
   PortCustomization,
   PortDefinition,
+  PrefixGroupingMode,
   PrefixGroupingRule,
   PrefixSubGroupRule,
   SubgraphGroup,
@@ -14,6 +15,66 @@ import { PresentationEdgeLike, PresentationNodeLike } from './types';
 
 const TECHNICAL_NAME_HINT_RE =
   /(^|_)(ctrl|tok|token|route|router|helper|sync|mux|demux|step|flag|tmp|aux|gate_ctrl)(_|$)/i;
+
+const DRONESTACK_DRONE_NODE_RE =
+  /^(L|L1|M|M1|H|H1)_(mode|battery|bat|work|base|go|move|strand|back|ctrl|entry|transition|y|s|charge|distance|dist|wait)(_|$)/i;
+
+const DRONESTACK_SYSTEM_NODE_RE =
+  /^(ST_|P0($|_)|station$|OWNER($|_)|TICK($|_)|clock$|FINISH($|_)|START($|_)|Q$|S$)/;
+
+/**
+ * Returns true only when the graph clearly contains DroneStack signatures
+ * (both DroneStack drone-class nodes and DroneStack station/session/economy markers),
+ * preventing false positives on unrelated user graphs.
+ */
+export function detectDroneStackGraph(nodes: PresentationNodeLike[]): boolean {
+  let hasDroneNode = false;
+  let hasSystemNode = false;
+
+  for (let i = 0; i < nodes.length; i++) {
+    const n = nodes[i];
+    if (n.data?.isHiddenInstance) continue;
+    const name = typeof n.data?.name === 'string' ? n.data.name.trim() : '';
+    const candidates = name ? [n.id, name] : [n.id];
+
+    if (!hasDroneNode && candidates.some((c) => DRONESTACK_DRONE_NODE_RE.test(c))) {
+      hasDroneNode = true;
+    }
+    if (!hasSystemNode && candidates.some((c) => DRONESTACK_SYSTEM_NODE_RE.test(c))) {
+      hasSystemNode = true;
+    }
+    if (hasDroneNode && hasSystemNode) return true;
+  }
+
+  return false;
+}
+
+const UNIVERSAL_SEP_RE = /[_\-./]+/;
+
+function slugifySegment(rawPrefix: string): string {
+  const lower = rawPrefix.trim().toLowerCase();
+  const ascii = lower.replace(/[^a-z0-9_-]/g, '');
+  if (ascii.length === lower.length && ascii.length > 0) return ascii;
+  let hash = 2166136261;
+  for (let i = 0; i < lower.length; i++) {
+    hash ^= lower.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  const hex = (hash >>> 0).toString(16).slice(0, 6);
+  return ascii.length > 0 ? `${ascii}_${hex}` : `u_${hex}`;
+}
+
+function formatUniversalPrefixTitle(rawPrefix: string): string {
+  const cleaned = rawPrefix.trim();
+  if (!cleaned) return rawPrefix;
+  // Keep intentional uppercase acronyms/codes like AUTH, PAY, UI, L1
+  if (cleaned === cleaned.toUpperCase() && /[A-ZА-ЯЁ]/.test(cleaned)) {
+    return cleaned;
+  }
+  const spaced = cleaned.replace(/[_\-]+/g, ' ').trim();
+  if (!spaced) return cleaned;
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}
 
 const DRONE_METRIC_STRIP_RE =
   /(^|_)(USE_)?(mode|distance|dist|battery|bat|Y|S|charge|wait)$/i;
@@ -210,8 +271,12 @@ function getCandidateStrings(node: PresentationNodeLike, target: 'id' | 'name' |
 
 function matchesPattern(candidates: string[], pattern: string, isRegex?: boolean): boolean {
   if (isRegex) {
-    const re = new RegExp(pattern);
-    return candidates.some((c) => re.test(c));
+    try {
+      const re = new RegExp(pattern);
+      return candidates.some((c) => re.test(c));
+    } catch {
+      return candidates.some((c) => c.startsWith(pattern));
+    }
   }
   return candidates.some((c) => c.startsWith(pattern));
 }
@@ -221,88 +286,104 @@ function inferPortSemanticKeyAndLabel(
   channelKind: EdgeChannelKind,
   edge: PresentationEdgeLike,
   nodesById: Map<string, PresentationNodeLike>,
-  isChildGroup = false
+  isChildGroup = false,
+  useDroneStackLabels = false
 ): { semanticKey: string; label: string } {
-  const src = nodesById.get(edge.source);
-  const tgt = nodesById.get(edge.target);
-  const joined = [
-    edge.source,
-    edge.target,
-    String(src?.data?.name ?? ''),
-    String(tgt?.data?.name ?? ''),
-  ]
-    .join(' ')
-    .toLowerCase();
+  if (useDroneStackLabels) {
+    const src = nodesById.get(edge.source);
+    const tgt = nodesById.get(edge.target);
+    const joined = [
+      edge.source,
+      edge.target,
+      String(src?.data?.name ?? ''),
+      String(tgt?.data?.name ?? ''),
+    ]
+      .join(' ')
+      .toLowerCase();
 
-  if (channelKind === 'trigger') {
-    if (direction === 'in') {
+    if (channelKind === 'trigger') {
+      if (direction === 'in') {
+        if (joined.includes('mode_select')) {
+          return { semanticKey: 'phase_start', label: 'Запуск фазы' };
+        }
+        if (joined.includes('join')) {
+          return { semanticKey: 'phase_done', label: 'Завершение фаз' };
+        }
+        if (joined.includes('p0') || joined.includes('owner') || joined.includes('station')) {
+          return { semanticKey: 'station_decision', label: 'Решение станции' };
+        }
+        return { semanticKey: 'exec_in', label: 'Начать обработку' };
+      }
       if (joined.includes('mode_select')) {
-        return { semanticKey: 'phase_start', label: 'Запуск фазы' };
+        return { semanticKey: 'phase_route', label: 'Маршрут фазы' };
       }
-      if (joined.includes('join')) {
-        return { semanticKey: 'phase_done', label: 'Завершение фаз' };
+      if (joined.includes('finish') || joined.includes('tick') || joined.includes('join')) {
+        return { semanticKey: 'exec_done', label: 'Завершено' };
       }
-      if (joined.includes('p0') || joined.includes('owner') || joined.includes('station')) {
-        return { semanticKey: 'station_decision', label: 'Решение станции' };
-      }
-      return { semanticKey: 'exec_in', label: 'Начать обработку' };
+      return { semanticKey: 'exec_out', label: 'Выходной триггер' };
     }
-    if (joined.includes('mode_select')) {
-      return { semanticKey: 'phase_route', label: 'Маршрут фазы' };
-    }
-    if (joined.includes('finish') || joined.includes('tick') || joined.includes('join')) {
-      return { semanticKey: 'exec_done', label: 'Завершено' };
-    }
-    return { semanticKey: 'exec_out', label: 'Выходной триггер' };
-  }
 
-  if (channelKind === 'resource') {
-    if (isChildGroup) {
-      if (
-        joined.includes('_battery') ||
-        joined.includes('_bat') ||
-        joined.includes('_distance') ||
-        joined.includes('_dist') ||
-        joined.includes('_mode')
-      ) {
-        return { semanticKey: 'state_update', label: 'Состояние дрона' };
+    if (channelKind === 'resource') {
+      if (isChildGroup) {
+        if (
+          joined.includes('_battery') ||
+          joined.includes('_bat') ||
+          joined.includes('_distance') ||
+          joined.includes('_dist') ||
+          joined.includes('_mode')
+        ) {
+          return { semanticKey: 'state_update', label: 'Состояние дрона' };
+        }
+        if (
+          joined.includes('_y') ||
+          joined.includes('production') ||
+          joined.includes('_s') ||
+          joined.includes('strand') ||
+          joined.includes('charge') ||
+          joined.includes('wait') ||
+          /(^|\s)[qs](\s|$)/.test(joined)
+        ) {
+          return { semanticKey: 'kpi_update', label: 'Показатели и итоги' };
+        }
+        return direction === 'in'
+          ? { semanticKey: 'res_in', label: 'Вход ресурсов' }
+          : { semanticKey: 'res_out', label: 'Выход ресурсов' };
       }
-      if (
-        joined.includes('_y') ||
-        joined.includes('production') ||
-        joined.includes('_s') ||
-        joined.includes('strand') ||
-        joined.includes('charge') ||
-        joined.includes('wait') ||
-        /(^|\s)[qs](\s|$)/.test(joined)
-      ) {
-        return { semanticKey: 'kpi_update', label: 'Показатели и итоги' };
+      if (joined.includes('_battery') || joined.includes('_bat')) {
+        return { semanticKey: 'battery', label: 'Батарея' };
+      }
+      if (joined.includes('_distance') || joined.includes('_dist')) {
+        return { semanticKey: 'distance', label: 'Дистанция' };
+      }
+      if (joined.includes('_mode')) {
+        return { semanticKey: 'mode', label: 'Режим' };
+      }
+      if (joined.includes('_y') || joined.includes('production') || /(^|\s)q(\s|$)/.test(joined)) {
+        return { semanticKey: 'production', label: 'Добыча' };
+      }
+      if (joined.includes('_s') || joined.includes('strand') || /(^|\s)s(\s|$)/.test(joined)) {
+        return { semanticKey: 'strand', label: 'Потери мобильности' };
+      }
+      if (joined.includes('charge')) {
+        return { semanticKey: 'charges', label: 'Зарядки' };
+      }
+      if (joined.includes('wait')) {
+        return { semanticKey: 'waits', label: 'Ожидания' };
       }
       return direction === 'in'
         ? { semanticKey: 'res_in', label: 'Вход ресурсов' }
         : { semanticKey: 'res_out', label: 'Выход ресурсов' };
     }
-    if (joined.includes('_battery') || joined.includes('_bat')) {
-      return { semanticKey: 'battery', label: 'Батарея' };
-    }
-    if (joined.includes('_distance') || joined.includes('_dist')) {
-      return { semanticKey: 'distance', label: 'Дистанция' };
-    }
-    if (joined.includes('_mode')) {
-      return { semanticKey: 'mode', label: 'Режим' };
-    }
-    if (joined.includes('_y') || joined.includes('production') || /(^|\s)q(\s|$)/.test(joined)) {
-      return { semanticKey: 'production', label: 'Добыча' };
-    }
-    if (joined.includes('_s') || joined.includes('strand') || /(^|\s)s(\s|$)/.test(joined)) {
-      return { semanticKey: 'strand', label: 'Потери мобильности' };
-    }
-    if (joined.includes('charge')) {
-      return { semanticKey: 'charges', label: 'Зарядки' };
-    }
-    if (joined.includes('wait')) {
-      return { semanticKey: 'waits', label: 'Ожидания' };
-    }
+  }
+
+  // Neutral domain-agnostic labels for arbitrary user graphs
+  if (channelKind === 'trigger') {
+    return direction === 'in'
+      ? { semanticKey: 'exec_in', label: 'Начать обработку' }
+      : { semanticKey: 'exec_out', label: 'Выходной триггер' };
+  }
+
+  if (channelKind === 'resource') {
     return direction === 'in'
       ? { semanticKey: 'res_in', label: 'Вход ресурсов' }
       : { semanticKey: 'res_out', label: 'Выход ресурсов' };
@@ -330,7 +411,8 @@ function computeGroupPorts(
   allGroupsById: Map<string, SubgraphGroup>,
   edges: PresentationEdgeLike[],
   nodesById: Map<string, PresentationNodeLike>,
-  portCustomizations: Record<string, PortCustomization> = {}
+  portCustomizations: Record<string, PortCustomization> = {},
+  useDroneStackLabels = false
 ): PortDefinition[] {
   // Collect all nodeIds belonging to this group and its descendants
   const memberIds = new Set<string>(group.nodeIds);
@@ -373,7 +455,8 @@ function computeGroupPorts(
       channelKind,
       edge,
       nodesById,
-      Boolean(group.parentGroupId)
+      Boolean(group.parentGroupId),
+      useDroneStackLabels
     );
     const key = `${direction}::${channelKind}::${semanticKey}`;
 
@@ -416,28 +499,59 @@ function computeGroupPorts(
   return sortBlueprintPorts(ports);
 }
 
+/**
+ * Recalculates Blueprint ports for all groups after manual edits (create, ungroup, reassign),
+ * preserving all custom port and group customizations without mutating canonical nodes/edges.
+ */
+export function recomputePresentationPorts(
+  presentation: GraphPresentation,
+  nodes: PresentationNodeLike[],
+  edges: PresentationEdgeLike[]
+): GraphPresentation {
+  const nodesById = new Map<string, PresentationNodeLike>();
+  const canonicalNodes: PresentationNodeLike[] = [];
+  for (let i = 0; i < nodes.length; i++) {
+    nodesById.set(nodes[i].id, nodes[i]);
+    if (!nodes[i].data?.isHiddenInstance) canonicalNodes.push(nodes[i]);
+  }
+  const useDroneStackLabels =
+    presentation.groupingMode === 'dronestack' ||
+    ((presentation.groupingMode ?? 'auto') === 'auto' && detectDroneStackGraph(canonicalNodes));
+
+  const groupsById = new Map<string, SubgraphGroup>();
+  for (let i = 0; i < presentation.groups.length; i++) {
+    groupsById.set(presentation.groups[i].id, presentation.groups[i]);
+  }
+  const portCustomizations = presentation.portCustomizations ?? {};
+  const nextGroups = presentation.groups.map((g) => ({
+    ...g,
+    ports: computeGroupPorts(g, groupsById, edges, nodesById, portCustomizations, useDroneStackLabels),
+  }));
+
+  return {
+    ...presentation,
+    groups: nextGroups,
+  };
+}
+
 export interface GeneratePrefixPresentationOptions {
   rules?: PrefixGroupingRule[];
+  mode?: PrefixGroupingMode;
   existingPresentation?: GraphPresentation | null;
 }
 
 /**
  * Purely derives hierarchical `GraphPresentation` metadata (groups, views,
- * ports, nodeRoles, and positions) using prefix rules and generic `_`-prefix
- * fallback without mutating canonical `nodes` or `edges`.
+ * ports, nodeRoles, and positions) using universal prefix rules (or DroneStack preset
+ * when explicitly selected or detected) without mutating canonical `nodes` or `edges`.
  */
 export function generatePrefixPresentation(
   nodes: PresentationNodeLike[],
   edges: PresentationEdgeLike[],
   options: GeneratePrefixPresentationOptions = {}
 ): GraphPresentation {
-  const rules = (
-    options.rules && options.rules.length > 0
-      ? options.rules
-      : DEFAULT_DRONESTACK_PREFIX_RULES
-  )
-    .slice()
-    .sort((a, b) => a.priority - b.priority);
+  const requestedMode: PrefixGroupingMode =
+    options.mode ?? options.existingPresentation?.groupingMode ?? 'auto';
 
   const existingRoles = options.existingPresentation?.nodeRoles ?? {};
   const existingPositions = options.existingPresentation?.groupPositions ?? {};
@@ -482,6 +596,33 @@ export function generatePrefixPresentation(
     canonicalNodes.push(n);
     nodesById.set(n.id, n);
     nodeRoles[n.id] = classifyNodeVisualRole(n, existingRoles[n.id]);
+  }
+
+  let rules: PrefixGroupingRule[] = [];
+  let useDroneStackLabels = false;
+  if (requestedMode === 'universal') {
+    rules = [];
+    useDroneStackLabels = false;
+  } else if (requestedMode === 'dronestack') {
+    rules = DEFAULT_DRONESTACK_PREFIX_RULES.slice().sort((a, b) => a.priority - b.priority);
+    useDroneStackLabels = true;
+  } else if (requestedMode === 'custom') {
+    rules = (options.rules ?? options.existingPresentation?.prefixRules ?? [])
+      .slice()
+      .sort((a, b) => a.priority - b.priority);
+    useDroneStackLabels = false;
+  } else {
+    // 'auto'
+    if (options.rules && options.rules.length > 0) {
+      rules = options.rules.slice().sort((a, b) => a.priority - b.priority);
+      useDroneStackLabels = false;
+    } else if (detectDroneStackGraph(canonicalNodes)) {
+      rules = DEFAULT_DRONESTACK_PREFIX_RULES.slice().sort((a, b) => a.priority - b.priority);
+      useDroneStackLabels = true;
+    } else {
+      rules = [];
+      useDroneStackLabels = false;
+    }
   }
 
   // Pass 1: Explicit prefix rules
@@ -536,19 +677,17 @@ export function generatePrefixPresentation(
     }
   }
 
-  // Pass 2: Generic `_`-prefix fallback for unmatched nodes
+  // Pass 2: Universal multi-separator prefix grouping (_, -, ., /) for unmatched nodes
   const prefixBuckets = new Map<string, PresentationNodeLike[]>();
   for (let i = 0; i < canonicalNodes.length; i++) {
     const node = canonicalNodes[i];
     if (matchedNodes.has(node.id)) continue;
 
-    const raw =
-      typeof node.data?.name === 'string' && node.data.name.includes('_')
-        ? node.data.name.trim()
-        : node.id;
-    const sepIdx = raw.indexOf('_');
-    if (sepIdx > 0) {
-      const prefix = raw.slice(0, sepIdx);
+    const rawName = typeof node.data?.name === 'string' ? node.data.name.trim() : '';
+    const raw = rawName && UNIVERSAL_SEP_RE.test(rawName) ? rawName : node.id;
+    const parts = raw.split(UNIVERSAL_SEP_RE).filter(Boolean);
+    if (parts.length >= 2) {
+      const prefix = parts[0];
       let list = prefixBuckets.get(prefix);
       if (!list) {
         list = [];
@@ -560,18 +699,16 @@ export function generatePrefixPresentation(
 
   for (const [prefix, bucketNodes] of prefixBuckets.entries()) {
     if (bucketNodes.length < 2) continue;
-    const groupId = `grp_auto_${prefix.toLowerCase().replace(/[^a-z0-9_-]/g, '_')}`;
-    const topGroup = ensureGroup(groupId, prefix, undefined, 'free');
+    const groupId = `grp_auto_${slugifySegment(prefix)}`;
+    const topGroup = ensureGroup(groupId, formatUniversalPrefixTitle(prefix), undefined, 'free');
 
-    // Check 2nd-level segment frequency
+    // Check 2nd-level segment frequency across _, -, ., /
     const subBuckets = new Map<string, PresentationNodeLike[]>();
     for (let i = 0; i < bucketNodes.length; i++) {
       const n = bucketNodes[i];
-      const raw =
-        typeof n.data?.name === 'string' && n.data.name.includes('_')
-          ? n.data.name.trim()
-          : n.id;
-      const parts = raw.split('_');
+      const rawName = typeof n.data?.name === 'string' ? n.data.name.trim() : '';
+      const raw = rawName && UNIVERSAL_SEP_RE.test(rawName) ? rawName : n.id;
+      const parts = raw.split(UNIVERSAL_SEP_RE).filter(Boolean);
       if (parts.length >= 3 && parts[1].length > 0) {
         const subPrefix = parts[1];
         let subList = subBuckets.get(subPrefix);
@@ -586,18 +723,47 @@ export function generatePrefixPresentation(
     const placedInSub = new Set<string>();
     for (const [subPrefix, subNodes] of subBuckets.entries()) {
       if (subNodes.length < 2) continue;
-      const subId = `${groupId}_${subPrefix.toLowerCase().replace(/[^a-z0-9_-]/g, '_')}`;
-      const subGroup = ensureGroup(subId, subPrefix, groupId, 'free');
+      const subId = `${groupId}_${slugifySegment(subPrefix)}`;
+      const subGroup = ensureGroup(subId, formatUniversalPrefixTitle(subPrefix), groupId, 'free');
       for (let i = 0; i < subNodes.length; i++) {
         subGroup.nodeIds.push(subNodes[i].id);
         placedInSub.add(subNodes[i].id);
       }
     }
 
+    const leftover: PresentationNodeLike[] = [];
     for (let i = 0; i < bucketNodes.length; i++) {
       if (!placedInSub.has(bucketNodes[i].id)) {
-        topGroup.nodeIds.push(bucketNodes[i].id);
+        leftover.push(bucketNodes[i]);
       }
+    }
+
+    // In universal groups that already have phase subgroups, gather direct state pools/consumers into a compact metrics strip
+    if (placedInSub.size > 0 && !useDroneStackLabels) {
+      const stateNodes = leftover.filter((n) => isPoolLike(n) || isConsumerLike(n));
+      if (stateNodes.length >= 2) {
+        const metricsGroup = ensureGroup(
+          `${groupId}_metrics`,
+          'Состояние и ресурсы',
+          groupId,
+          'metric_strip'
+        );
+        const stateIds = new Set<string>();
+        for (let i = 0; i < stateNodes.length; i++) {
+          metricsGroup.nodeIds.push(stateNodes[i].id);
+          stateIds.add(stateNodes[i].id);
+        }
+        for (let i = 0; i < leftover.length; i++) {
+          if (!stateIds.has(leftover[i].id)) {
+            topGroup.nodeIds.push(leftover[i].id);
+          }
+        }
+        continue;
+      }
+    }
+
+    for (let i = 0; i < leftover.length; i++) {
+      topGroup.nodeIds.push(leftover[i].id);
     }
   }
 
@@ -719,11 +885,26 @@ export function generatePrefixPresentation(
     }
   }
 
-  // Compute ports for every group, preserving any existing user port customizations
+  // Apply persisted user group customizations (titles and accent colors) & compute ports
   const portCustomizations = options.existingPresentation?.portCustomizations ?? {};
+  const groupCustomizations = options.existingPresentation?.groupCustomizations ?? {};
   const groups = Array.from(groupsMap.values());
   for (let i = 0; i < groups.length; i++) {
-    groups[i].ports = computeGroupPorts(groups[i], groupsMap, edges, nodesById, portCustomizations);
+    const customGroup = groupCustomizations[groups[i].id];
+    if (customGroup?.customTitle) {
+      groups[i].title = customGroup.customTitle;
+    }
+    if (customGroup?.accentColor) {
+      groups[i].accentColor = customGroup.accentColor;
+    }
+    groups[i].ports = computeGroupPorts(
+      groups[i],
+      groupsMap,
+      edges,
+      nodesById,
+      portCustomizations,
+      useDroneStackLabels
+    );
   }
 
   // Compute grid default positions for top-level groups and child subgroups
@@ -819,6 +1000,7 @@ export function generatePrefixPresentation(
     groups,
     views,
     prefixRules: rules,
+    groupingMode: requestedMode,
     nodeRoles,
     groupPositions,
     scopedNodePositions: options.existingPresentation?.scopedNodePositions,
@@ -826,5 +1008,7 @@ export function generatePrefixPresentation(
     tickBoundary: options.existingPresentation?.tickBoundary,
     instances: options.existingPresentation?.instances,
     portCustomizations: Object.keys(portCustomizations).length > 0 ? portCustomizations : undefined,
+    groupCustomizations:
+      Object.keys(groupCustomizations).length > 0 ? groupCustomizations : undefined,
   };
 }

@@ -560,6 +560,8 @@ export function buildCanvasProjection<
         data: {
           groupId: group.id,
           title: group.title,
+          accentColor: group.accentColor,
+          isManual: group.isManual,
           memberCount: allMemberIds.length,
           poolSummaries,
           ports: group.ports,

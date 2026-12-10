@@ -4,6 +4,7 @@ import {
   buildCanvasProjection,
   computeCompactScopeLayout,
   DEFAULT_DRONE_TEMPLATE,
+  detectDroneStackGraph,
   extractImplicitConditionDependencies,
   extractSubgraphTemplate,
   generatePrefixPresentation,
@@ -12,6 +13,7 @@ import {
   mergeGroupPorts,
   PresentationEdgeLike,
   PresentationNodeLike,
+  recomputePresentationPorts,
   renameGroupPort,
   reorderGroupPort,
   splitGroupPort,
@@ -795,6 +797,141 @@ describe('Stage 1 Presentation & Prefix Grouping', () => {
       });
       expect(regrouped.scopedEdgeWaypoints).toEqual(presWithBends.scopedEdgeWaypoints);
       expect(JSON.stringify(atomicEdges)).toBe(snapEdges);
+    });
+
+    it('avoids false DroneStack classification on generic graphs with START/END/LIMIT/Q/S/L_shop and Cyrillic prefixes', () => {
+      const rpgNodes: PresentationNodeLike[] = [
+        { id: 'START', type: 'poolNode', data: { struct: 'Pool', name: 'START', value: 1 } },
+        { id: 'END', type: 'consumerNode', data: { struct: 'Consumer', name: 'END' } },
+        { id: 'LIMIT', type: 'gateNode', data: { struct: 'Gate', name: 'LIMIT' } },
+        { id: 'Q', type: 'poolNode', data: { struct: 'Pool', name: 'Q', value: 0 } },
+        { id: 'S', type: 'poolNode', data: { struct: 'Pool', name: 'S', value: 0 } },
+        { id: 'L_shop', type: 'poolNode', data: { struct: 'Pool', name: 'L_shop', value: 10 } },
+        { id: 'M_quest', type: 'poolNode', data: { struct: 'Pool', name: 'M_quest', value: 2 } },
+        { id: 'combat_attack', type: 'converterNode', data: { struct: 'Converter', name: 'combat_attack' } },
+        { id: 'combat_defend', type: 'converterNode', data: { struct: 'Converter', name: 'combat_defend' } },
+        { id: 'ui-hud-hp', type: 'poolNode', data: { struct: 'Pool', name: 'ui-hud-hp', value: 100 } },
+        { id: 'ui-hud-mana', type: 'poolNode', data: { struct: 'Pool', name: 'ui-hud-mana', value: 50 } },
+        { id: 'cyr1', type: 'poolNode', data: { struct: 'Pool', name: 'Дрон_а' } },
+        { id: 'cyr2', type: 'poolNode', data: { struct: 'Pool', name: 'Дрон_б' } },
+        { id: 'cyr3', type: 'poolNode', data: { struct: 'Pool', name: 'База_а' } },
+        { id: 'cyr4', type: 'poolNode', data: { struct: 'Pool', name: 'База_б' } },
+      ];
+      const rpgEdges: PresentationEdgeLike[] = [
+        { id: 'e_rpg_1', source: 'combat_attack', target: 'ui-hud-hp', data: { edgeBlock: 'resource', value: 5 } },
+      ];
+
+      expect(detectDroneStackGraph(rpgNodes)).toBe(false);
+
+      const pres = generatePrefixPresentation(rpgNodes, rpgEdges, { mode: 'auto' });
+      const groupIds = pres.groups.map((g) => g.id);
+      expect(groupIds).not.toContain('grp_session');
+      expect(groupIds).not.toContain('grp_economy');
+      expect(groupIds).not.toContain('grp_drone_light');
+
+      expect(pres.groups.find((g) => g.id === 'grp_auto_combat')?.title).toBe('Combat');
+      expect(pres.groups.find((g) => g.id === 'grp_auto_ui')?.title).toBe('Ui');
+      expect(pres.groups.find((g) => g.id === 'grp_auto_ui_hud')?.title).toBe('Hud');
+
+      // Equal-length Cyrillic prefixes do not collide
+      const cyrGroups = pres.groups.filter((g) => g.title === 'Дрон' || g.title === 'База');
+      expect(cyrGroups).toHaveLength(2);
+      expect(new Set(cyrGroups.map((g) => g.id)).size).toBe(2);
+
+      // Port labels stay neutral (no DroneStack domain jargon)
+      const uiGroup = pres.groups.find((g) => g.id === 'grp_auto_ui')!;
+      expect(uiGroup.ports[0].label).toBe('Вход ресурсов');
+    });
+
+    it('supports explicit universal mode on DroneStack, custom rules, persistent groupCustomizations, and recomputePresentationPorts', () => {
+      // Explicit universal mode on DroneStack ignores DroneStack preset
+      const univ = generatePrefixPresentation(stockGraph.nodes, stockGraph.edges, {
+        mode: 'universal',
+      });
+      expect(univ.groupingMode).toBe('universal');
+      expect(univ.groups.some((g) => g.id === 'grp_drone_light')).toBe(false);
+      expect(univ.groups.some((g) => g.title === 'L1')).toBe(true);
+      expect(univ.groups.some((g) => g.title === 'M1')).toBe(true);
+
+      // Custom rules mode
+      const customNodes: PresentationNodeLike[] = [
+        { id: 'INV_gold', type: 'poolNode', data: { struct: 'Pool', name: 'INV_gold', value: 10 } },
+        { id: 'INV_gems', type: 'poolNode', data: { struct: 'Pool', name: 'INV_gems', value: 5 } },
+        { id: 'OUT_sink', type: 'consumerNode', data: { struct: 'Consumer', name: 'OUT_sink' } },
+      ];
+      const customEdges: PresentationEdgeLike[] = [
+        { id: 'ec1', source: 'INV_gold', target: 'OUT_sink', data: { edgeBlock: 'resource', value: 1 } },
+      ];
+      const customPres = generatePrefixPresentation(customNodes, customEdges, {
+        mode: 'custom',
+        rules: [
+          {
+            id: 'r_inv',
+            target: 'both',
+            pattern: 'INV_',
+            isRegex: false,
+            groupId: 'grp_custom_inv',
+            groupTitle: 'Инвентарь игрока',
+            priority: 10,
+          },
+        ],
+      });
+      expect(customPres.groupingMode).toBe('custom');
+      expect(customPres.groups.find((g) => g.id === 'grp_custom_inv')?.nodeIds).toEqual([
+        'INV_gold',
+        'INV_gems',
+      ]);
+
+      // Persistent custom group titles and accentColor survive re-grouping and sync pinned tabs
+      const withGroupCustom = {
+        ...customPres,
+        views: [
+          customPres.views[0],
+          {
+            id: 'tab_grp_custom_inv',
+            title: 'Старое имя',
+            rootGroupId: 'grp_custom_inv',
+            isFullGraph: false,
+            isSystem: false,
+            pinned: true,
+          },
+          customPres.views[1],
+        ],
+        portCustomizations: {
+          'grp_custom_inv::port::out::resource::res_out': { customLabel: 'Трата золота' },
+        },
+        groupCustomizations: {
+          grp_custom_inv: { customTitle: 'Казна и ресурсы', accentColor: 'emerald' },
+        },
+      };
+
+      const regrouped = generatePrefixPresentation(customNodes, customEdges, {
+        existingPresentation: withGroupCustom,
+      });
+      const renamedInv = regrouped.groups.find((g) => g.id === 'grp_custom_inv')!;
+      expect(renamedInv.title).toBe('Казна и ресурсы');
+      expect(renamedInv.accentColor).toBe('emerald');
+      expect(regrouped.views.find((v) => v.id === 'tab_grp_custom_inv')?.title).toBe('Казна и ресурсы');
+
+      // recomputePresentationPorts preserves portCustomizations when manually modifying groups
+      const manualGroup = {
+        id: 'grp_manual_sink',
+        title: 'Сток',
+        nodeIds: ['OUT_sink'],
+        ports: [],
+        isManual: true,
+      };
+      const recomputed = recomputePresentationPorts(
+        { ...regrouped, groups: [...regrouped.groups, manualGroup] },
+        customNodes,
+        customEdges
+      );
+      expect(
+        recomputed.groups
+          .find((g) => g.id === 'grp_custom_inv')!
+          .ports.find((p) => p.id === 'grp_custom_inv::port::out::resource::res_out')?.customLabel
+      ).toBe('Трата золота');
+      expect(recomputed.groups.find((g) => g.id === 'grp_manual_sink')!.ports).toHaveLength(1);
     });
   });
 });
