@@ -11,6 +11,7 @@ import { extractImplicitConditionDependencies } from './condition-dependencies';
 import { computeCompactScopeLayout, getProjectionScopeKey } from './compact-layout';
 import { sortBlueprintPorts } from './port-operations';
 import { classifyEdgeChannel } from './prefix-grouping';
+import { extractGroupStateBadges } from './group-state-badges';
 import {
   AutoVerificationItemLike,
   BuildCanvasProjectionInput,
@@ -529,19 +530,36 @@ export function buildCanvasProjection<
 
     if (!isExpanded) {
       const allMemberIds = collectDescendantNodeIds(group.id);
-      const poolSummaries: Array<{ id: string; name: string; value: number }> = [];
+      const poolSummaries: Array<{ id: string; name: string; value: number; range?: [number, number] }> = [];
+      const memberNodes: PresentationNodeLike[] = [];
       for (let i = 0; i < allMemberIds.length; i++) {
         const mid = allMemberIds[i];
         repByCanonicalNodeId.set(mid, `${SUBGRAPH_NODE_PREFIX}${group.id}`);
         const memberNode = nodeMap.get(mid);
+        if (memberNode) {
+          memberNodes.push(memberNode);
+        }
         if (memberNode && isPoolNode(memberNode) && poolSummaries.length < 5) {
+          const rawRange = memberNode.data?.range;
+          const validRange =
+            Array.isArray(rawRange) &&
+            rawRange.length === 2 &&
+            typeof rawRange[0] === 'number' &&
+            typeof rawRange[1] === 'number' &&
+            Number.isFinite(rawRange[0]) &&
+            Number.isFinite(rawRange[1]) &&
+            rawRange[1] > rawRange[0]
+              ? ([rawRange[0], rawRange[1]] as [number, number])
+              : undefined;
           poolSummaries.push({
             id: memberNode.id,
             name: getDisplayName(memberNode, memberNode.id),
             value: Number(memberNode.data?.visualValue ?? memberNode.data?.value ?? 0),
+            ...(validRange ? { range: validRange } : {}),
           });
         }
       }
+      const stateBadges = extractGroupStateBadges(memberNodes, 3);
 
       for (let p = 0; p < group.ports.length; p++) {
         ensureDynamicPort(group.id, group.ports[p]);
@@ -564,6 +582,7 @@ export function buildCanvasProjection<
           isManual: group.isManual,
           memberCount: allMemberIds.length,
           poolSummaries,
+          stateBadges,
           ports: group.ports,
           connectedPortIds: [],
           hasChildren: childGroups.length > 0 || group.nodeIds.length > 0,

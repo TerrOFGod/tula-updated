@@ -90,6 +90,7 @@ function runLegacyMicroLoop(
 
   let ticksDone = 0;
   let guard = 0;
+  let prevTick = collectPoolSnapshot(currentNodes).TICK ?? 0;
   while (ticksDone < ticks && guard < ticks * 100) {
     guard++;
     const stepRes = service.step(currentNodes, edges, 'micro', 1, pending, [], rng);
@@ -97,15 +98,11 @@ function runLegacyMicroLoop(
     pending = stepRes.pendingTasks ?? [];
     rng = { ...rng, state: stepRes.rngState };
 
-    const touchedFinish = stepRes.trees.some(
-      (t) =>
-        t.sourceId === 'FINISH' ||
-        t.targetId === 'FINISH' ||
-        t.children?.some((c) => c.sourceId === 'FINISH' || c.targetId === 'FINISH')
-    );
-    if (touchedFinish) {
+    const snap = collectPoolSnapshot(currentNodes);
+    if ((snap.TICK ?? 0) > prevTick) {
+      prevTick = snap.TICK;
       ticksDone++;
-      timeline.push({ step: ticksDone, ...collectPoolSnapshot(currentNodes) });
+      timeline.push({ step: ticksDone, ...snap });
     }
   }
 

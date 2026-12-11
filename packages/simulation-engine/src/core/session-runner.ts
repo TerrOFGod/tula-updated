@@ -2,6 +2,7 @@ import {
   BatchPoolStats,
   BatchSessionRunSummary,
   BatchSessionsResult,
+  EdgeFlowStat,
   LogicalTickResult,
   PendingTransferTask,
   RngConfig,
@@ -10,6 +11,8 @@ import {
   SimNode,
   TickBoundaryConfig,
   TickBoundaryReason,
+  TickTraceMicroStep,
+  TickTraceTransfer,
   TransferTreeNode,
   TreeCommitEvent,
 } from '@tula/shared-types';
@@ -17,7 +20,7 @@ import { resolveAllEdgeValues, resolveEdgeValue } from '@tula/shared-utils';
 import { TreeBasedEngine } from '../tree/tree-engine';
 import { getNodeType } from '../utils';
 import { resolveRandomProvider } from './seeded-rng';
-import { inferDefaultTickBoundary } from './tick-boundary';
+import { inferDefaultTickBoundary, resolveTickPoolId } from './tick-boundary';
 
 /**
  * Deterministic SplitMix32 hash deriving an independent positive 32-bit seed
@@ -192,6 +195,7 @@ export interface FastStepUntilBoundaryOptions {
   boundary?: TickBoundaryConfig;
   componentNodeIds?: string[];
   recordEvents?: boolean;
+  recordTrace?: boolean;
   skipResolvedEdgeValues?: boolean;
 }
 
@@ -207,6 +211,51 @@ export interface FastRunTicksOptions {
   recordEvents?: boolean;
   skipResolvedEdgeValues?: boolean;
   skipStatePatches?: boolean;
+  recordFlowStats?: boolean;
+}
+
+function accumulateTreeFlowStats(
+  trees: TransferTreeNode[],
+  stats: Map<string, EdgeFlowStat>
+): void {
+  for (let i = 0; i < trees.length; i++) {
+    const t = trees[i];
+    if (t.edgeId) {
+      const existing = stats.get(t.edgeId);
+      const amountDelta = t.isTrigger ? 0 : Math.max(0, Number(t.amount) || 0);
+      if (existing) {
+        existing.activations += 1;
+        existing.totalAmount += amountDelta;
+      } else {
+        stats.set(t.edgeId, { activations: 1, totalAmount: amountDelta });
+      }
+    }
+    if (t.children && t.children.length > 0) {
+      accumulateTreeFlowStats(t.children, stats);
+    }
+  }
+}
+
+function collectTransfersFromTrees(
+  trees: TransferTreeNode[],
+  out: TickTraceTransfer[] = []
+): TickTraceTransfer[] {
+  for (let i = 0; i < trees.length; i++) {
+    const t = trees[i];
+    if (t.edgeId) {
+      out.push({
+        edgeId: t.edgeId,
+        sourceId: t.sourceId,
+        targetId: t.targetId,
+        amount: t.amount,
+        isTrigger: Boolean(t.isTrigger),
+      });
+    }
+    if (t.children && t.children.length > 0) {
+      collectTransfersFromTrees(t.children, out);
+    }
+  }
+  return out;
 }
 
 function executeOneMicroStepOnEngine(params: {
@@ -220,6 +269,7 @@ function executeOneMicroStepOnEngine(params: {
   trees: TransferTreeNode[];
   events: TreeCommitEvent[];
   pendingTasks: PendingTransferTask[];
+  missedEdges: string[];
 } {
   const { engine, nodes, edges, pendingTasks, parameters, stepPatches } = params;
   stepPatches.length = 0;
@@ -236,6 +286,7 @@ function executeOneMicroStepOnEngine(params: {
 
   const mergedTrees = mergeConsumerTreesFast(plan.trees, engine);
   let allTrees: TransferTreeNode[] = [];
+  const allMissedEdges: string[] = plan.missedEdges ? [...plan.missedEdges] : [];
 
   if (plan.processedTrees > 0) {
     engine.executeTrees(mergedTrees);
@@ -255,6 +306,9 @@ function executeOneMicroStepOnEngine(params: {
 
     const abortedEdges: string[] = [];
     allTrees = removeAbortedTreesFast(mergedTrees, abortedEdges);
+    if (abortedEdges.length > 0) {
+      allMissedEdges.push(...abortedEdges);
+    }
   }
 
   let currentPending = plan.pendingTasks ?? [];
@@ -268,12 +322,14 @@ function executeOneMicroStepOnEngine(params: {
     trees: allTrees,
     events,
     pendingTasks: currentPending,
+    missedEdges: allMissedEdges,
   };
 }
 
 function evaluateFastBoundary(params: {
   config: TickBoundaryConfig;
   resolvedMarkerId?: string;
+  resolvedTickPoolId?: string;
   prevTickVal: number;
   nextTickVal: number;
   trees: TransferTreeNode[];
@@ -286,6 +342,7 @@ function evaluateFastBoundary(params: {
   const {
     config,
     resolvedMarkerId,
+    resolvedTickPoolId,
     prevTickVal,
     nextTickVal,
     trees,
@@ -316,12 +373,13 @@ function evaluateFastBoundary(params: {
   if (config.mode === 'node_complete' && resolvedMarkerId) {
     const touchedInTrees = treeMentionsNode(trees, resolvedMarkerId);
     const touchedInPatches = stepPatches.some((p) => p.nodeId === resolvedMarkerId);
-    if (touchedInTrees || touchedInPatches) {
+    const hasPendingFromMarker = pendingTasks.some((t) => t.sourceId === resolvedMarkerId);
+    if ((touchedInTrees || touchedInPatches) && !hasPendingFromMarker) {
       return { reached: true, reason: 'node_complete', componentEntered: nextEntered };
     }
   }
 
-  if (config.mode === 'pool_increment' && config.tickPoolId) {
+  if (config.mode === 'pool_increment' && resolvedTickPoolId) {
     if (nextTickVal > prevTickVal) {
       return { reached: true, reason: 'pool_increment', componentEntered: nextEntered };
     }
@@ -329,7 +387,7 @@ function evaluateFastBoundary(params: {
 
   const hasExplicitBoundaryTarget =
     (config.mode === 'node_complete' && Boolean(config.markerNodeId || config.markerNodeName)) ||
-    (config.mode === 'pool_increment' && Boolean(config.tickPoolId)) ||
+    (config.mode === 'pool_increment' && Boolean(resolvedTickPoolId || config.tickPoolId)) ||
     (config.mode === 'component_exit' && Boolean(componentNodeIds && componentNodeIds.size > 0));
 
   if (!hasExplicitBoundaryTarget && pendingTasks.length === 0 && trees.length > 0) {
@@ -350,6 +408,7 @@ export function stepUntilBoundaryFast(options: FastStepUntilBoundaryOptions): Lo
     Math.min(effectiveBoundary.maxMicroStepsPerTick ?? 500, 5000)
   );
   const resolvedMarkerId = resolveMarkerId(options.nodes, effectiveBoundary);
+  const resolvedTickPoolId = resolveTickPoolId(options.nodes, effectiveBoundary);
   const poolDescriptors = buildPoolDescriptors(options.nodes);
   const componentSet =
     options.componentNodeIds && options.componentNodeIds.length > 0
@@ -377,9 +436,11 @@ export function stepUntilBoundaryFast(options: FastStepUntilBoundaryOptions): Lo
   let boundaryReached = false;
   let boundaryReason: TickBoundaryReason | undefined;
   let componentEntered = false;
+  const shouldRecordTrace = options.recordTrace !== false;
+  const macroTrace: TickTraceMicroStep[] = [];
 
   for (let stepIdx = 0; stepIdx < maxMicroSteps; stepIdx++) {
-    const prevTickVal = getEnginePoolValue(engine, effectiveBoundary.tickPoolId);
+    const prevTickVal = getEnginePoolValue(engine, resolvedTickPoolId);
     const microRes = executeOneMicroStepOnEngine({
       engine,
       nodes: options.nodes,
@@ -394,10 +455,31 @@ export function stepUntilBoundaryFast(options: FastStepUntilBoundaryOptions): Lo
       allEvents.push(...microRes.events);
     }
 
-    const nextTickVal = getEnginePoolValue(engine, effectiveBoundary.tickPoolId);
+    if (shouldRecordTrace) {
+      const transfers = collectTransfersFromTrees(microRes.trees);
+      if (transfers.length > 0 || microRes.missedEdges.length > 0 || stepPatches.length > 0) {
+        const activeSet = new Set<string>();
+        for (let i = 0; i < transfers.length; i++) {
+          activeSet.add(transfers[i].sourceId);
+          activeSet.add(transfers[i].targetId);
+        }
+        for (let i = 0; i < stepPatches.length; i++) {
+          activeSet.add(stepPatches[i].nodeId);
+        }
+        macroTrace.push({
+          stepIndex: stepIdx,
+          transfers,
+          missedEdges: microRes.missedEdges,
+          activeNodeIds: Array.from(activeSet),
+        });
+      }
+    }
+
+    const nextTickVal = getEnginePoolValue(engine, resolvedTickPoolId);
     const evalRes = evaluateFastBoundary({
       config: effectiveBoundary,
       resolvedMarkerId,
+      resolvedTickPoolId,
       prevTickVal,
       nextTickVal,
       trees: microRes.trees,
@@ -441,6 +523,7 @@ export function stepUntilBoundaryFast(options: FastStepUntilBoundaryOptions): Lo
     resolvedEdgeValues,
     rngState: getState ? getState() : undefined,
     poolSnapshot: collectPoolSnapshotFromEngine(engine, poolDescriptors),
+    ...(shouldRecordTrace ? { macroTrace } : {}),
   };
 }
 
@@ -452,6 +535,7 @@ export function runTicksFast(options: FastRunTicksOptions): RunTicksResult {
     Math.min(effectiveBoundary.maxMicroStepsPerTick ?? 500, 5000)
   );
   const resolvedMarkerId = resolveMarkerId(options.nodes, effectiveBoundary);
+  const resolvedTickPoolId = resolveTickPoolId(options.nodes, effectiveBoundary);
   const poolDescriptors = buildPoolDescriptors(options.nodes);
 
   const { random, getState } = resolveRandomProvider(options.rng);
@@ -477,6 +561,7 @@ export function runTicksFast(options: FastRunTicksOptions): RunTicksResult {
   let ticksExecuted = 0;
   let gameEnded = false;
   let limitExceeded = false;
+  const flowStatsMap = options.recordFlowStats ? new Map<string, EdgeFlowStat>() : null;
 
   const data: Record<string, number | string | boolean | undefined>[] = [
     { step: 0, ...collectPoolSnapshotFromEngine(engine, poolDescriptors) },
@@ -487,7 +572,7 @@ export function runTicksFast(options: FastRunTicksOptions): RunTicksResult {
     let boundaryReason: TickBoundaryReason | undefined;
 
     for (let stepIdx = 0; stepIdx < maxMicroSteps; stepIdx++) {
-      const prevTickVal = getEnginePoolValue(engine, effectiveBoundary.tickPoolId);
+      const prevTickVal = getEnginePoolValue(engine, resolvedTickPoolId);
       const microRes = executeOneMicroStepOnEngine({
         engine,
         nodes: options.nodes,
@@ -498,14 +583,18 @@ export function runTicksFast(options: FastRunTicksOptions): RunTicksResult {
       });
       totalMicroSteps += 1;
       currentPendingTasks = microRes.pendingTasks;
+      if (flowStatsMap && microRes.trees.length > 0) {
+        accumulateTreeFlowStats(microRes.trees, flowStatsMap);
+      }
       if (microRes.events.length > 0 && (options.recordEvents ?? true)) {
         allEvents.push(...microRes.events);
       }
 
-      const nextTickVal = getEnginePoolValue(engine, effectiveBoundary.tickPoolId);
+      const nextTickVal = getEnginePoolValue(engine, resolvedTickPoolId);
       const evalRes = evaluateFastBoundary({
         config: effectiveBoundary,
         resolvedMarkerId,
+        resolvedTickPoolId,
         prevTickVal,
         nextTickVal,
         trees: microRes.trees,
@@ -538,8 +627,8 @@ export function runTicksFast(options: FastRunTicksOptions): RunTicksResult {
     }
     if (
       options.targetTickValue !== undefined &&
-      effectiveBoundary.tickPoolId &&
-      getEnginePoolValue(engine, effectiveBoundary.tickPoolId) >= options.targetTickValue
+      resolvedTickPoolId &&
+      getEnginePoolValue(engine, resolvedTickPoolId) >= options.targetTickValue
     ) {
       break;
     }
@@ -571,6 +660,7 @@ export function runTicksFast(options: FastRunTicksOptions): RunTicksResult {
     pendingTasks: currentPendingTasks,
     resolvedEdgeValues,
     rngState: getState ? getState() : undefined,
+    ...(flowStatsMap ? { edgeFlowStats: Object.fromEntries(flowStatsMap) } : {}),
   };
 }
 

@@ -4,9 +4,11 @@ import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from "
 import { createPortal } from "react-dom";
 import { EdgeLabelRenderer, EdgeProps, useReactFlow } from "@xyflow/react";
 import { Check, Eye, Plus, RotateCcw } from "lucide-react";
-import { EdgeChannelKind, ScopedEdgePathType } from "@tula/shared-types";
+import { AggregatedEdgeItem, EdgeChannelKind, ScopedEdgePathType } from "@tula/shared-types";
+import { computeAggregatedEdgeFlow, computeHeatmapIntensity } from "@tula/shared-utils";
 import { useStore } from "@/state/store/store";
 import { cn } from "@/shared/utils";
+import { edgeAnimationBus } from "../edge-animation-bus";
 import { EdgeView } from "./edge-view";
 import { EdgeControls } from "./edge-controls";
 import {
@@ -59,9 +61,23 @@ const PATH_STYLE_OPTIONS: Array<{ type: ScopedEdgePathType; label: string }> = [
   { type: "straight", label: "Прямая (Straight)" },
 ];
 
-const noopSetPathRef = (_el: SVGPathElement | null, _index: number) => {};
+interface ActiveChannelPulse {
+  id: string;
+  startTime: number;
+  duration: number;
+  progress: number;
+  amount: number;
+  isTrigger: boolean;
+  missed: boolean;
+}
+
 const noopDragStart = (_edgeId: string, _index: number) => {};
 const noopDragEnd = (_edgeId: string) => {};
+
+function formatPulseAmount(amount: number): string {
+  const rounded = Math.round(amount * 100) / 100;
+  return Number.isInteger(rounded) ? `+${rounded}` : `+${rounded}`;
+}
 
 export const AggregatedEdge = memo<EdgeProps>((props) => {
   const {
@@ -102,6 +118,9 @@ export const AggregatedEdge = memo<EdgeProps>((props) => {
   const selectedAggregatedEdgeId = useStore((s) => s.selectedAggregatedEdgeId);
   const setSelectedAggregatedEdgeId = useStore((s) => s.setSelectedAggregatedEdgeId);
   const hoveredPin = useStore((s) => s.hoveredPin);
+  const showFlowHeatmap = useStore((s) => s.showFlowHeatmap);
+  const edgeFlowHeatmap = useStore((s) => s.edgeFlowHeatmap);
+  const edgeFlowMaxScore = useStore((s) => s.edgeFlowMaxScore);
   const addScopedEdgeWaypoint = useStore((s) => s.addScopedEdgeWaypoint);
   const updateScopedEdgeWaypoint = useStore((s) => s.updateScopedEdgeWaypoint);
   const removeScopedEdgeWaypoint = useStore((s) => s.removeScopedEdgeWaypoint);
@@ -111,6 +130,73 @@ export const AggregatedEdge = memo<EdgeProps>((props) => {
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuPos, setMenuPos] = useState({ x: 0, y: 0 });
   const menuRef = useRef<HTMLDivElement>(null);
+  const pathRefs = useRef<(SVGPathElement | null)[]>([]);
+  const [pulses, setPulses] = useState<ActiveChannelPulse[]>([]);
+  const pulsesRef = useRef<Record<string, ActiveChannelPulse>>({});
+  const rafRef = useRef<number | null>(null);
+
+  const setPathRef = useCallback((el: SVGPathElement | null, index: number) => {
+    pathRefs.current[index] = el;
+  }, []);
+
+  const canonicalEdgeIds = useMemo(() => {
+    const items = Array.isArray(data?.items) ? (data.items as AggregatedEdgeItem[]) : [];
+    const set = new Set<string>([id]);
+    for (let i = 0; i < items.length; i++) {
+      if (items[i]?.edgeId) set.add(items[i].edgeId);
+    }
+    return Array.from(set);
+  }, [data?.items, id]);
+
+  useEffect(() => {
+    const tick = () => {
+      const now = performance.now();
+      const nextMap: Record<string, ActiveChannelPulse> = {};
+      const nextList: ActiveChannelPulse[] = [];
+      for (const key in pulsesRef.current) {
+        const p = pulsesRef.current[key];
+        const progress = Math.min(Math.max((now - p.startTime) / p.duration, 0), 1);
+        if (progress >= 1) continue;
+        const updated = { ...p, progress };
+        nextMap[key] = updated;
+        nextList.push(updated);
+      }
+      pulsesRef.current = nextMap;
+      setPulses(nextList);
+      if (nextList.length === 0) {
+        rafRef.current = null;
+        return;
+      }
+      rafRef.current = requestAnimationFrame(tick);
+    };
+
+    const unsubs = canonicalEdgeIds.map((edgeId) =>
+      edgeAnimationBus.subscribeEdge(edgeId, (e) => {
+        const p: ActiveChannelPulse = {
+          id: e.unitId,
+          startTime: performance.now(),
+          duration: Math.max(80, e.duration ?? 240),
+          progress: 0,
+          amount: e.amount ?? 1,
+          isTrigger: e.isTrigger ?? channelKind === "trigger",
+          missed: Boolean(e.missed),
+        };
+        pulsesRef.current = { ...pulsesRef.current, [e.unitId]: p };
+        setPulses(Object.values(pulsesRef.current));
+        if (rafRef.current === null) {
+          rafRef.current = requestAnimationFrame(tick);
+        }
+      })
+    );
+
+    return () => {
+      unsubs.forEach((fn) => fn());
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+    };
+  }, [canonicalEdgeIds, channelKind]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -163,16 +249,51 @@ export const AggregatedEdge = memo<EdgeProps>((props) => {
   );
 
   const cfg = CHANNEL_STYLE[channelKind] ?? CHANNEL_STYLE.resource;
+  const hasActivePulse = pulses.length > 0;
+  const flow = useMemo(
+    () => computeAggregatedEdgeFlow(canonicalEdgeIds, edgeFlowHeatmap),
+    [canonicalEdgeIds, edgeFlowHeatmap]
+  );
+  const heatIntensity =
+    showFlowHeatmap && edgeFlowMaxScore > 0
+      ? computeHeatmapIntensity(flow.score, edgeFlowMaxScore)
+      : 0;
+  const heatWidthBoost = heatIntensity > 0 ? heatIntensity * 3.2 : 0;
+
   const isInspecting = selectedAggregatedEdgeId === id || selected;
   const isPinMatched =
     Boolean(hoveredPin) &&
     ((source === hoveredPin!.nodeId && sourceHandleId === hoveredPin!.handleId) ||
       (target === hoveredPin!.nodeId && targetHandleId === hoveredPin!.handleId));
-  const isDimmedByHover = Boolean(hoveredPin) && !isPinMatched && !isInspecting;
+  const isDimmedByHover = Boolean(hoveredPin) && !isPinMatched && !isInspecting && !hasActivePulse;
 
-  const effectiveOpacity = isDimmedByHover ? 0.16 : isPinMatched || isInspecting ? 1 : cfg.opacity ?? 0.9;
-  const effectiveWidth = isPinMatched || isInspecting ? cfg.strokeWidth + 1.5 : cfg.strokeWidth;
+  const effectiveOpacity = isDimmedByHover
+    ? 0.16
+    : hasActivePulse || isPinMatched || isInspecting
+      ? 1
+      : heatIntensity > 0
+        ? Math.max(cfg.opacity ?? 0.9, 0.72 + heatIntensity * 0.28)
+        : cfg.opacity ?? 0.9;
+  const effectiveWidth =
+    cfg.strokeWidth +
+    heatWidthBoost +
+    (hasActivePulse ? 2 : isPinMatched || isInspecting ? 1.5 : 0);
   const showFullLabel = isPinMatched || isInspecting || count > 1;
+  const flowSuffix =
+    heatIntensity > 0
+      ? flow.totalAmount > 0
+        ? `Σ${Math.round(flow.totalAmount * 10) / 10}`
+        : flow.activations > 0
+          ? `×${flow.activations}`
+          : ""
+      : "";
+  const baseBadgeText = label || count > 1 ? (showFullLabel ? label : `×${count}`) : "";
+  const badgeText =
+    baseBadgeText && flowSuffix ? `${baseBadgeText} · ${flowSuffix}` : baseBadgeText || flowSuffix;
+  const heatmapTitle =
+    heatIntensity > 0
+      ? ` (Активаций: ${flow.activations}, Поток: ${Math.round(flow.totalAmount * 100) / 100})`
+      : "";
 
   const edgeStyle = useMemo<React.CSSProperties>(
     () => ({
@@ -180,9 +301,44 @@ export const AggregatedEdge = memo<EdgeProps>((props) => {
       strokeWidth: effectiveWidth,
       strokeDasharray: cfg.strokeDasharray,
       opacity: effectiveOpacity,
+      filter: hasActivePulse
+        ? `drop-shadow(0 0 6px ${cfg.stroke}80)`
+        : heatIntensity >= 0.45 && !isDimmedByHover
+          ? `drop-shadow(0 0 ${Math.round(3 + heatIntensity * 5)}px ${cfg.stroke}66)`
+          : undefined,
       transition: "opacity 150ms ease, stroke-width 150ms ease",
     }),
-    [cfg.stroke, cfg.strokeDasharray, effectiveWidth, effectiveOpacity]
+    [
+      cfg.stroke,
+      cfg.strokeDasharray,
+      effectiveWidth,
+      effectiveOpacity,
+      hasActivePulse,
+      heatIntensity,
+      isDimmedByHover,
+    ]
+  );
+
+  const getPointAtProgress = useCallback(
+    (progress: number) => {
+      const activePaths = pathRefs.current.slice(0, segments.length).filter(Boolean) as SVGPathElement[];
+      if (activePaths.length === 0) return center;
+      const lengths = activePaths.map((p) => p.getTotalLength());
+      const total = lengths.reduce((sum, l) => sum + l, 0);
+      if (total <= 0) return center;
+      const targetLen = total * Math.min(Math.max(progress, 0), 1);
+      let acc = 0;
+      for (let i = 0; i < activePaths.length; i++) {
+        const len = lengths[i];
+        if (acc + len >= targetLen || i === activePaths.length - 1) {
+          const pt = activePaths[i].getPointAtLength(Math.min(len, Math.max(0, targetLen - acc)));
+          return { x: pt.x, y: pt.y };
+        }
+        acc += len;
+      }
+      return center;
+    },
+    [segments.length, center]
   );
 
   const markerId = useMemo(
@@ -255,7 +411,7 @@ export const AggregatedEdge = memo<EdgeProps>((props) => {
         markerEnd={`url(#${markerId})`}
         onSegmentDoubleClick={handleSegmentDoubleClick}
         onContextMenu={handleContextMenu}
-        setPathRef={noopSetPathRef}
+        setPathRef={setPathRef}
       />
 
       <EdgeControls
@@ -269,7 +425,78 @@ export const AggregatedEdge = memo<EdgeProps>((props) => {
         onDeleteHandler={handleDeleteHandler}
       />
 
-      {(label || count > 1) && (
+      {pulses.length > 0 && (
+        <EdgeLabelRenderer>
+          {pulses.map((p) => {
+            if (p.missed) {
+              const mid = getPointAtProgress(Math.min(0.5, p.progress));
+              const opacity = p.progress < 0.45 ? 1 : Math.max(0, 1 - (p.progress - 0.45) / 0.55);
+              return (
+                <div
+                  key={p.id}
+                  style={{
+                    position: "absolute",
+                    left: 0,
+                    top: 0,
+                    transform: `translate3d(${mid.x}px, ${mid.y - (p.progress > 0.45 ? (p.progress - 0.45) * 18 : 0)}px, 0) translate(-50%, -50%)`,
+                    opacity,
+                    pointerEvents: "none",
+                    zIndex: 1020,
+                  }}
+                  className="px-1.5 py-0.5 rounded-full bg-rose-50 border border-rose-300 text-rose-700 text-[10px] font-bold shadow-sm whitespace-nowrap"
+                >
+                  ✕ miss
+                </div>
+              );
+            }
+
+            const pt = getPointAtProgress(p.progress);
+            if (p.isTrigger) {
+              return (
+                <div
+                  key={p.id}
+                  style={{
+                    position: "absolute",
+                    left: 0,
+                    top: 0,
+                    width: 11,
+                    height: 11,
+                    background: "#06b6d4",
+                    border: "1.5px solid #ffffff",
+                    transform: `translate3d(${pt.x}px, ${pt.y}px, 0) translate(-50%, -50%) rotate(45deg)`,
+                    boxShadow: "0 0 10px #0891b2, 0 0 16px #22d3ee80",
+                    pointerEvents: "none",
+                    zIndex: 1018,
+                    willChange: "transform",
+                  }}
+                />
+              );
+            }
+
+            return (
+              <div
+                key={p.id}
+                style={{
+                  position: "absolute",
+                  left: 0,
+                  top: 0,
+                  transform: `translate3d(${pt.x}px, ${pt.y}px, 0) translate(-50%, -50%)`,
+                  background: cfg.stroke,
+                  boxShadow: `0 0 10px ${cfg.stroke}, 0 0 16px ${cfg.stroke}80`,
+                  pointerEvents: "none",
+                  zIndex: 1018,
+                  willChange: "transform",
+                }}
+                className="inline-flex items-center justify-center rounded-full border border-white px-1.5 py-0.5 text-[9px] font-mono font-bold text-white leading-none whitespace-nowrap"
+              >
+                {p.amount > 0 ? formatPulseAmount(p.amount) : "•"}
+              </div>
+            );
+          })}
+        </EdgeLabelRenderer>
+      )}
+
+      {(label || count > 1 || heatIntensity > 0) && (
         <EdgeLabelRenderer>
           <div
             style={{
@@ -301,11 +528,11 @@ export const AggregatedEdge = memo<EdgeProps>((props) => {
               )}
               title={
                 label
-                  ? `${label} (двойной клик по линии добавит точку изгиба, ПКМ — меню)`
-                  : "Показать исходные рёбра"
+                  ? `${label}${heatmapTitle} (двойной клик по линии добавит точку изгиба, ПКМ — меню)`
+                  : `Показать исходные рёбра${heatmapTitle}`
               }
             >
-              {showFullLabel ? label : `×${count}`}
+              {badgeText}
             </button>
           </div>
         </EdgeLabelRenderer>

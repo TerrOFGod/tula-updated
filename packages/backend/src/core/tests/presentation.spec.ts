@@ -2,9 +2,14 @@ import * as fs from 'fs';
 import * as path from 'path';
 import {
   buildCanvasProjection,
+  buildMacroWavePhases,
+  buildSparklinePath,
+  computeAggregatedEdgeFlow,
   computeCompactScopeLayout,
+  computeHeatmapIntensity,
   DEFAULT_DRONE_TEMPLATE,
   detectDroneStackGraph,
+  extractGroupStateBadges,
   extractImplicitConditionDependencies,
   extractSubgraphTemplate,
   generatePrefixPresentation,
@@ -20,7 +25,7 @@ import {
   SUBGRAPH_NODE_PREFIX,
   topologicalSortNodes,
 } from '@tula/shared-utils';
-import { PortDefinition } from '@tula/shared-types';
+import { PortDefinition, TickTraceMicroStep } from '@tula/shared-types';
 
 describe('Stage 1 Presentation & Prefix Grouping', () => {
   describe('topologicalSortNodes', () => {
@@ -932,6 +937,255 @@ describe('Stage 1 Presentation & Prefix Grouping', () => {
           .ports.find((p) => p.id === 'grp_custom_inv::port::out::resource::res_out')?.customLabel
       ).toBe('Трата золота');
       expect(recomputed.groups.find((g) => g.id === 'grp_manual_sink')!.ports).toHaveLength(1);
+    });
+  });
+
+  describe('buildMacroWavePhases & poolSummaries range', () => {
+    it('collapses intra-group microsteps, aggregates parallel transfers, preserves inter-group wave order and enforces maxPhases', () => {
+      const nodeToGroupId = {
+        START: 'grp_session',
+        LIMIT: 'grp_session',
+        L1_a: 'grp_l1',
+        L1_b: 'grp_l1',
+        ST_in: 'grp_station',
+        Q: 'grp_economy',
+      };
+      const edgesById = {
+        e_start_l1: { source: 'START', target: 'L1_a', isTrigger: false },
+        e_l1_internal: { source: 'L1_a', target: 'L1_b', isTrigger: false },
+        e_l1_st: { source: 'L1_b', target: 'ST_in', isTrigger: true },
+        e_l1_q: { source: 'L1_b', target: 'Q', isTrigger: false },
+      };
+
+      const trace: TickTraceMicroStep[] = [
+        {
+          stepIndex: 0,
+          transfers: [{ edgeId: 'e_start_l1', sourceId: 'START', targetId: 'L1_a', amount: 1, isTrigger: false }],
+          missedEdges: [],
+          activeNodeIds: ['START', 'L1_a'],
+        },
+        // Two consecutive intra-group steps inside grp_l1 -> should collapse into 1 phase
+        {
+          stepIndex: 1,
+          transfers: [{ edgeId: 'e_l1_internal', sourceId: 'L1_a', targetId: 'L1_b', amount: 2, isTrigger: false }],
+          missedEdges: [],
+          activeNodeIds: ['L1_a', 'L1_b'],
+        },
+        {
+          stepIndex: 2,
+          transfers: [{ edgeId: 'e_l1_internal', sourceId: 'L1_a', targetId: 'L1_b', amount: 1, isTrigger: false }],
+          missedEdges: [],
+          activeNodeIds: ['L1_a', 'L1_b'],
+        },
+        // Inter-group missed probabilistic edge + resource transfer
+        {
+          stepIndex: 3,
+          transfers: [
+            { edgeId: 'e_l1_q', sourceId: 'L1_b', targetId: 'Q', amount: 0.15, isTrigger: false },
+            { edgeId: 'e_l1_q', sourceId: 'L1_b', targetId: 'Q', amount: 0.15, isTrigger: false },
+          ],
+          missedEdges: ['e_l1_st'],
+          activeNodeIds: ['L1_b', 'Q'],
+        },
+      ];
+
+      const phases = buildMacroWavePhases(trace, { nodeToGroupId, edgesById, maxPhases: 8 });
+      expect(phases).toHaveLength(3);
+      expect(phases[0].pulses).toHaveLength(1);
+      expect(phases[0].pulses[0]).toMatchObject({
+        edgeId: 'e_start_l1',
+        sourceGroupId: 'grp_session',
+        targetGroupId: 'grp_l1',
+        amount: 1,
+      });
+      // Phase 1 collapsed the two intra-group steps of grp_l1
+      expect(phases[1].activeGroupIds).toEqual(['grp_l1']);
+      expect(phases[1].pulses).toEqual([]);
+      // Phase 2 summed parallel transfers on e_l1_q (0.3) and included missed e_l1_st
+      expect(phases[2].pulses).toHaveLength(2);
+      expect(phases[2].pulses.find((p) => p.edgeId === 'e_l1_q')?.amount).toBeCloseTo(0.3, 4);
+      expect(phases[2].pulses.find((p) => p.edgeId === 'e_l1_st')?.missed).toBe(true);
+
+      const capped = buildMacroWavePhases(trace, { nodeToGroupId, edgesById, maxPhases: 2 });
+      expect(capped).toHaveLength(2);
+    });
+
+    it('includes valid range tuples in poolSummaries of projected subgraph cards', () => {
+      const nodes: PresentationNodeLike[] = [
+        { id: 'L1_batt', type: 'poolNode', data: { struct: 'Pool', name: 'L1_batt', value: 6, range: [0, 8] }, position: { x: 0, y: 0 } },
+        { id: 'L1_work', type: 'poolNode', data: { struct: 'Pool', name: 'L1_work', value: 1 }, position: { x: 0, y: 80 } },
+      ];
+      const pres = generatePrefixPresentation(nodes, [], { mode: 'universal' });
+      expect(pres.groups.length).toBeGreaterThan(0);
+      const groupId = pres.groups[0].id;
+      const proj = buildCanvasProjection({
+        nodes,
+        edges: [],
+        presentation: pres,
+        activeTabId: 'tab_overview',
+        breadcrumbGroupIds: [],
+        presentationMode: 'implementation',
+        expandedGroupIds: {},
+        showImplicitDependencies: false,
+      });
+      const card = proj.viewNodes.find((n) => n.id === `${SUBGRAPH_NODE_PREFIX}${groupId}`);
+      expect(card).toBeDefined();
+      const summaries = card!.data.poolSummaries as Array<{ id: string; value: number; range?: [number, number] }>;
+      expect(summaries.find((s) => s.id === 'L1_batt')?.range).toEqual([0, 8]);
+      expect(summaries.find((s) => s.id === 'L1_work')?.range).toBeUndefined();
+    });
+  });
+
+  describe('Group state badges (Stage 2)', () => {
+    it('maps Drone Stack *_MODE pools (0..4) to BASE, GO, WORK, BACK, STRAND with semantic tones', () => {
+      const expected: Array<[number, string, string]> = [
+        [0, 'BASE', 'neutral'],
+        [1, 'GO', 'info'],
+        [2, 'WORK', 'success'],
+        [3, 'BACK', 'warning'],
+        [4, 'STRAND', 'danger'],
+      ];
+
+      for (const [val, label, tone] of expected) {
+        const badges = extractGroupStateBadges([
+          {
+            id: 'L1_MODE',
+            type: 'poolNode',
+            data: { struct: 'Pool', name: 'L1_MODE', value: val, range: [0, 4] },
+          },
+        ]);
+        expect(badges).toHaveLength(1);
+        expect(badges[0]).toMatchObject({
+          label,
+          tone,
+          sourcePoolId: 'L1_MODE',
+          value: val,
+        });
+      }
+    });
+
+    it('extracts enumValues, owner state, and active [0, 1] flag badges while prioritizing danger', () => {
+      const badges = extractGroupStateBadges(
+        [
+          {
+            id: 'OWNER',
+            type: 'poolNode',
+            data: { struct: 'Pool', name: 'OWNER', value: 2, range: [0, 3] },
+          },
+          {
+            id: 'L1_START',
+            type: 'poolNode',
+            data: { struct: 'Pool', name: 'L1_START', value: 1, range: [0, 1] },
+          },
+          {
+            id: 'L1_IDLE',
+            type: 'poolNode',
+            data: { struct: 'Pool', name: 'L1_IDLE', value: 0, range: [0, 1] },
+          },
+          {
+            id: 'CUSTOM_PHASE',
+            type: 'poolNode',
+            data: {
+              struct: 'Pool',
+              name: 'CUSTOM_PHASE',
+              value: 1,
+              enumValues: ['INIT', 'CHARGING', 'READY'],
+            },
+          },
+          {
+            id: 'L1_STRAND_ALARM',
+            type: 'poolNode',
+            data: { struct: 'Pool', name: 'L1_STRAND_ALARM', value: 1, range: [0, 1] },
+          },
+        ],
+        3
+      );
+
+      expect(badges).toHaveLength(3);
+      expect(badges[0]).toMatchObject({ label: 'STRAND_ALARM', tone: 'danger' });
+      expect(badges[1]).toMatchObject({ label: 'CHARGING', tone: 'success' });
+      expect(badges.some((b) => b.sourcePoolId === 'L1_IDLE')).toBe(false);
+    });
+
+    it('attaches stateBadges to collapsed subgraphNode cards even when the group has >5 pools', () => {
+      const nodes: PresentationNodeLike[] = [
+        { id: 'L1_p1', type: 'poolNode', data: { struct: 'Pool', name: 'L1_BATTERY', value: 6, range: [0, 8] }, position: { x: 0, y: 0 } },
+        { id: 'L1_p2', type: 'poolNode', data: { struct: 'Pool', name: 'L1_CHARGE', value: 0, range: [0, 200] }, position: { x: 0, y: 50 } },
+        { id: 'L1_p3', type: 'poolNode', data: { struct: 'Pool', name: 'L1_DISTANCE', value: 1, range: [0, 2] }, position: { x: 0, y: 100 } },
+        { id: 'L1_p4', type: 'poolNode', data: { struct: 'Pool', name: 'L1_S', value: 0, range: [0, 200] }, position: { x: 0, y: 150 } },
+        { id: 'L1_p5', type: 'poolNode', data: { struct: 'Pool', name: 'L1_WAIT', value: 0, range: [0, 200] }, position: { x: 0, y: 200 } },
+        { id: 'L1_p6', type: 'poolNode', data: { struct: 'Pool', name: 'L1_Y', value: 3, range: [0, 200] }, position: { x: 0, y: 250 } },
+        { id: 'L1_MODE', type: 'poolNode', data: { struct: 'Pool', name: 'L1_MODE', value: 2, range: [0, 4] }, position: { x: 0, y: 300 } },
+      ];
+      const pres = generatePrefixPresentation(nodes, [], { mode: 'universal' });
+      expect(pres.groups.length).toBeGreaterThan(0);
+      const groupId = pres.groups[0].id;
+
+      const proj = buildCanvasProjection({
+        nodes,
+        edges: [],
+        presentation: pres,
+        activeTabId: 'tab_overview',
+        breadcrumbGroupIds: [],
+        presentationMode: 'implementation',
+        expandedGroupIds: {},
+        showImplicitDependencies: false,
+      });
+
+      const card = proj.viewNodes.find((n) => n.id === `${SUBGRAPH_NODE_PREFIX}${groupId}`);
+      expect(card).toBeDefined();
+      expect((card!.data.poolSummaries as unknown[]).length).toBe(5);
+      expect(card!.data.stateBadges).toEqual([
+        expect.objectContaining({
+          label: 'WORK',
+          tone: 'success',
+          sourcePoolId: 'L1_MODE',
+          value: 2,
+        }),
+      ]);
+    });
+  });
+
+  describe('Telemetry heatmap & sparklines (Stage 3)', () => {
+    it('deduplicates edgeIds in computeAggregatedEdgeFlow and scales heatmap logarithmically', () => {
+      const flowMap = {
+        e1: { activations: 4, totalAmount: 12 },
+        e2: { activations: 2, totalAmount: 8 },
+        e_trig: { activations: 10, totalAmount: 0 },
+      };
+
+      const agg = computeAggregatedEdgeFlow(['e1', 'e1', 'e2', 'missing'], flowMap);
+      expect(agg).toEqual({ activations: 6, totalAmount: 20, score: 20 });
+
+      const trigAgg = computeAggregatedEdgeFlow(['e_trig'], flowMap);
+      expect(trigAgg).toEqual({ activations: 10, totalAmount: 0, score: 10 });
+
+      expect(computeHeatmapIntensity(0, 20)).toBe(0);
+      expect(computeHeatmapIntensity(10, 0)).toBe(0);
+      expect(computeHeatmapIntensity(20, 20)).toBeCloseTo(1, 5);
+      const mid = computeHeatmapIntensity(5, 20);
+      expect(mid).toBeGreaterThanOrEqual(0.15);
+      expect(mid).toBeLessThan(1);
+    });
+
+    it('builds sparkline SVG paths, detects trends, and respects explicit range bounds', () => {
+      expect(buildSparklinePath([5], 52, 14)).toBeNull();
+      expect(buildSparklinePath([Number.NaN, 2], 52, 14)).toBeNull();
+
+      const up = buildSparklinePath([2, 4, 8], 52, 14, [0, 8]);
+      expect(up).not.toBeNull();
+      expect(up!.trend).toBe('up');
+      expect(up!.min).toBe(2);
+      expect(up!.max).toBe(8);
+      expect(up!.linePath.startsWith('M 0,')).toBe(true);
+      expect(up!.areaPath.endsWith('L 52,14 L 0,14 Z')).toBe(true);
+
+      const down = buildSparklinePath([10, 6, 3], 52, 14);
+      expect(down?.trend).toBe('down');
+
+      const flat = buildSparklinePath([5, 5, 5], 52, 14);
+      expect(flat?.trend).toBe('flat');
+      expect(flat?.linePath).toBe('M 0,7 L 26,7 L 52,7');
     });
   });
 });

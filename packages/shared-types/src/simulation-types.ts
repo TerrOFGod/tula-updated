@@ -192,6 +192,21 @@ export interface StepResult {
   rngState?: number[];
 }
 
+export interface TickTraceTransfer {
+  edgeId: string;
+  sourceId: string;
+  targetId: string;
+  amount: number;
+  isTrigger: boolean;
+}
+
+export interface TickTraceMicroStep {
+  stepIndex: number;
+  transfers: TickTraceTransfer[];
+  missedEdges: string[];
+  activeNodeIds: string[];
+}
+
 export interface LogicalTickResult {
   microStepsExecuted: number;
   boundaryReached: boolean;
@@ -204,6 +219,12 @@ export interface LogicalTickResult {
   resolvedEdgeValues: Record<string, number>;
   rngState?: number[];
   poolSnapshot: Record<string, number>;
+  macroTrace?: TickTraceMicroStep[];
+}
+
+export interface EdgeFlowStat {
+  activations: number;
+  totalAmount: number;
 }
 
 export interface RunTicksResult {
@@ -217,6 +238,7 @@ export interface RunTicksResult {
   pendingTasks: PendingTransferTask[];
   resolvedEdgeValues: Record<string, number>;
   rngState?: number[];
+  edgeFlowStats?: Record<string, EdgeFlowStat>;
 }
 
 export interface BatchPoolStats {

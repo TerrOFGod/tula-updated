@@ -142,6 +142,7 @@ export class SimulationGateway implements OnGatewayConnection, OnGatewayDisconne
       rng?: RngConfig;
       boundary?: TickBoundaryConfig;
       targetTickValue?: number;
+      recordFlowStats?: boolean;
     },
     @ConnectedSocket() client: Socket,
   ) {
@@ -155,6 +156,7 @@ export class SimulationGateway implements OnGatewayConnection, OnGatewayDisconne
         rng: data.rng,
         boundary: data.boundary,
         targetTickValue: data.targetTickValue,
+        recordFlowStats: data.recordFlowStats ?? true,
       });
       client.emit('sessionResult', result);
     } catch (err: unknown) {

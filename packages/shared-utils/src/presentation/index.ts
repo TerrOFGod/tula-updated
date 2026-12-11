@@ -6,3 +6,6 @@ export * from './compact-layout';
 export * from './canvas-projection';
 export * from './subgraph-template';
 export * from './port-operations';
+export * from './macro-wave';
+export * from './group-state-badges';
+export * from './telemetry';

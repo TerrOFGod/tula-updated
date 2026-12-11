@@ -1,7 +1,7 @@
 "use client";
 
 import { Panel } from "@xyflow/react";
-import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDown,
   ArrowRight,
@@ -36,6 +36,9 @@ import {
   TooltipTrigger,
 } from "@/shared/ui/tooltip";
 import { useLocale } from "@/shared/i18n/locale-context";
+import { inferDefaultTickBoundary, resolveTickPoolId } from "@tula/simulation-engine";
+import { SimNode } from "@tula/shared-types";
+import { SUBGRAPH_NODE_PREFIX } from "@tula/shared-utils";
 
 type StepMode = "tick" | "component" | "micro" | "session";
 type OpenMenu = "view" | "step" | "settings" | null;
@@ -85,11 +88,125 @@ export const UnifiedCanvasHud = memo(function UnifiedCanvasHud({
   const logicalTickCount = useStore((state) => state.logicalTickCount);
   const sessionTargetTicks = useStore((state) => state.sessionTargetTicks);
   const setSessionTargetTicks = useStore((state) => state.setSessionTargetTicks);
+  const animationSpeed = useStore((state) => state.animationSpeed);
+  const setAnimationSpeed = useStore((state) => state.setAnimationSpeed);
+  const showFlowHeatmap = useStore((state) => state.showFlowHeatmap);
+  const setShowFlowHeatmap = useStore((state) => state.setShowFlowHeatmap);
   const useSeed = useStore((state) => state.useSeed);
   const setUseSeed = useStore((state) => state.setUseSeed);
   const rngSeed = useStore((state) => state.rngSeed);
   const setRngSeed = useStore((state) => state.setRngSeed);
   const generateNewSeed = useStore((state) => state.generateNewSeed);
+  const nodes = useStore((state) => state.nodes);
+  const presentation = useStore((state) => state.presentation);
+  const setTickBoundary = useStore((state) => state.setTickBoundary);
+
+  const {
+    simNodes,
+    poolOptions,
+    nodeOptions,
+    autoBoundary,
+    activeTickPoolId,
+    activeTickPoolLabel,
+    schemeTickValue,
+  } = useMemo(() => {
+    const canonical = nodes.filter(
+      (n) =>
+        !n.data?.isHiddenInstance &&
+        n.type !== "subgraphNode" &&
+        !n.id.startsWith(SUBGRAPH_NODE_PREFIX)
+    );
+    const mapped: SimNode[] = canonical.map((n) => {
+      const rawStruct = n.data?.struct;
+      const normType =
+        typeof rawStruct === "string" && rawStruct.trim()
+          ? rawStruct.toLowerCase()
+          : String(n.type ?? "").toLowerCase().replace(/node$/, "");
+      return {
+        id: n.id,
+        type: normType,
+        data: (n.data ?? {}) as Record<string, unknown>,
+      };
+    });
+
+    const formatNodeLabel = (n: SimNode) => {
+      const rawName = typeof n.data?.name === "string" ? n.data.name.trim() : "";
+      const rawLabel = typeof n.data?.label === "string" ? n.data.label.trim() : "";
+      return rawName || (rawLabel && rawLabel !== n.id ? `${rawLabel} (${n.id})` : n.id);
+    };
+
+    const pools = mapped
+      .filter((n) => n.type === "pool")
+      .map((n) => ({ id: n.id, label: formatNodeLabel(n) }))
+      .sort((a, b) => a.label.localeCompare(b.label));
+
+    const allNodes = mapped
+      .map((n) => ({ id: n.id, label: `${formatNodeLabel(n)} [${n.type}]` }))
+      .sort((a, b) => a.label.localeCompare(b.label));
+
+    const autoBnd = inferDefaultTickBoundary(mapped);
+    const effBnd = presentation?.tickBoundary ?? autoBnd;
+    const poolId =
+      effBnd.mode === "pool_increment" ? resolveTickPoolId(mapped, effBnd) : undefined;
+    const poolNode = poolId ? mapped.find((n) => n.id === poolId) : undefined;
+    const poolVal = poolNode
+      ? Number(poolNode.data?.value ?? poolNode.data?.initialValue ?? 0)
+      : undefined;
+
+    return {
+      simNodes: mapped,
+      poolOptions: pools,
+      nodeOptions: allNodes,
+      autoBoundary: autoBnd,
+      activeTickPoolId: poolId,
+      activeTickPoolLabel: poolNode ? formatNodeLabel(poolNode) : undefined,
+      schemeTickValue: Number.isFinite(poolVal) ? poolVal : undefined,
+    };
+  }, [nodes, presentation?.tickBoundary]);
+
+  const customBoundary = presentation?.tickBoundary;
+  const boundaryModeValue: "auto" | "pool_increment" | "node_complete" = !customBoundary
+    ? "auto"
+    : customBoundary.mode === "pool_increment"
+      ? "pool_increment"
+      : "node_complete";
+
+  const handleBoundaryModeChange = (nextMode: "auto" | "pool_increment" | "node_complete") => {
+    if (nextMode === "auto") {
+      setTickBoundary(undefined);
+      return;
+    }
+    if (nextMode === "pool_increment") {
+      const defaultPoolId =
+        activeTickPoolId ||
+        autoBoundary.tickPoolId ||
+        poolOptions[0]?.id ||
+        "";
+      if (!defaultPoolId) return;
+      setTickBoundary({
+        mode: "pool_increment",
+        tickPoolId: defaultPoolId,
+        maxMicroStepsPerTick: customBoundary?.maxMicroStepsPerTick ?? 500,
+      });
+      return;
+    }
+    const defaultMarkerId =
+      customBoundary?.markerNodeId ||
+      autoBoundary.markerNodeId ||
+      nodeOptions[0]?.id ||
+      "";
+    const matchedNode = simNodes.find((n) => n.id === defaultMarkerId);
+    const markerName =
+      typeof matchedNode?.data?.name === "string" && matchedNode.data.name.trim()
+        ? matchedNode.data.name.trim()
+        : defaultMarkerId;
+    setTickBoundary({
+      mode: "node_complete",
+      markerNodeId: defaultMarkerId || undefined,
+      markerNodeName: markerName || undefined,
+      maxMicroStepsPerTick: customBoundary?.maxMicroStepsPerTick ?? 500,
+    });
+  };
 
   const [stepMode, setStepMode] = useState<StepMode>("tick");
   const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
@@ -155,7 +272,7 @@ export const UnifiedCanvasHud = memo(function UnifiedCanvasHud({
       } else if (e.code === "Space") {
         e.preventDefault();
         if (isRunning) stop();
-        else start();
+        else start(stepMode);
       } else if (e.key === "n" || e.key === "N") {
         executeStepAction();
       } else if (e.key === "r" || e.key === "R") {
@@ -165,7 +282,7 @@ export const UnifiedCanvasHud = memo(function UnifiedCanvasHud({
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [setCanvasMode, isRunning, isAnimating, start, stop, executeStepAction, reset]);
+  }, [setCanvasMode, isRunning, isAnimating, stepMode, start, stop, executeStepAction, reset]);
 
   const stepOptions: Array<{
     id: StepMode;
@@ -419,7 +536,7 @@ export const UnifiedCanvasHud = memo(function UnifiedCanvasHud({
                 type="button"
                 variant="ghost"
                 size="icon"
-                onClick={() => (isRunning ? stop() : start())}
+                onClick={() => (isRunning ? stop() : start(stepMode))}
                 className={cn(
                   "h-7 w-7 rounded-full cursor-pointer transition-colors",
                   isRunning
@@ -435,7 +552,11 @@ export const UnifiedCanvasHud = memo(function UnifiedCanvasHud({
               </Button>
             </TooltipTrigger>
             <TooltipContent side="top" className="text-xs">
-              <span>{isRunning ? t("stopSimulation") : t("startContinuous")} (Space)</span>
+              <span>
+                {isRunning
+                  ? `${t("stopSimulation")} (Space)`
+                  : `${t("startContinuous")}: ${activeStepOption.shortLabel} (Space)`}
+              </span>
             </TooltipContent>
           </Tooltip>
 
@@ -548,18 +669,34 @@ export const UnifiedCanvasHud = memo(function UnifiedCanvasHud({
                   />
                 </span>
                 <span className="text-indigo-700 font-semibold font-mono">
-                  Tick {logicalTickCount}
+                  Tick {schemeTickValue ?? logicalTickCount}
                 </span>
               </div>
             </TooltipTrigger>
             <TooltipContent side="top" className="text-xs">
               <span>
-                Step: {microStepCount} · Tick: {logicalTickCount}
+                Step: {microStepCount} · Tick: {schemeTickValue ?? logicalTickCount}
+                {activeTickPoolLabel ? ` (${activeTickPoolLabel})` : ""}
               </span>
             </TooltipContent>
           </Tooltip>
 
-          {/* Active Setting Badges (visible only when Seed or Debug enabled) */}
+          {/* Active Setting Badges (visible only when Speed != 1x, Seed, or Debug enabled) */}
+          {animationSpeed !== "1x" && (
+            <button
+              type="button"
+              onClick={() => setOpenMenu(openMenu === "settings" ? null : "settings")}
+              title={isRu ? "Скорость анимации (нажмите для изменения)" : "Animation speed"}
+              className={cn(
+                "inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-mono font-semibold cursor-pointer transition-colors",
+                animationSpeed === "2x"
+                  ? "bg-sky-50 border-sky-200 text-sky-700 hover:bg-sky-100"
+                  : "bg-slate-100 border-slate-200 text-slate-600 hover:bg-slate-200"
+              )}
+            >
+              {animationSpeed === "2x" ? "2×" : isRu ? "Без аним." : "Off"}
+            </button>
+          )}
           {useSeed && (
             <button
               type="button"
@@ -609,13 +746,138 @@ export const UnifiedCanvasHud = memo(function UnifiedCanvasHud({
             </Tooltip>
 
             {openMenu === "settings" && (
-              <div className="absolute bottom-full right-0 mb-2.5 z-50 w-64 rounded-xl border border-slate-200 bg-white/95 p-3 shadow-xl backdrop-blur-md space-y-3 text-xs">
+              <div className="absolute bottom-full right-0 mb-2.5 z-50 w-72 rounded-xl border border-slate-200 bg-white/95 p-3 shadow-xl backdrop-blur-md space-y-3 text-xs">
                 <div className="text-[11px] font-semibold text-slate-800">
                   {isRu ? "Параметры симуляции" : "Simulation Settings"}
                 </div>
 
+                {/* Custom Tick Boundary */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <Label
+                      htmlFor="tick-boundary-mode"
+                      className="text-xs text-slate-600"
+                    >
+                      {isRu ? "Граница такта" : "Tick boundary"}
+                    </Label>
+                    <select
+                      id="tick-boundary-mode"
+                      value={boundaryModeValue}
+                      onChange={(e) =>
+                        handleBoundaryModeChange(
+                          e.target.value as "auto" | "pool_increment" | "node_complete"
+                        )
+                      }
+                      className="h-7 max-w-[145px] rounded-md border border-slate-200 bg-white px-2 text-xs text-slate-700 focus:outline-none focus:border-indigo-500"
+                    >
+                      <option value="auto">
+                        {isRu ? "Авто (по схеме)" : "Auto (from graph)"}
+                      </option>
+                      <option value="pool_increment" disabled={poolOptions.length === 0}>
+                        {isRu ? "Пул-счётчик (+1)" : "Pool counter (+1)"}
+                      </option>
+                      <option value="node_complete" disabled={nodeOptions.length === 0}>
+                        {isRu ? "Завершение узла" : "Node completion"}
+                      </option>
+                    </select>
+                  </div>
+
+                  {boundaryModeValue === "auto" && (
+                    <div className="text-[11px] text-slate-500">
+                      {autoBoundary.mode === "pool_increment" && autoBoundary.tickPoolId
+                        ? isRu
+                          ? `Авто: пул ${activeTickPoolLabel ?? autoBoundary.tickPoolId}`
+                          : `Auto: pool ${activeTickPoolLabel ?? autoBoundary.tickPoolId}`
+                        : autoBoundary.markerNodeId
+                          ? isRu
+                            ? `Авто: узел ${autoBoundary.markerNodeName ?? autoBoundary.markerNodeId}`
+                            : `Auto: node ${autoBoundary.markerNodeName ?? autoBoundary.markerNodeId}`
+                          : isRu
+                            ? "Авто: завершение волны микрошагов"
+                            : "Auto: wave completion"}
+                    </div>
+                  )}
+
+                  {boundaryModeValue === "pool_increment" && poolOptions.length > 0 && (
+                    <select
+                      aria-label={isRu ? "Пул такта" : "Tick pool"}
+                      value={activeTickPoolId ?? customBoundary?.tickPoolId ?? poolOptions[0].id}
+                      onChange={(e) =>
+                        setTickBoundary({
+                          mode: "pool_increment",
+                          tickPoolId: e.target.value,
+                          maxMicroStepsPerTick: customBoundary?.maxMicroStepsPerTick ?? 500,
+                        })
+                      }
+                      className="w-full h-7 rounded-md border border-slate-200 bg-white px-2 text-xs text-slate-700 focus:outline-none focus:border-indigo-500"
+                    >
+                      {poolOptions.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.label}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+
+                  {boundaryModeValue === "node_complete" && nodeOptions.length > 0 && (
+                    <select
+                      aria-label={isRu ? "Маркерный узел" : "Marker node"}
+                      value={customBoundary?.markerNodeId ?? nodeOptions[0].id}
+                      onChange={(e) => {
+                        const targetId = e.target.value;
+                        const matched = simNodes.find((n) => n.id === targetId);
+                        const markerName =
+                          typeof matched?.data?.name === "string" && matched.data.name.trim()
+                            ? matched.data.name.trim()
+                            : targetId;
+                        setTickBoundary({
+                          mode: "node_complete",
+                          markerNodeId: targetId,
+                          markerNodeName: markerName,
+                          maxMicroStepsPerTick: customBoundary?.maxMicroStepsPerTick ?? 500,
+                        });
+                      }}
+                      className="w-full h-7 rounded-md border border-slate-200 bg-white px-2 text-xs text-slate-700 focus:outline-none focus:border-indigo-500"
+                    >
+                      {nodeOptions.map((n) => (
+                        <option key={n.id} value={n.id}>
+                          {n.label}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+
+                {/* Animation Speed */}
+                <div className="border-t border-slate-100 pt-2.5 flex items-center justify-between gap-2">
+                  <Label className="text-xs text-slate-600">
+                    {isRu ? "Скорость анимации" : "Animation speed"}
+                  </Label>
+                  <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5">
+                    {(["1x", "2x", "off"] as const).map((spd) => {
+                      const active = animationSpeed === spd;
+                      const label = spd === "off" ? (isRu ? "Выкл" : "Off") : spd;
+                      return (
+                        <button
+                          key={spd}
+                          type="button"
+                          onClick={() => setAnimationSpeed(spd)}
+                          className={cn(
+                            "rounded-md px-2 py-0.5 text-[11px] font-medium cursor-pointer transition-colors",
+                            active
+                              ? "bg-white text-indigo-700 shadow-xs"
+                              : "text-slate-600 hover:text-slate-900"
+                          )}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
                 {/* Session Target Ticks */}
-                <div className="flex items-center justify-between gap-2">
+                <div className="border-t border-slate-100 pt-2.5 flex items-center justify-between gap-2">
                   <Label className="text-xs text-slate-600">
                     {isRu ? "Тактов в сессии" : "Session ticks"}
                   </Label>
@@ -682,6 +944,21 @@ export const UnifiedCanvasHud = memo(function UnifiedCanvasHud({
                       </Button>
                     </div>
                   )}
+                </div>
+
+                {/* Flow Heatmap */}
+                <div className="border-t border-slate-100 pt-2.5 flex items-center justify-between gap-2">
+                  <Label
+                    htmlFor="flow-heatmap-toggle"
+                    className="text-xs font-medium text-slate-700 cursor-pointer"
+                  >
+                    {isRu ? "Тепловая карта потоков" : "Flow heatmap"}
+                  </Label>
+                  <Switch
+                    id="flow-heatmap-toggle"
+                    checked={showFlowHeatmap}
+                    onCheckedChange={setShowFlowHeatmap}
+                  />
                 </div>
 
                 {/* Debug Mode */}

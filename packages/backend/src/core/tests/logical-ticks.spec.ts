@@ -3,6 +3,7 @@ import {
   collectPoolSnapshot,
   createSeededRng,
   inferDefaultTickBoundary,
+  runTicksFast,
   SimEdge,
   SimNode,
 } from '@tula/simulation-engine';
@@ -75,17 +76,17 @@ describe('Stage 2 Logical Ticks & Seeded PRNG', () => {
   });
 
   describe('inferDefaultTickBoundary', () => {
-    it('detects FINISH node_complete and TICK pool_increment', () => {
+    it('prefers TICK pool_increment over FINISH, and falls back to FINISH node_complete when TICK is absent', () => {
       const { nodes } = buildCyclicStochasticDroneGraph();
       const inferred = inferDefaultTickBoundary(nodes);
-      expect(inferred.mode).toBe('node_complete');
-      expect(inferred.markerNodeId).toBe('FINISH');
+      expect(inferred.mode).toBe('pool_increment');
       expect(inferred.tickPoolId).toBe('TICK');
+      expect(inferred.markerNodeId).toBe('FINISH');
 
-      const withoutFinish = nodes.filter((n) => n.id !== 'FINISH');
-      const inferredPool = inferDefaultTickBoundary(withoutFinish);
-      expect(inferredPool.mode).toBe('pool_increment');
-      expect(inferredPool.tickPoolId).toBe('TICK');
+      const withoutTick = nodes.filter((n) => n.id !== 'TICK');
+      const inferredNodeComplete = inferDefaultTickBoundary(withoutTick);
+      expect(inferredNodeComplete.mode).toBe('node_complete');
+      expect(inferredNodeComplete.markerNodeId).toBe('FINISH');
     });
   });
 
@@ -95,13 +96,14 @@ describe('Stage 2 Logical Ticks & Seeded PRNG', () => {
       const targetTicks = 12;
       const initialRng: RngConfig = { useSeed: true, seed: 2026 };
 
-      // Run A: manual micro-step loop recording snapshots whenever FINISH executes
+      // Run A: manual micro-step loop recording snapshots whenever TICK increments
       let microNodes = nodes;
       let microPending: any[] = [];
       let microRng: RngConfig = { ...initialRng };
       const microTickSnapshots: Array<{ tick: number; Q: number; rngState?: number[] }> = [];
 
       let guard = 0;
+      let prevTick = collectPoolSnapshot(microNodes).TICK ?? 0;
       while (microTickSnapshots.length < targetTicks && guard < 1000) {
         guard++;
         const stepRes = service.step(microNodes, edges, 'micro', 1, microPending, [], microRng);
@@ -109,14 +111,9 @@ describe('Stage 2 Logical Ticks & Seeded PRNG', () => {
         microPending = stepRes.pendingTasks ?? [];
         microRng = { ...microRng, state: stepRes.rngState };
 
-        const touchedFinish = stepRes.trees.some(
-          (t) =>
-            t.sourceId === 'FINISH' ||
-            t.targetId === 'FINISH' ||
-            t.children?.some((c) => c.sourceId === 'FINISH' || c.targetId === 'FINISH')
-        );
-        if (touchedFinish) {
-          const snap = collectPoolSnapshot(microNodes);
+        const snap = collectPoolSnapshot(microNodes);
+        if ((snap.TICK ?? 0) > prevTick) {
+          prevTick = snap.TICK;
           microTickSnapshots.push({
             tick: snap.TICK,
             Q: snap.Q,
@@ -165,10 +162,73 @@ describe('Stage 2 Logical Ticks & Seeded PRNG', () => {
       expect(logicalTickSnapshots).toEqual(microTickSnapshots);
 
       for (let i = 0; i < targetTicks; i++) {
+        expect(sessionRes.data[i + 1].TICK).toBe(i + 1);
         expect(sessionRes.data[i + 1].TICK).toBe(microTickSnapshots[i].tick);
         expect(sessionRes.data[i + 1].Q).toBe(microTickSnapshots[i].Q);
       }
       expect(sessionRes.rngState).toEqual(microTickSnapshots[targetTicks - 1].rngState);
+    });
+
+    it('advances converter FINISH + TICK + START as 1 full tick per click (both pool_increment and node_complete)', () => {
+      const nodes: SimNode[] = [
+        { id: 'START', type: 'pool', data: { struct: 'pool', name: 'START', initialValue: 1, value: 1 } },
+        { id: 'LIMIT', type: 'trigger', data: { struct: 'trigger', name: 'LIMIT' } },
+        { id: 'WORK', type: 'pool', data: { struct: 'pool', name: 'WORK', initialValue: 0, value: 0 } },
+        { id: 'FINISH', type: 'converter', data: { struct: 'converter', name: 'FINISH' } },
+        { id: 'TICK', type: 'pool', data: { struct: 'pool', name: 'TICK', initialValue: 0, value: 0 } },
+      ];
+      const edges: SimEdge[] = [
+        { id: 'e1', source: 'START', target: 'LIMIT', data: { edgeBlock: 'resource', value: 1 } },
+        { id: 'e2', source: 'LIMIT', target: 'WORK', data: { edgeBlock: 'resource', value: 1 } },
+        { id: 'e3', source: 'WORK', target: 'FINISH', data: { edgeBlock: 'trigger' } },
+        { id: 'e4', source: 'FINISH', target: 'TICK', data: { edgeBlock: 'resource', value: 1 } },
+        { id: 'e5', source: 'FINISH', target: 'START', data: { edgeBlock: 'resource', value: 1 } },
+      ];
+
+      // 1) Default (pool_increment on TICK): 1 call = 1 full TICK
+      let curNodes = nodes;
+      let curPending: any[] = [];
+      for (let t = 1; t <= 3; t++) {
+        const res = service.stepUntilBoundary({ nodes: curNodes, edges, pendingTasks: curPending });
+        expect(res.boundaryReached).toBe(true);
+        expect(res.boundaryReason).toBe('pool_increment');
+        expect(res.poolSnapshot.TICK).toBe(t);
+        expect(res.poolSnapshot.START).toBe(1);
+        curNodes = applyStatePatchesToSimNodes(curNodes, res.statePatches);
+        curPending = res.pendingTasks;
+      }
+
+      // 2) Explicit node_complete on FINISH: must also complete FINISH->TICK & FINISH->START in 1 call
+      curNodes = nodes;
+      curPending = [];
+      for (let t = 1; t <= 3; t++) {
+        const res = service.stepUntilBoundary({
+          nodes: curNodes,
+          edges,
+          pendingTasks: curPending,
+          boundary: { mode: 'node_complete', markerNodeId: 'FINISH', maxMicroStepsPerTick: 100 },
+        });
+        expect(res.boundaryReached).toBe(true);
+        expect(res.boundaryReason).toBe('node_complete');
+        expect(res.poolSnapshot.TICK).toBe(t);
+        expect(res.poolSnapshot.START).toBe(1);
+        expect(res.pendingTasks.some((p) => p.sourceId === 'FINISH')).toBe(false);
+        curNodes = applyStatePatchesToSimNodes(curNodes, res.statePatches);
+        curPending = res.pendingTasks;
+      }
+
+      // 3) Custom pool name via tickPoolId
+      const customNodes = nodes.map((n) =>
+        n.id === 'TICK' ? { ...n, id: 'p_round', data: { ...n.data, name: 'CUSTOM_ROUND' } } : n
+      );
+      const customEdges = edges.map((e) => (e.target === 'TICK' ? { ...e, target: 'p_round' } : e));
+      const customRes = service.stepUntilBoundary({
+        nodes: customNodes,
+        edges: customEdges,
+        boundary: { mode: 'pool_increment', tickPoolId: 'CUSTOM_ROUND', maxMicroStepsPerTick: 100 },
+      });
+      expect(customRes.boundaryReached).toBe(true);
+      expect(customRes.poolSnapshot.CUSTOM_ROUND).toBe(1);
     });
   });
 
@@ -221,6 +281,75 @@ describe('Stage 2 Logical Ticks & Seeded PRNG', () => {
       expect(res.limitExceeded).toBe(true);
       expect(res.boundaryReason).toBe('limit_exceeded');
       expect(res.microStepsExecuted).toBe(7);
+    });
+  });
+
+  describe('Stage 1 Macro-Wave Trace emission', () => {
+    it('emits macroTrace with transfers, activeNodeIds, and probabilistic missedEdges', () => {
+      const { nodes, edges } = buildCyclicStochasticDroneGraph();
+      const res = service.stepUntilBoundary({
+        nodes,
+        edges,
+        rng: { useSeed: true, seed: 2026 },
+      });
+
+      expect(res.boundaryReached).toBe(true);
+      expect(Array.isArray(res.macroTrace)).toBe(true);
+      expect(res.macroTrace!.length).toBeGreaterThan(0);
+
+      const allTransfers = res.macroTrace!.flatMap((s) => s.transfers);
+      expect(allTransfers.some((t) => t.edgeId === 'e_start_p0')).toBe(true);
+      expect(allTransfers.some((t) => t.edgeId === 'e_finish_tick')).toBe(true);
+      expect(res.macroTrace!.every((s) => s.activeNodeIds.length > 0)).toBe(true);
+
+      // Verify probabilistic missedEdges are recorded across ticks when a probabilistic gate fails
+      let sawMissed = false;
+      let curNodes = nodes;
+      let curPending: any[] = [];
+      let curRng: RngConfig = { useSeed: true, seed: 7 };
+      for (let t = 0; t < 10; t++) {
+        const tickRes = service.stepUntilBoundary({
+          nodes: curNodes,
+          edges,
+          pendingTasks: curPending,
+          rng: curRng,
+        });
+        if (tickRes.macroTrace?.some((s) => s.missedEdges.length > 0)) {
+          sawMissed = true;
+          break;
+        }
+        curNodes = applyStatePatchesToSimNodes(curNodes, tickRes.statePatches);
+        curPending = tickRes.pendingTasks;
+        curRng = { ...curRng, state: tickRes.rngState };
+      }
+      expect(sawMissed).toBe(true);
+    });
+  });
+
+  describe('Stage 3 edgeFlowStats opt-in telemetry', () => {
+    it('populates edgeFlowStats when recordFlowStats is true and omits it by default', () => {
+      const { nodes, edges } = buildCyclicStochasticDroneGraph();
+
+      const defaultRes = runTicksFast({
+        nodes,
+        edges,
+        ticks: 5,
+        rng: { useSeed: true, seed: 2026 },
+      });
+      expect(defaultRes.edgeFlowStats).toBeUndefined();
+
+      const flowRes = runTicksFast({
+        nodes,
+        edges,
+        ticks: 5,
+        rng: { useSeed: true, seed: 2026 },
+        recordFlowStats: true,
+      });
+      expect(flowRes.edgeFlowStats).toBeDefined();
+      expect(flowRes.edgeFlowStats!.e_start_p0).toBeDefined();
+      expect(flowRes.edgeFlowStats!.e_start_p0.activations).toBeGreaterThanOrEqual(5);
+      expect(flowRes.edgeFlowStats!.e_start_p0.totalAmount).toBeGreaterThanOrEqual(5);
+      expect(flowRes.edgeFlowStats!.e_finish_tick?.activations).toBeGreaterThanOrEqual(5);
     });
   });
 });

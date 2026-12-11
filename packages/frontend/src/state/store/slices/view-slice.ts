@@ -12,6 +12,7 @@ import {
   ScopedEdgeWaypointConfig,
   SubgraphGroup,
   SubgraphTemplate,
+  TickBoundaryConfig,
 } from "@tula/shared-types";
 import {
   DEFAULT_DRONE_TEMPLATE,
@@ -42,6 +43,7 @@ export interface ViewSlice {
   hoveredPin: { nodeId: string; handleId: string } | null;
 
   setPresentation: (presentation: GraphPresentation | null) => void;
+  setTickBoundary: (boundary: TickBoundaryConfig | undefined) => void;
   setSubgraphTemplates: (templates: SubgraphTemplate[]) => void;
   applyPrefixGrouping: (
     rulesOrOptions?:
@@ -228,6 +230,38 @@ export const createViewSlice: StateCreator<ViewSlice> = (set, get) => ({
     }),
 
   setSubgraphTemplates: (templates) => set({ subgraphTemplates: templates }),
+
+  setTickBoundary: (boundary) =>
+    set((state) => {
+      if (!state.presentation) {
+        if (!boundary) return {};
+        return {
+          presentation: {
+            version: 1,
+            groups: [],
+            views: [
+              {
+                id: "tab_full",
+                title: "Полный граф",
+                isFullGraph: true,
+                isSystem: true,
+                pinned: true,
+                ephemeral: false,
+              },
+            ],
+            prefixRules: [],
+            nodeRoles: {},
+            tickBoundary: boundary,
+          },
+        };
+      }
+      return {
+        presentation: {
+          ...state.presentation,
+          tickBoundary: boundary,
+        },
+      };
+    }),
 
   applyPrefixGrouping: (rulesOrOptions) => {
     const state = get() as StoreWithGraph;

@@ -9,6 +9,20 @@ import {
 } from "@xyflow/react";
 import { recalculateEdgesOptimalHandles } from "../helpers";
 import { syncPoolData } from "@/entities/node/lib/node-sync";
+import { EdgeFlowStat } from "@tula/shared-types";
+
+export type AnimationSpeed = "1x" | "2x" | "off";
+
+function computeMaxEdgeFlowScore(map: Record<string, EdgeFlowStat>): number {
+  let max = 0;
+  for (const key in map) {
+    const stat = map[key];
+    if (!stat) continue;
+    const score = stat.totalAmount > 0 ? stat.totalAmount : stat.activations;
+    if (score > max) max = score;
+  }
+  return max;
+}
 
 export interface NodeSlice {
   nodes: Node[];
@@ -41,6 +55,18 @@ export interface NodeSlice {
   setLogicalTickCount: (val: number | ((prev: number) => number)) => void;
   sessionTargetTicks: number;
   setSessionTargetTicks: (val: number) => void;
+  animationSpeed: AnimationSpeed;
+  setAnimationSpeed: (speed: AnimationSpeed) => void;
+  edgeFlowHeatmap: Record<string, EdgeFlowStat>;
+  edgeFlowMaxScore: number;
+  showFlowHeatmap: boolean;
+  poolHistory: Record<string, number[]>;
+  setShowFlowHeatmap: (val: boolean) => void;
+  setEdgeFlowHeatmap: (stats: Record<string, EdgeFlowStat>) => void;
+  mergeEdgeFlowHeatmap: (delta: Record<string, EdgeFlowStat>) => void;
+  appendPoolHistorySnapshot: (snapshot: Record<string, number>, maxPoints?: number) => void;
+  appendPoolHistoryBatch: (snapshots: Array<Record<string, number>>, maxPoints?: number) => void;
+  clearTelemetry: () => void;
   useSeed: boolean;
   setUseSeed: (val: boolean) => void;
   rngSeed: number;
@@ -62,6 +88,11 @@ export const createNodeSlice: StateCreator<NodeSlice> = (set, get, api) => ({
   microStepCount: 0,
   logicalTickCount: 0,
   sessionTargetTicks: 10,
+  animationSpeed: "1x",
+  edgeFlowHeatmap: {},
+  edgeFlowMaxScore: 0,
+  showFlowHeatmap: true,
+  poolHistory: {},
   useSeed: false,
   rngSeed: 42,
   rngState: undefined,
@@ -71,6 +102,72 @@ export const createNodeSlice: StateCreator<NodeSlice> = (set, get, api) => ({
   setMicroStepCount: (val) => set((state) => ({ microStepCount: typeof val === 'function' ? val(state.microStepCount) : val })),
   setLogicalTickCount: (val) => set((state) => ({ logicalTickCount: typeof val === 'function' ? val(state.logicalTickCount) : val })),
   setSessionTargetTicks: (val) => set({ sessionTargetTicks: Math.max(1, Math.floor(val || 1)) }),
+  setAnimationSpeed: (animationSpeed) => set({ animationSpeed }),
+  setShowFlowHeatmap: (showFlowHeatmap) => set({ showFlowHeatmap }),
+  setEdgeFlowHeatmap: (stats) =>
+    set({
+      edgeFlowHeatmap: stats,
+      edgeFlowMaxScore: computeMaxEdgeFlowScore(stats),
+    }),
+  mergeEdgeFlowHeatmap: (delta) =>
+    set((state) => {
+      const next: Record<string, EdgeFlowStat> = { ...state.edgeFlowHeatmap };
+      for (const edgeId in delta) {
+        const d = delta[edgeId];
+        if (!d) continue;
+        const prev = next[edgeId];
+        if (prev) {
+          next[edgeId] = {
+            activations: prev.activations + d.activations,
+            totalAmount: prev.totalAmount + d.totalAmount,
+          };
+        } else {
+          next[edgeId] = { activations: d.activations, totalAmount: d.totalAmount };
+        }
+      }
+      return {
+        edgeFlowHeatmap: next,
+        edgeFlowMaxScore: computeMaxEdgeFlowScore(next),
+      };
+    }),
+  appendPoolHistorySnapshot: (snapshot, maxPoints = 32) =>
+    set((state) => {
+      const next: Record<string, number[]> = { ...state.poolHistory };
+      for (const nodeId in snapshot) {
+        const val = snapshot[nodeId];
+        if (typeof val !== "number" || !Number.isFinite(val)) continue;
+        const prev = next[nodeId];
+        const updated = prev ? [...prev, val] : [val];
+        next[nodeId] = updated.length > maxPoints ? updated.slice(updated.length - maxPoints) : updated;
+      }
+      return { poolHistory: next };
+    }),
+  appendPoolHistoryBatch: (snapshots, maxPoints = 32) =>
+    set((state) => {
+      if (!snapshots || snapshots.length === 0) return {};
+      const next: Record<string, number[]> = { ...state.poolHistory };
+      for (let i = 0; i < snapshots.length; i++) {
+        const snap = snapshots[i];
+        for (const nodeId in snap) {
+          const val = snap[nodeId];
+          if (typeof val !== "number" || !Number.isFinite(val)) continue;
+          const arr = next[nodeId] ? [...next[nodeId], val] : [val];
+          next[nodeId] = arr;
+        }
+      }
+      for (const nodeId in next) {
+        if (next[nodeId].length > maxPoints) {
+          next[nodeId] = next[nodeId].slice(next[nodeId].length - maxPoints);
+        }
+      }
+      return { poolHistory: next };
+    }),
+  clearTelemetry: () =>
+    set({
+      edgeFlowHeatmap: {},
+      edgeFlowMaxScore: 0,
+      poolHistory: {},
+    }),
   setUseSeed: (val) => set({ useSeed: val, rngState: undefined }),
   setRngSeed: (seed) => set({ rngSeed: Math.trunc(seed) || 1, rngState: undefined }),
   setRngState: (rngState) => set({ rngState }),

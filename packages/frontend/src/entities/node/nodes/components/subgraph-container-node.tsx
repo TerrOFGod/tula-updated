@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Handle, Position, useUpdateNodeInternals } from "@xyflow/react";
 import {
   AlertTriangle,
@@ -14,15 +14,22 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { EdgeChannelKind, GroupDiagnosticSummary, PortDefinition, SubgraphInstanceMeta } from "@tula/shared-types";
-import { sortBlueprintPorts } from "@tula/shared-utils";
+import { buildSparklinePath, GroupStateBadge, GroupStateBadgeTone, sortBlueprintPorts } from "@tula/shared-utils";
 import { AnyNode } from "../model/node.types";
 import { useStore } from "@/state/store/store";
 import { cn } from "@/shared/utils";
+import { groupAnimationBus } from "@/features/edges/edge-animation-bus";
 
 interface PoolSummary {
   id: string;
   name: string;
   value: number;
+  range?: [number, number];
+}
+
+function formatDelta(delta: number): string {
+  const rounded = Math.round(delta * 100) / 100;
+  return rounded > 0 ? `+${rounded}` : `${rounded}`;
 }
 
 const PIN_COLOR: Record<EdgeChannelKind, string> = {
@@ -31,6 +38,14 @@ const PIN_COLOR: Record<EdgeChannelKind, string> = {
   probabilistic: "#d97706",
   modifier: "#7c3aed",
   implicit_condition: "#9333ea",
+};
+
+const BADGE_TONE_STYLE: Record<GroupStateBadgeTone, { pill: string; dot: string }> = {
+  neutral: { pill: "bg-slate-100 text-slate-700 border-slate-200", dot: "bg-slate-400" },
+  info: { pill: "bg-sky-50 text-sky-700 border-sky-200", dot: "bg-sky-500" },
+  success: { pill: "bg-emerald-50 text-emerald-700 border-emerald-200", dot: "bg-emerald-500" },
+  warning: { pill: "bg-amber-50 text-amber-800 border-amber-200", dot: "bg-amber-500" },
+  danger: { pill: "bg-rose-100 text-rose-700 border-rose-300", dot: "bg-rose-500 animate-pulse" },
 };
 
 const ACCENT_PALETTE: Record<string, { bar: string; iconBg: string; dot: string; label: string }> = {
@@ -173,6 +188,7 @@ export const SubgraphContainerNode: React.FC<SubgraphContainerNodeProps> = ({ no
   const accentColor = typeof data.accentColor === "string" ? data.accentColor : undefined;
   const memberCount = Number(data.memberCount ?? 0);
   const poolSummaries = Array.isArray(data.poolSummaries) ? (data.poolSummaries as PoolSummary[]) : [];
+  const stateBadges = Array.isArray(data.stateBadges) ? (data.stateBadges as GroupStateBadge[]) : [];
   const rawPorts = Array.isArray(data.ports) ? (data.ports as PortDefinition[]) : [];
   const ports = useMemo(() => sortBlueprintPorts(rawPorts), [rawPorts]);
   const connectedSet = useMemo(
@@ -185,6 +201,7 @@ export const SubgraphContainerNode: React.FC<SubgraphContainerNodeProps> = ({ no
 
   const hoveredPin = useStore((s) => s.hoveredPin);
   const setHoveredPin = useStore((s) => s.setHoveredPin);
+  const poolHistory = useStore((s) => s.poolHistory);
   const renamePort = useStore((s) => s.renamePort);
   const renameGroup = useStore((s) => s.renameGroup);
   const setGroupAccentColor = useStore((s) => s.setGroupAccentColor);
@@ -197,6 +214,55 @@ export const SubgraphContainerNode: React.FC<SubgraphContainerNodeProps> = ({ no
   const [draftPortLabel, setDraftPortLabel] = useState("");
   const [editingTitle, setEditingTitle] = useState(false);
   const [draftTitle, setDraftTitle] = useState(title);
+  const [isPulseActive, setIsPulseActive] = useState(false);
+  const [poolDeltas, setPoolDeltas] = useState<Record<string, number>>({});
+  const prevPoolValuesRef = useRef<Record<string, number>>({});
+  const pulseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const deltaTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    const unsub = groupAnimationBus.subscribeGroup(groupId, (e) => {
+      setIsPulseActive(true);
+      if (pulseTimerRef.current) clearTimeout(pulseTimerRef.current);
+      pulseTimerRef.current = setTimeout(() => {
+        setIsPulseActive(false);
+      }, Math.max(180, e.duration ?? 360));
+    });
+    return () => {
+      unsub();
+      if (pulseTimerRef.current) clearTimeout(pulseTimerRef.current);
+    };
+  }, [groupId]);
+
+  useEffect(() => {
+    const prev = prevPoolValuesRef.current;
+    const nextSnapshot: Record<string, number> = {};
+    const changed: Record<string, number> = {};
+    let hasPrev = Object.keys(prev).length > 0;
+
+    for (let i = 0; i < poolSummaries.length; i++) {
+      const p = poolSummaries[i];
+      nextSnapshot[p.id] = p.value;
+      if (hasPrev && typeof prev[p.id] === "number" && p.value !== prev[p.id]) {
+        changed[p.id] = p.value - prev[p.id];
+      }
+    }
+    prevPoolValuesRef.current = nextSnapshot;
+
+    if (Object.keys(changed).length > 0) {
+      setPoolDeltas(changed);
+      if (deltaTimerRef.current) clearTimeout(deltaTimerRef.current);
+      deltaTimerRef.current = setTimeout(() => {
+        setPoolDeltas({});
+      }, 950);
+    }
+  }, [poolSummaries]);
+
+  useEffect(() => {
+    return () => {
+      if (deltaTimerRef.current) clearTimeout(deltaTimerRef.current);
+    };
+  }, []);
 
   const inPorts = useMemo(
     () => ports.filter((p) => p.direction === "in" || p.direction === "bidirectional"),
@@ -221,6 +287,7 @@ export const SubgraphContainerNode: React.FC<SubgraphContainerNodeProps> = ({ no
     ((diagnostic?.errorCount ?? 0) > 0 ||
       (diagnostic?.deadlockedCount ?? 0) > 0 ||
       (diagnostic?.failedVerificationCount ?? 0) > 0);
+  const hasDangerState = stateBadges.some((b) => b.tone === "danger");
 
   const accent = getHeaderAccent(groupId, accentColor);
 
@@ -354,11 +421,13 @@ export const SubgraphContainerNode: React.FC<SubgraphContainerNodeProps> = ({ no
   return (
     <div
       className={cn(
-        "relative min-w-[300px] max-w-[380px] rounded-xl border bg-white/95 shadow-sm transition-all",
+        "relative min-w-[300px] max-w-[380px] rounded-xl border bg-white/95 shadow-sm transition-all duration-200",
         selected
           ? "border-indigo-500 ring-2 ring-indigo-200 shadow-md"
-          : "border-slate-200/90 hover:border-indigo-300 hover:shadow",
-        hasDiagnostic && "border-rose-400 ring-1 ring-rose-200"
+          : isPulseActive
+            ? "border-indigo-400 ring-2 ring-indigo-300/80 shadow-md"
+            : "border-slate-200/90 hover:border-indigo-300 hover:shadow",
+        (hasDiagnostic || hasDangerState) && "border-rose-400 ring-1 ring-rose-200"
       )}
     >
       {/* Fallback invisible handles only when a side has zero ports */}
@@ -372,8 +441,14 @@ export const SubgraphContainerNode: React.FC<SubgraphContainerNodeProps> = ({ no
       {/* Blueprint Light Header Bar */}
       <div className={cn("flex items-center justify-between gap-2 border-b px-3 py-2 rounded-t-xl", accent.bar)}>
         <div className="flex items-center gap-2 min-w-0">
-          <div className={cn("flex h-6 w-6 shrink-0 items-center justify-center rounded-md", accent.iconBg)}>
+          <div className={cn("relative flex h-6 w-6 shrink-0 items-center justify-center rounded-md", accent.iconBg)}>
             <Layers className="h-3.5 w-3.5" />
+            {isPulseActive && (
+              <span className="absolute -top-0.5 -right-0.5 flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-500 opacity-80" />
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-indigo-600" />
+              </span>
+            )}
           </div>
           <div className="min-w-0">
             {editingTitle ? (
@@ -450,7 +525,25 @@ export const SubgraphContainerNode: React.FC<SubgraphContainerNodeProps> = ({ no
                     </span>
                   )}
                 </div>
-                <div className="text-[10px] text-slate-500">{memberCount} узлов</div>
+                <div className="mt-0.5 flex flex-wrap items-center gap-1">
+                  <span className="text-[10px] text-slate-500">{memberCount} узлов</span>
+                  {stateBadges.map((badge) => {
+                    const toneCfg = BADGE_TONE_STYLE[badge.tone] ?? BADGE_TONE_STYLE.neutral;
+                    return (
+                      <span
+                        key={badge.id}
+                        title={`${badge.poolName}: ${badge.value}`}
+                        className={cn(
+                          "inline-flex items-center gap-1 rounded-full border px-1.5 py-0 text-[9px] font-semibold leading-4 tracking-wide transition-colors",
+                          toneCfg.pill
+                        )}
+                      >
+                        <span className={cn("h-1.5 w-1.5 rounded-full shrink-0", toneCfg.dot)} />
+                        <span className="truncate max-w-[78px]">{badge.label}</span>
+                      </span>
+                    );
+                  })}
+                </div>
               </>
             )}
           </div>
@@ -553,15 +646,78 @@ export const SubgraphContainerNode: React.FC<SubgraphContainerNodeProps> = ({ no
       {/* Live Pool State Footer */}
       {poolSummaries.length > 0 && (
         <div className="px-3 py-2 border-t border-slate-100 bg-slate-50/50 rounded-b-xl flex flex-wrap gap-1.5">
-          {poolSummaries.map((p) => (
-            <div
-              key={p.id}
-              className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[10px]"
-            >
-              <span className="max-w-[90px] truncate text-slate-600">{p.name}</span>
-              <span className="font-mono font-semibold text-slate-900">{p.value}</span>
-            </div>
-          ))}
+          {poolSummaries.map((p) => {
+            const delta = poolDeltas[p.id];
+            const ratio = p.range
+              ? Math.min(Math.max((p.value - p.range[0]) / (p.range[1] - p.range[0]), 0), 1)
+              : null;
+            const history = poolHistory[p.id];
+            const spark =
+              history && history.length >= 2
+                ? buildSparklinePath(history, 52, 14, p.range)
+                : null;
+            const sparkColors =
+              spark?.trend === "up"
+                ? { stroke: "#10b981", fill: "#10b98122" }
+                : spark?.trend === "down"
+                  ? { stroke: "#f43f5e", fill: "#f43f5e22" }
+                  : { stroke: "#6366f1", fill: "#6366f11c" };
+            return (
+              <div
+                key={p.id}
+                className={cn(
+                  "relative overflow-hidden inline-flex flex-col rounded-md border bg-white px-1.5 py-0.5 text-[10px] transition-colors",
+                  delta !== undefined
+                    ? delta > 0
+                      ? "border-emerald-300 bg-emerald-50/40"
+                      : "border-rose-300 bg-rose-50/40"
+                    : "border-slate-200"
+                )}
+              >
+                <div className="inline-flex items-center gap-1">
+                  <span className="max-w-[90px] truncate text-slate-600">{p.name}</span>
+                  <span className="font-mono font-semibold text-slate-900">{p.value}</span>
+                  {delta !== undefined && (
+                    <span
+                      className={cn(
+                        "font-mono font-bold text-[9px] leading-none px-1 py-0.5 rounded",
+                        delta > 0 ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700"
+                      )}
+                    >
+                      {formatDelta(delta)}
+                    </span>
+                  )}
+                </div>
+                {spark && (
+                  <svg
+                    width="52"
+                    height="14"
+                    viewBox="0 0 52 14"
+                    className="mt-0.5 block overflow-visible"
+                    aria-hidden="true"
+                  >
+                    <path d={spark.areaPath} fill={sparkColors.fill} />
+                    <path
+                      d={spark.linePath}
+                      fill="none"
+                      stroke={sparkColors.stroke}
+                      strokeWidth="1.4"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                )}
+                {ratio !== null && (
+                  <div className="mt-0.5 h-[3px] w-full rounded-full bg-slate-100 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-indigo-500 transition-all duration-300"
+                      style={{ width: `${Math.round(ratio * 100)}%` }}
+                    />
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       )}
     </div>

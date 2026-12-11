@@ -194,6 +194,7 @@ export class SimulationService {
     rng?: RngConfig;
     boundary?: TickBoundaryConfig;
     targetTickValue?: number;
+    recordFlowStats?: boolean;
   }): RunTicksResult {
     return runTicksFast(options);
   }

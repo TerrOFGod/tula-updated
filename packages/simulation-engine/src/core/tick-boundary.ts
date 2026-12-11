@@ -42,20 +42,21 @@ export function inferDefaultTickBoundary(nodes: SimNode[]): TickBoundaryConfig {
     (n) => /^FINISH$/i.test(n.id) || /^FINISH$/i.test(String(n.data?.name ?? ''))
   );
 
+  if (tickNode) {
+    return {
+      mode: 'pool_increment',
+      tickPoolId: tickNode.id,
+      markerNodeId: finishNode?.id,
+      markerNodeName: finishNode ? getNodeName(finishNode) : undefined,
+      maxMicroStepsPerTick: 500,
+    };
+  }
+
   if (finishNode) {
     return {
       mode: 'node_complete',
       markerNodeId: finishNode.id,
       markerNodeName: getNodeName(finishNode),
-      tickPoolId: tickNode?.id,
-      maxMicroStepsPerTick: 500,
-    };
-  }
-
-  if (tickNode) {
-    return {
-      mode: 'pool_increment',
-      tickPoolId: tickNode.id,
       maxMicroStepsPerTick: 500,
     };
   }
@@ -64,6 +65,22 @@ export function inferDefaultTickBoundary(nodes: SimNode[]): TickBoundaryConfig {
     mode: 'node_complete',
     maxMicroStepsPerTick: 500,
   };
+}
+
+export function resolveTickPoolId(
+  nodes: SimNode[],
+  config: TickBoundaryConfig
+): string | undefined {
+  if (!config.tickPoolId) return undefined;
+  const exact = nodes.find((n) => isPoolLike(n) && n.id === config.tickPoolId);
+  if (exact) return exact.id;
+  const target = config.tickPoolId.trim().toLowerCase();
+  const byName = nodes.find(
+    (n) =>
+      isPoolLike(n) &&
+      (n.id.toLowerCase() === target || String(n.data?.name ?? '').trim().toLowerCase() === target)
+  );
+  return byName?.id;
 }
 
 export function applyStatePatchesToSimNodes(
@@ -213,15 +230,19 @@ export function evaluateTickBoundary(
     if (resolvedMarkerId) {
       const touchedInTrees = treeMentionsNode(stepResult.trees, resolvedMarkerId);
       const touchedInPatches = patches.some((p) => p.nodeId === resolvedMarkerId);
-      if (touchedInTrees || touchedInPatches) {
+      const hasPendingFromMarker = pending.some((t) => t.sourceId === resolvedMarkerId);
+      if ((touchedInTrees || touchedInPatches) && !hasPendingFromMarker) {
         return { reached: true, reason: 'node_complete', componentEntered: nextEntered };
       }
     }
   }
 
-  if (config.mode === 'pool_increment' && config.tickPoolId) {
-    const prevVal = getNumericPoolValue(prevNodes, config.tickPoolId);
-    const nextVal = getNumericPoolValue(nextNodes, config.tickPoolId);
+  const resolvedTickPoolId =
+    config.mode === 'pool_increment' ? resolveTickPoolId(nextNodes, config) : undefined;
+
+  if (config.mode === 'pool_increment' && resolvedTickPoolId) {
+    const prevVal = getNumericPoolValue(prevNodes, resolvedTickPoolId);
+    const nextVal = getNumericPoolValue(nextNodes, resolvedTickPoolId);
     if (nextVal > prevVal) {
       return { reached: true, reason: 'pool_increment', componentEntered: nextEntered };
     }
@@ -229,7 +250,7 @@ export function evaluateTickBoundary(
 
   const hasExplicitBoundaryTarget =
     (config.mode === 'node_complete' && Boolean(config.markerNodeId || config.markerNodeName)) ||
-    (config.mode === 'pool_increment' && Boolean(config.tickPoolId)) ||
+    (config.mode === 'pool_increment' && Boolean(resolvedTickPoolId || config.tickPoolId)) ||
     (config.mode === 'component_exit' && Boolean(componentNodeIds && componentNodeIds.size > 0));
 
   if (!hasExplicitBoundaryTarget && pending.length === 0 && stepResult.processedTrees > 0) {
